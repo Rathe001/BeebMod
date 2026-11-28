@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.25.0
 
 - **A quest item's tooltip names its quest.** The quest's name is in gold
   where the quest is in your log. Where it is not, the row says "Quest not
