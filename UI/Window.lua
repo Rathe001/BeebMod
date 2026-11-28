@@ -298,6 +298,14 @@ W.FOOT = {
 			.. "Some of it is rewritten.",
 		"Enemy abilities come from the VMaNGOS database (github.com/vmangos) under the GPL 2.0 licence.",
 	},
+	-- QUESTIE'S CREDIT (Josh 2026-11-28: "Let's pull the questie data in
+	-- beebmod, and put a small credit in the options somewhere unobtrusive"):
+	-- at the foot of the page the bags are on
+	interface = {
+		"Which quest an item is for comes from the VMaNGOS database (github.com/vmangos) under the GPL 2.0 "
+			.. "licence, and for items new to WoW: Forever from QuestieDB (github.com/Questie/QuestieDB) "
+			.. "under the GPL 3.0 licence.",
+	},
 }
 
 -- whether a module's row is in the Dock's list now: a row of another feature

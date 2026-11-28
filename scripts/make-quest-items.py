@@ -28,12 +28,17 @@ for entry, cls, bonding in db.execute("select entry, class, bonding from item_te
     items[entry] = (cls, bonding)
 
 quests = {}
+# each quest's name, the latest patch's (Josh 2026-11-28: "Are we able to add
+# to the quest item tooltip which quest the item is for?")
+titles = {}
 for row in db.execute(
         "select entry, ReqItemId1, ReqItemId2, ReqItemId3, ReqItemId4, SrcItemId, "
-        "ReqSourceId1, ReqSourceId2, ReqSourceId3, ReqSourceId4 from quest_template"):
-    for item in row[1:]:
+        "ReqSourceId1, ReqSourceId2, ReqSourceId3, ReqSourceId4, Title from quest_template order by patch"):
+    for item in row[1:10]:
         if item and item in items and (items[item][0] == QUEST_CLASS or items[item][1] == QUEST_BIND):
             quests.setdefault(item, set()).add(row[0])
+            if row[10]:
+                titles[row[0]] = row[10].strip()
 
 out = [
     "-- Which quests each quest item is for, by the item's number: from the",
@@ -52,8 +57,21 @@ for item in sorted(quests):
 if line:
     out.append("\t" + " ".join(line))
 out.append("}")
+out.append("-- each of those quests' names, by the quest's number")
+out.append("BT.QuestItemNames = {")
+line, width = [], 0
+for quest in sorted(titles):
+    one = '[%d]="%s",' % (quest, titles[quest].replace("\\", "\\\\").replace('"', '\\"'))
+    if line and width + len(one) > 110:
+        out.append("\t" + " ".join(line))
+        line, width = [], 0
+    line.append(one)
+    width += len(one) + 1
+if line:
+    out.append("\t" + " ".join(line))
+out.append("}")
 out.append("")
 
 with open("Modules/BagWindow/QuestItemData.lua", "w", encoding="utf-8", newline="\n") as f:
     f.write("\n".join(out))
-print(len(quests), "items")
+print(len(quests), "items,", len(titles), "quest names")

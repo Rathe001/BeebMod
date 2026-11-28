@@ -3,6 +3,16 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **A quest item's tooltip names its quest.** The quest's name is in gold
+  where the quest is in your log. Where it is not, the row says "Quest not
+  taken" or "Quest done". An item for several quests shows up to three.
+  Items new to WoW: Forever get their quests from QuestieDB's lists, which
+  ship with BeebMod, so Questie does not have to be installed. Those lists
+  have gaps, so they name a quest and never mark an item in the bags. The
+  credit is at the foot of the Interface page in the options.
+
 ## 1.24.0
 
 - **Quest items no quest uses are marked in the bags.** In the bags by

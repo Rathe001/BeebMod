@@ -5315,7 +5315,11 @@ if ok then
 			local names = { [10] = "Red Silk Bandana", [20] = "Sealed Parcel", [30] = "Tattered Ear", [40] = "Marsh Berry",
 				[50] = "Old Map", [777] = "Marsh Whistle", [60] = "Plain Cloth", [70] = "Spent Token", [71] = "Twice Wanted",
 				[25] = "Odd Key" }
-			_G.C_Item = { GetItemNameByID = function(id) return names[id] end }
+			_G.C_Item = { GetItemNameByID = function(id) return names[id] end,
+				GetItemInfoInstant = function(id) return id, "Quest", "Quest", "", 1, (id == 60) and 7 or 12, 0 end }
+			-- the quests' names, as shipped
+			local wasNames = BT.QuestItemNames
+			BT.QuestItemNames = { [214] = "Shipped Bandanas", [500] = "Old Favour", [501] = "New Favour" }
 			-- ANOTHER ADDON'S LISTS ARE NOT ASKED (Josh: "Can we make sure we
 			-- depend on no other addons also?"): Questie here knows a quest for
 			-- the Odd Key, and the key is marked all the same
@@ -5345,6 +5349,50 @@ if ok then
 				assert(V({ id = 50, quest = true, questID = 88 }) == "starts", "an item that starts a quest is never loose")
 				assert(V({ id = 60, class = 7 }) == nil, "and cloth is no quest item")
 				assert(V({ id = 999, quest = true }) == nil, "an item with no name yet is left alone")
+				-- WHICH QUEST, for the tooltip (Josh: "Are we able to add to the quest
+				-- item tooltip which quest the item is for?")
+				local f = Q.For(10, read)
+				assert(#f == 1 and f[1][1] == "log" and f[1][2] == "Red Silk Bandanas", "a quest in the log, by the log's name for it")
+				f = Q.For(70, read)
+				assert(#f == 1 and f[1][1] == "done" and f[1][2] == "Old Favour", "a finished quest, by its shipped name")
+				f = Q.For(71, read)
+				assert(#f == 2 and f[1][1] == "open" and f[1][2] == "New Favour" and f[2][1] == "done", "the one to do before the one done")
+				f = Q.For(20, read)
+				assert(f and f[1][1] == "log" and f[1][2] == "A Parcel for Gryan", "an item not on the list, by the quest that names it")
+				assert(Q.For(30, read) == nil and Q.For(60, read) == nil, "nothing for an ear nobody knows, or for cloth")
+				BT.QuestItemQuests[72] = { 500, 501, 502, 503, 504 }
+				for q = 502, 504 do BT.QuestItemNames[q] = "Favour " .. q end
+				f = Q.For(72, read)
+				assert(#f == 3 and f.more == 2, "three rows and a count of the rest")
+				local rows = Q.RowsFor(72, read)
+				assert(rows[1][1] == "Quest not taken" and rows[4][1] == "and 2 more", "the rows, in words")
+				-- THE SECOND LIST, items new to WoW: Forever (Josh: "Let's pull the
+				-- questie data in beebmod"): the tooltip's row, and never the mark
+				local wasF, wasFN = BT.QuestItemQuestsForever, BT.QuestItemNamesForever
+				BT.QuestItemQuestsForever = { [30] = { 9100 }, [20] = { 9101 }, [25] = { 9001 } }
+				BT.QuestItemNamesForever = { [9100] = "Ears for the Glades", [9101] = "Some Other Parcel" }
+				f = Q.For(30, read)
+				assert(f and #f == 1 and f[1][1] == "open" and f[1][2] == "Ears for the Glades", "a Forever item names its quest")
+				f = Q.For(20, read)
+				assert(f[1][1] == "log" and f[1][2] == "A Parcel for Gryan", "a quest in the log that names it comes before the list")
+				f = Q.For(25, read)
+				assert(f[1][1] == "log" and f[1][2] == "Out of the Riverglades", "and a listed quest that is in the log, by its number")
+				assert((Q.Verdict({ id = 30, quest = true }, read)) == "unknown", "the second list never makes an item loose")
+				BT.QuestItemQuestsForever, BT.QuestItemNamesForever = wasF, wasFN
+				local realF = 0
+				for item, quests in pairs(BT.QuestItemQuestsForever) do
+					assert(BT.QuestItemQuests[item] == nil or item == 10 or item == 70 or item == 71 or item == 72, "an item is on one list")
+					assert(Q.TitleOf(quests[1]), "and each of its quests has a name: " .. quests[1])
+					realF = realF + 1
+				end
+				assert(realF > 500 and Q.ForeverQuestsOf(268811)[1] == 95383 and Q.TitleOf(95383) == "Shipping and Handling",
+					"the shipped Forever list: " .. realF)
+				Q.kept = nil
+				local tipRows = BT.GetModule("tooltips").ItemQuestRows(10)
+				assert(tipRows[1].text == "Quest" and tipRows[1].right == "Red Silk Bandanas" and tipRows[1].rrgb[2] == 0.82,
+					"the tooltip's row: the quest's name at the right, gold for one in the log")
+				assert(#BT.GetModule("tooltips").ItemQuestRows(30) == 0, "and none for an item nobody knows")
+				Q.kept = nil
 				-- the marks, on the slots
 				local function slot() return _G.CreateFrame("Button", nil, _G.UIParent) end
 				local ear, bandana, twice = slot(), slot(), slot()
@@ -5388,12 +5436,16 @@ if ok then
 					some = some + 1
 				end
 				assert(some > 2000 and Q.QuestsOf(725)[1] == 102, "the shipped list: " .. some)
+				BT.QuestItemNames = wasNames
+				assert(Q.TitleOf(102) == "Patrolling Westfall", "and the shipped names")
 				Q.Clear()
 			end)
 			_G.C_QuestLog, _G.GetNumQuestLogEntries, _G.GetQuestLogTitle = was.log, was.n, was.title
 			_G.GetNumQuestLeaderBoards, _G.GetQuestLogLeaderBoard, _G.GetQuestLogSpecialItemInfo = was.boards, was.board, was.special
 			_G.LibQuestieDB, _G.C_Item = was.lib, was.item
 			BT.QuestItemQuests = was.list
+			BT.QuestItemNames = wasNames
+			Q.kept = nil
 			_G.GetQuestLogQuestText, _G.SelectQuestLogEntry, _G.GetQuestLogSelection = was.text, was.pick, was.picked
 			Q.words, Q.wordTries = {}, {}
 			assert(ok, tostring(err))

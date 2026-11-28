@@ -94,6 +94,7 @@ Modules\BagWindow\Probe.lua
 Modules\BagWindow\Layouts.lua
 Modules\BagWindow\Search.lua
 Modules\BagWindow\QuestItemData.lua
+Modules\BagWindow\QuestItemDataForever.lua
 Modules\BagWindow\QuestItems.lua
 Modules\Dropdowns\Dropdowns.lua
 Modules\CharSheet\CharSheet.lua

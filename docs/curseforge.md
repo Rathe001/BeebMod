@@ -126,4 +126,5 @@ If the game showed an error, please paste the whole text.
 
 - Enemy lore from the Warcraft Wiki
 - Enemy abilities, which enemies drop each quest item, and which quests each quest item is for, from the VMaNGOS database
+- Which quests the quest items new to WoW: Forever are for, from QuestieDB (Questie)
 - Built with Claude Code

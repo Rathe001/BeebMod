@@ -3990,6 +3990,23 @@ function M.ItemTags(item, tip)
 	return tags
 end
 
+-- the quests an item is for, as rows for its card: the quest's name at the
+-- right, gold for one in your log and quiet for the rest
+M.QUEST_GOLD = { 1, 0.82, 0 }
+function M.ItemQuestRows(id)
+	local bags = BT.GetModule and BT.GetModule("bagwindow")
+	local Q = bags and bags.QuestItems
+	if not (Q and Q.RowsFor and type(id) == "number") then
+		return {}
+	end
+	local out = {}
+	for _, r in ipairs(Q.RowsFor(id)) do
+		local mine = r[3] == "log"
+		out[#out + 1] = { text = r[1], rgb = ITEM_SUB, right = r[2], rrgb = mine and M.QUEST_GOLD or ITEM_SUB }
+	end
+	return out
+end
+
 -- an item's icon, by its id
 function M.ItemIcon(id)
 	id = plainLine(id)
@@ -5521,6 +5538,13 @@ function M.RebuildItem(tip, data)
 	end
 	local id = type(data) == "table" and data.id or nil
 	item.class = M.ItemClass(id)
+	-- WHICH QUEST IT IS FOR (Josh 2026-11-28: "Are we able to add to the
+	-- quest item tooltip which quest the item is for?"), over whatever else
+	-- the client said: Modules/BagWindow/QuestItems.lua, Q.RowsFor
+	local okQ, quests = pcall(M.ItemQuestRows, plainLine(id))
+	for i, row in ipairs(okQ and quests or {}) do
+		table.insert(item.rest, i, row)
+	end
 	-- cells another addon has for this item (BT.OnItemCells), asked before
 	-- the clear, while the tooltip still knows what it shows
 	item.more = BT.UnitTip.MoreItemCells and BT.UnitTip.MoreItemCells(tip, data, tip.isShopping and true or false)

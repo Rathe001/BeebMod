@@ -21,6 +21,14 @@
 -- An item that starts a quest is never marked. An item on the list that no
 -- quest in the log answers for wears the mark.
 --
+-- A SECOND LIST, FOR THE TOOLTIP ALONE (Josh 2026-11-28: "Is there any other
+-- data source for the quests in the new zones? Maybe we could peek into the
+-- questie database?", then "Let's pull the questie data in beebmod").
+-- QuestItemDataForever.lua holds the quest items new to WoW: Forever, read
+-- from the QuestieDB addon when BeebMod is built and shipped with it, so
+-- nothing is asked of Questie while playing. It names an item's quest on
+-- the tooltip (Q.For). It never marks an item: the list is new and has gaps.
+--
 -- AN ITEM NOT ON THE LIST IS NEVER MARKED (Josh 2026-11-28: "If the items
 -- are completely missing from the db, can we NOT add 'No quest'? I'd rather
 -- we accidentally keep items than accidentally delete them"). It wore
@@ -304,6 +312,139 @@ function Q.Verdict(item, log)
 	end
 	-- not on the list, and nothing in the log names it: kept, with no mark
 	return "unknown"
+end
+
+-- ---------------------------------------------------------------------------
+-- Which quest, for the item's tooltip
+-- ---------------------------------------------------------------------------
+
+-- WHICH QUEST AN ITEM IS FOR, ON ITS TOOLTIP (Josh 2026-11-28: "Are we able
+-- to add to the quest item tooltip which quest the item is for?"). A row for
+-- each quest: what the quest is to you at the left, its name at the right.
+--
+--   "Quest"             the quest is in your log
+--   "Quest not taken"   it is not in your log and not done
+--   "Quest done"        you have finished it
+--
+-- A quest in the log is all that is said where there is one: an item for
+-- three quests, one of them yours, names yours. No more than Q.ROWS rows,
+-- and "and 2 more" after them.
+Q.ROWS = 3
+Q.LABELS = { log = "Quest", open = "Quest not taken", done = "Quest done" }
+
+-- a quest's name: the game's, in the player's language, or the shipped one
+function Q.TitleOf(id)
+	local log = rawget(_G, "C_QuestLog")
+	for _, fn in ipairs({ log and log.GetTitleForQuestID or false, log and log.GetQuestInfo or false }) do
+		local title = fn and call(fn, id)
+		if type(title) == "string" and title ~= "" then
+			return title
+		end
+	end
+	for _, names in ipairs({ BT.QuestItemNames or false, BT.QuestItemNamesForever or false }) do
+		local kept = type(names) == "table" and names[id] or nil
+		if type(kept) == "string" and kept ~= "" then
+			return kept
+		end
+	end
+	return nil
+end
+
+-- the quests an item new to WoW: Forever is for, by the second list
+function Q.ForeverQuestsOf(item)
+	local list = type(BT.QuestItemQuestsForever) == "table" and BT.QuestItemQuestsForever[item] or nil
+	return type(list) == "table" and #list > 0 and list or nil
+end
+
+-- the log, read again no more than once a second: a tooltip is drawn many
+-- times while the pointer rests on an item
+Q.LOG_AGE = 1
+function Q.Log()
+	local now = tonumber((call(rawget(_G, "GetTime")))) or 0
+	if Q.kept and now - Q.keptAt < Q.LOG_AGE and now >= Q.keptAt then
+		return Q.kept
+	end
+	Q.kept, Q.keptAt = Q.Read(), now
+	return Q.kept
+end
+
+-- the quests an item is for: { { state, title }, ... , more = n }, or nil for
+-- an item that is no quest item or that nothing is known of
+function Q.For(id, log)
+	if type(id) ~= "number" then
+		return nil
+	end
+	log = log or Q.Log()
+	local out, seen = { more = 0 }, {}
+	local function add(state, title)
+		if type(title) ~= "string" or title == "" or seen[state .. title] then
+			return
+		end
+		seen[state .. title] = true
+		if #out < Q.ROWS then
+			out[#out + 1] = { state, title }
+		else
+			out.more = out.more + 1
+		end
+	end
+	if log.ids[id] then
+		add("log", log.ids[id])
+	end
+	local quests = Q.QuestsOf(id)
+	local forever = not quests and Q.ForeverQuestsOf(id) or nil
+	for _, quest in ipairs(quests or forever or {}) do
+		if log.has[quest] then
+			add("log", log.has[quest])
+		end
+	end
+	if #out > 0 then
+		return out
+	end
+	-- on the second list: a quest in the log that names it comes first, the
+	-- list having gaps
+	if forever then
+		local verdict, title = Q.Verdict({ id = id, class = 12 }, log)
+		if verdict == "used" then
+			add("log", title)
+			return out
+		end
+		quests = forever
+	end
+	if quests then
+		-- the ones still to do before the ones done
+		for _, want in ipairs({ false, true }) do
+			for _, quest in ipairs(quests) do
+				if (Q.Done(quest) == true) == want then
+					add(want and "done" or "open", Q.TitleOf(quest))
+				end
+			end
+		end
+		return #out > 0 and out or nil
+	end
+	-- not on the list: a quest in the log that names it, for a quest item
+	local get = (rawget(_G, "C_Item") and C_Item.GetItemInfoInstant) or rawget(_G, "GetItemInfoInstant")
+	local _, _, _, _, _, class = call(get, id)
+	if class ~= 12 then
+		return nil
+	end
+	local verdict, title = Q.Verdict({ id = id, class = 12 }, log)
+	if verdict == "used" then
+		add("log", title)
+	end
+	return #out > 0 and out or nil
+end
+
+-- the rows for the item's tooltip: { { left, right, state }, ... }
+function Q.RowsFor(id, log)
+	local quests = Q.For(id, log)
+	local rows = {}
+	for _, quest in ipairs(quests or {}) do
+		rows[#rows + 1] = { Q.LABELS[quest[1]], quest[2], quest[1] }
+	end
+	if quests and quests.more > 0 then
+		rows[#rows + 1] = { ("and %d more"):format(quests.more), nil, "more" }
+	end
+	return rows
 end
 
 -- ---------------------------------------------------------------------------
