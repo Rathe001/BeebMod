@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.24.0
 
 - **Quest items no quest uses are marked in the bags.** In the bags by
   category, a quest item that no quest in your log asks for is dimmed and
