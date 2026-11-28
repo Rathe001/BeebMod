@@ -125,5 +125,5 @@ If the game showed an error, please paste the whole text.
 ## Credits
 
 - Enemy lore from the Warcraft Wiki
-- Enemy abilities, and which enemies drop each quest item, from the VMaNGOS database
+- Enemy abilities, which enemies drop each quest item, and which quests each quest item is for, from the VMaNGOS database
 - Built with Claude Code

@@ -93,6 +93,8 @@ Modules\BagWindow\BagSlots.lua
 Modules\BagWindow\Probe.lua
 Modules\BagWindow\Layouts.lua
 Modules\BagWindow\Search.lua
+Modules\BagWindow\QuestItemData.lua
+Modules\BagWindow\QuestItems.lua
 Modules\Dropdowns\Dropdowns.lua
 Modules\CharSheet\CharSheet.lua
 Modules\Minimap\Minimap.lua

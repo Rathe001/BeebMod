@@ -118,6 +118,8 @@ function M.ItemIn(bag, index)
 		local okQ, q = pcall(c.GetContainerItemQuestInfo, bag, index)
 		if okQ and type(q) == "table" then
 			item.quest = (plain(q.isQuestItem) or plain(q.questID)) and true or false
+			-- the quest it starts, for an item that starts one (QuestItems.lua)
+			item.questID = tonumber(plain(q.questID))
 		end
 	end
 	-- the equipment set it belongs to, the first where it is in several
@@ -1080,6 +1082,9 @@ end
 
 -- every slot where the game had it, the window its own size, ours put away
 function L.Restore()
+	if M.QuestItems then
+		pcall(M.QuestItems.Clear)
+	end
 	local w = window()
 	if not w then
 		return 0
@@ -1302,6 +1307,10 @@ function L.Arrange()
 	L.drawn = layout.key
 	L.stale = nil
 	L.Buttons()
+	-- the quest items no quest in the log uses (QuestItems.lua)
+	if M.QuestItems then
+		pcall(M.QuestItems.Paint, items)
+	end
 	return true
 end
 

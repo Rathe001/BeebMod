@@ -3964,8 +3964,16 @@ end
 -- on a line of their own under the kind and slot, and the icon grows to the
 -- three lines. Each { words, look, keepCase } for T.TagsOnLine.
 M.CANT_USE = "Can't use"
-function M.ItemTags(item)
+function M.ItemTags(item, tip)
 	local tags = {}
+	-- A QUEST ITEM NO QUEST IN YOUR LOG USES, in the bags (Josh 2026-11-28;
+	-- Modules/BagWindow/QuestItems.lua): "Quest done" or "No quest". An item
+	-- not on BeebMod's list has no tag
+	local bags = tip and BT.GetModule and BT.GetModule("bagwindow")
+	local loose = bags and bags.QuestItems and select(2, pcall(bags.QuestItems.TagFor, tip)) or nil
+	if type(loose) == "table" then
+		tags[#tags + 1] = loose
+	end
 	-- FIRST, IN RED, WHERE THE CLIENT SAID SO IN RED (Josh 2026-10-23: "we
 	-- are not showing the tag for items the player cannot use... I cannot use
 	-- two handed maces as a rogue")
@@ -4790,7 +4798,7 @@ function M.WriteItemB(tip, item, icon, level)
 	-- how it binds, whether it is unique, and "Can't use", as tags on a third
 	-- line beside the icon (M.ItemTags)
 	c.tall = true
-	local tags = M.ItemTags(item)
+	local tags = M.ItemTags(item, tip)
 	if recipeTag then
 		table.insert(tags, 1, recipeTag)
 	end
@@ -5317,7 +5325,7 @@ function M.WriteItem(tip, item, icon, level)
 	end
 	sub = table.concat(sub, " · ")
 	local figs = M.ItemFigures(item, level)
-	c.header(item.name, q, icon, sub, nil, figs, M.ItemTags(item))
+	c.header(item.name, q, icon, sub, nil, figs, M.ItemTags(item, tip))
 
 	-- as wide as the name and the line under it need, each with its figure,
 	-- as a spell's card is; and the foot, whose left side the client cannot

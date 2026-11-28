@@ -894,6 +894,13 @@ function M.Status()
 			parts[#parts + 1] = said
 		end
 	end
+	-- the quest items no quest in the log uses (QuestItems.lua)
+	if M.QuestItems and M.QuestItems.Said then
+		local okQ, said = pcall(M.QuestItems.Said)
+		if okQ and said then
+			parts[#parts + 1] = said
+		end
+	end
 	return #parts > 0 and table.concat(parts, " · ") or nil
 end
 

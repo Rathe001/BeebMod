@@ -5277,6 +5277,127 @@ if ok then
 			BT.boot.boundCount = count
 			_G.GetRealmName, _G.UnitFactionGroup = wasRealm, wasFaction
 		end },
+		-- (Josh 2026-11-28: "Is there a way to somehow flag the quest items in my
+		-- inventory that have no associated quest in my log? I'm not sure which
+		-- items are safe to delete")
+		{ "a quest item no quest in the log uses is marked, and one a quest uses is not", function()
+			local mod = BT.GetModule("bagwindow")
+			local Q = mod.QuestItems
+			local was = { log = _G.C_QuestLog, n = _G.GetNumQuestLogEntries, title = _G.GetQuestLogTitle,
+				boards = _G.GetNumQuestLeaderBoards, board = _G.GetQuestLogLeaderBoard, special = _G.GetQuestLogSpecialItemInfo,
+				lib = _G.LibQuestieDB, item = _G.C_Item, list = BT.QuestItemQuests, text = _G.GetQuestLogQuestText,
+				pick = _G.SelectQuestLogEntry, picked = _G.GetQuestLogSelection }
+			-- BeebMod's own list, and which quests are done
+			BT.QuestItemQuests = { [10] = { 214 }, [70] = { 500 }, [71] = { 500, 501 } }
+			_G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 500 end }
+			-- a quest's own words, for the selected quest
+			local selected, picks = 2, 0
+			_G.GetQuestLogSelection = function() return selected end
+			_G.SelectQuestLogEntry = function(i) selected = i picks = picks + 1 end
+			_G.GetQuestLogQuestText = function()
+				if selected == 3 then return "Gryan must hear of this.", "Take the Sealed Parcel to Gryan Stoutmantle." end
+				return "A story.", "Do the thing."
+			end
+			Q.words, Q.wordTries = {}, {}
+			_G.GetNumQuestLogEntries = function() return 4 end
+			local log = {
+				{ "Westfall", true },
+				{ "Red Silk Bandanas", false, 214, { "Red Silk Bandana: 2/10" } },
+				{ "A Parcel for Gryan", false, 300, {} },
+				{ "Out of the Riverglades", false, 9001, { "Marsh Berries: 0/5" } },
+			}
+			_G.GetQuestLogTitle = function(i) return log[i][1], 10, nil, log[i][2], nil, nil, nil, log[i][3] end
+			_G.GetNumQuestLeaderBoards = function(i) return #(log[i][4] or {}) end
+			_G.GetQuestLogLeaderBoard = function(j, i) return log[i][4][j], "item", false end
+			_G.GetQuestLogSpecialItemInfo = function(i)
+				if i == 4 then return "|cffffffff|Hitem:777::::::::|h[Marsh Whistle]|h|r" end
+			end
+			local names = { [10] = "Red Silk Bandana", [20] = "Sealed Parcel", [30] = "Tattered Ear", [40] = "Marsh Berry",
+				[50] = "Old Map", [777] = "Marsh Whistle", [60] = "Plain Cloth", [70] = "Spent Token", [71] = "Twice Wanted",
+				[25] = "Odd Key" }
+			_G.C_Item = { GetItemNameByID = function(id) return names[id] end }
+			-- ANOTHER ADDON'S LISTS ARE NOT ASKED (Josh: "Can we make sure we
+			-- depend on no other addons also?"): Questie here knows a quest for
+			-- the Odd Key, and the key is marked all the same
+			local asked = 0
+			_G.LibQuestieDB = { Quest = { Get = function(_, key)
+				asked = asked + 1
+				if key == "name" then return "Any Quest" end
+				if key == "objectives" then return { nil, nil, { { 25 } } } end
+			end } }
+			local ok, err = pcall(function()
+				local read = Q.Read()
+				assert(read.quests == 3, "three quests, the heading left out")
+				local function V(item) return (Q.Verdict(item, read)) end
+				assert(V({ id = 10, quest = true }) == "used", "an objective's item, by the list and by its name")
+				assert(V({ id = 20, class = 12 }) == "used", "the parcel, by what its quest asks")
+				assert(V({ id = 25, quest = true }) == "unknown" and asked == 0, "and Questie was asked nothing")
+				assert(V({ id = 777, quest = true }) == "used", "the item a quest gives you to use")
+				assert(V({ id = 40, quest = true }) == "used", "a Marsh Berry for \"Marsh Berries\"")
+				assert(V({ id = 30, quest = true }) == "unknown", "an ear no quest names, and not on the list")
+				assert(select(2, Q.Verdict({ id = 30, quest = true }, read)) == nil, "so it is never called loose")
+				assert(select(2, Q.Verdict({ id = 70, quest = true }, read)) == "done", "on the list, its one quest finished")
+				assert(select(2, Q.Verdict({ id = 71, quest = true }, read)) == "sure", "on the list, one of its quests not done")
+				assert(selected == 2 and picks >= 3, "each quest's words were read and the selection put back")
+				local before = picks
+				Q.Read()
+				assert(picks == before, "and a quest is read once")
+				assert(V({ id = 50, quest = true, questID = 88 }) == "starts", "an item that starts a quest is never loose")
+				assert(V({ id = 60, class = 7 }) == nil, "and cloth is no quest item")
+				assert(V({ id = 999, quest = true }) == nil, "an item with no name yet is left alone")
+				-- the marks, on the slots
+				local function slot() return _G.CreateFrame("Button", nil, _G.UIParent) end
+				local ear, bandana, twice = slot(), slot(), slot()
+				local n = Q.Paint({ { id = 30, quest = true, slot = ear }, { id = 10, quest = true, slot = bandana }, { id = 71, quest = true, slot = twice } })
+				assert(n == 1 and Q.marks[twice]:IsShown() and Q.marks[bandana] == nil, "the listed item is marked and the bandana is not")
+				assert(Q.marks[ear] == nil and Q.tally.unknown == 1, "the ear, not on the list, is kept with no mark (Josh)")
+				local tip = { GetOwner = function() return twice end }
+				local tag = Q.TagFor(tip)
+				assert(tag and tag[1] == "No quest" and tag[2] == "warn", "its tooltip's tag")
+				assert(Q.TagFor({ GetOwner = function() return ear end }) == nil, "the ear's has none")
+				assert(Q.TagFor({ GetOwner = function() return bandana end }) == nil, "and the bandana's has none")
+				local tags = BT.GetModule("tooltips").ItemTags({}, tip)
+				assert(tags[1] and tags[1][1] == "No quest", "the item tooltip takes the tag")
+				assert(Q.Said():find("marked 1", 1, true), "and What loaded counts it")
+				local token = slot()
+				Q.Paint({ { id = 70, quest = true, slot = token }, { id = 30, quest = true, slot = ear } })
+				assert(Q.TagFor({ GetOwner = function() return token end })[1] == "Quest done", "a finished quest's item says so")
+				Q.Paint({ { id = 30, quest = true, slot = ear }, { id = 10, quest = true, slot = bandana } })
+				-- on the list, with a quest not done and not in the log
+				Q.Paint({ { id = 71, quest = true, slot = twice }, { id = 30, quest = true, slot = ear } })
+				assert(Q.TagFor({ GetOwner = function() return twice end })[1] == "No quest", "a listed item's tag is plain")
+				-- its quest taken: the mark goes
+				log[4] = { "Twice Over", false, 501, { "Twice Wanted: 0/8" } }
+				_G.GetNumQuestLogEntries = function() return 4 end
+				assert(Q.Paint({ { id = 71, quest = true, slot = twice } }) == 0 and not Q.marks[twice]:IsShown()
+					and Q.TagFor(tip) == nil, "a quest in the log takes the mark off")
+				-- (Josh: "Most users won't have that installed") with no Questie
+				-- at all, the same answers
+				_G.LibQuestieDB = nil
+				read = Q.Read()
+				assert((Q.Verdict({ id = 10, quest = true }, read)) == "used", "the bandana, by the list")
+				assert((Q.Verdict({ id = 20, quest = true }, read)) == "used", "the parcel, by what its quest asks")
+				assert(select(2, Q.Verdict({ id = 70, quest = true }, read)) == "done", "a finished quest's token, by the list")
+				local v, how = Q.Verdict({ id = 25, quest = true }, read)
+				assert(v == "unknown" and how == nil, "a key nothing names is left alone")
+				-- the real list is there and holds numbers
+				BT.QuestItemQuests = was.list
+				local some = 0
+				for item, quests in pairs(BT.QuestItemQuests) do
+					assert(type(item) == "number" and type(quests[1]) == "number", "an item's quests, by number")
+					some = some + 1
+				end
+				assert(some > 2000 and Q.QuestsOf(725)[1] == 102, "the shipped list: " .. some)
+				Q.Clear()
+			end)
+			_G.C_QuestLog, _G.GetNumQuestLogEntries, _G.GetQuestLogTitle = was.log, was.n, was.title
+			_G.GetNumQuestLeaderBoards, _G.GetQuestLogLeaderBoard, _G.GetQuestLogSpecialItemInfo = was.boards, was.board, was.special
+			_G.LibQuestieDB, _G.C_Item = was.lib, was.item
+			BT.QuestItemQuests = was.list
+			_G.GetQuestLogQuestText, _G.SelectQuestLogEntry, _G.GetQuestLogSelection = was.text, was.pick, was.picked
+			Q.words, Q.wordTries = {}, {}
+			assert(ok, tostring(err))
+		end },
 		{ "the bags by category: which shelf an item goes on, and where the shelves put it", function()
 			-- (Josh 2026-11-21, board A of the bag categories canvas,
 			-- Modules/BagWindow/Layouts.lua)

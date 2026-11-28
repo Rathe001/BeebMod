@@ -3,6 +3,16 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Quest items no quest uses are marked in the bags.** In the bags by
+  category, a quest item that no quest in your log asks for is dimmed and
+  wears a red sign. Its tooltip has a tag. "Quest done" means every quest
+  the item is for is finished. "No quest" means none of its quests is in
+  your log. An item whose quest BeebMod does not know is never marked,
+  which covers the zones new to WoW: Forever. An item that starts a quest
+  is never marked. No other addon is needed.
+
 ## 1.23.1
 
 - **Quests show on enemies Questie does not know.** With Questie running,
