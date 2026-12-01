@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.26.0
 
 - **Food and water in the Metrics.** Two new cells show the best food and
   the best water in your bags and how many you have. Click a cell to eat or
