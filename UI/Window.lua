@@ -223,6 +223,7 @@ W.LABELS = {
 	durability = { "Durability" },
 	itemlevel = { "Item level" },
 	pickpocket = { "Pick Pocket" },
+	foodwater = { "Food and water" },
 	speed = { "Movement speed" },
 	performance = { "Performance" },
 	tracker = { "Quest tracker", "Tracked quests grouped by zone. In a dungeon or battleground, its own quests." },

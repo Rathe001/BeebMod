@@ -108,6 +108,8 @@ Modules\Bags\Bags.lua
 Modules\Durability\Durability.lua
 Modules\ItemLevel\ItemLevel.lua
 Modules\Pickpocket\Pickpocket.lua
+Modules\FoodWater\FoodWaterData.lua
+Modules\FoodWater\FoodWater.lua
 Modules\Fishing\Fishing.lua
 Modules\Vendor\Vendor.lua
 Modules\Upgrades\Math.lua

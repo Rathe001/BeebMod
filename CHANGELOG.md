@@ -3,6 +3,25 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Food and water in the Metrics.** Two new cells show the best food and
+  the best water in your bags and how many you have. Click a cell to eat or
+  drink. A mage's conjured food and water come first. After that it is the
+  highest level you can use. Point at a cell to see what else you carry.
+  Classes with no mana get the water cell only while they carry water.
+  Food and water new to WoW: Forever are not known yet. The switch is under
+  Metrics on the Dock's page.
+- **More quest items name their quest.** A quest item's tooltip had no quest
+  row where no quest wrote the item's name out whole. Lamora's Key is for
+  the quest "Admiral Lamora", which asks for "Lamora's Loot" and only says
+  he has "the key on him". An item now gets the row when every word of its
+  name is in one quest's text.
+- **One quest row where one quest asks for the item.** Stoley's Bottle had a
+  row for "Deliver to MacKinley" and a row for "Cuergo's Gold". Only the
+  first asks for the bottle. The tooltip now names the quests that ask for
+  an item and leaves out the ones that only start with it.
+
 ## 1.25.0
 
 - **A quest item's tooltip names its quest.** The quest's name is in gold

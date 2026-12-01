@@ -5314,7 +5314,7 @@ if ok then
 			end
 			local names = { [10] = "Red Silk Bandana", [20] = "Sealed Parcel", [30] = "Tattered Ear", [40] = "Marsh Berry",
 				[50] = "Old Map", [777] = "Marsh Whistle", [60] = "Plain Cloth", [70] = "Spent Token", [71] = "Twice Wanted",
-				[25] = "Odd Key" }
+				[25] = "Odd Key", [26] = "Gryan's Parcel", [27] = "Gryan's Key" }
 			_G.C_Item = { GetItemNameByID = function(id) return names[id] end,
 				GetItemInfoInstant = function(id) return id, "Quest", "Quest", "", 1, (id == 60) and 7 or 12, 0 end }
 			-- the quests' names, as shipped
@@ -5349,6 +5349,13 @@ if ok then
 				assert(V({ id = 50, quest = true, questID = 88 }) == "starts", "an item that starts a quest is never loose")
 				assert(V({ id = 60, class = 7 }) == nil, "and cloth is no quest item")
 				assert(V({ id = 999, quest = true }) == nil, "an item with no name yet is left alone")
+				-- NAMED IN PIECES (Josh 2026-11-29, Lamora's Key for the quest
+				-- "Admiral Lamora": "Still seeing quest items with no quest row")
+				local how, whose = Q.Verdict({ id = 26, quest = true }, read)
+				assert(how == "used" and whose == "A Parcel for Gryan", "each word of the name is in the quest's words")
+				assert(V({ id = 27, quest = true }) == "unknown", "but not with one word missing")
+				local row = Q.For(26, read)
+				assert(row and row[1][1] == "log" and row[1][2] == "A Parcel for Gryan", "and the tooltip names that quest")
 				-- WHICH QUEST, for the tooltip (Josh: "Are we able to add to the quest
 				-- item tooltip which quest the item is for?")
 				local f = Q.For(10, read)
@@ -5360,6 +5367,19 @@ if ok then
 				f = Q.For(20, read)
 				assert(f and f[1][1] == "log" and f[1][2] == "A Parcel for Gryan", "an item not on the list, by the quest that names it")
 				assert(Q.For(30, read) == nil and Q.For(60, read) == nil, "nothing for an ear nobody knows, or for cloth")
+				-- ONE ROW FOR STOLEY'S BOTTLE (Josh 2026-11-30: "Some quests now
+				-- have multiple quest rows"): quest 214 asks for item 73, and
+				-- quest 300 only starts with it. Both are in the log.
+				local wasAside = BT.QuestItemAside
+				BT.QuestItemQuests[73] = { 214, 300 }
+				f = Q.For(73, read)
+				assert(#f == 2, "with nothing set aside, a row for each")
+				BT.QuestItemAside = { [73] = { [300] = true } }
+				f = Q.For(73, read)
+				assert(#f == 1 and f[1][2] == "Red Silk Bandanas", "the quest that asks for it, alone")
+				assert((Q.Verdict({ id = 73, quest = true }, read)) == "used", "and the mark goes by both")
+				BT.QuestItemAside = wasAside
+				assert(type(wasAside) == "table" and wasAside[9245] and wasAside[9245][2882], "the shipped list sets Cuergo's Gold aside for the bottle")
 				BT.QuestItemQuests[72] = { 500, 501, 502, 503, 504 }
 				for q = 502, 504 do BT.QuestItemNames[q] = "Favour " .. q end
 				f = Q.For(72, read)
@@ -20359,6 +20379,94 @@ if ok then
 			_G.GetPhysicalScreenSize = nil
 			assert(BT.Pill.snapping == false, "borders are not snapped to the grid")
 		end },
+		-- (Josh 2026-11-30: "Maybe beebmod could show a metric row for food and
+		-- water? It would list the highest food and water in your bags,
+		-- prioritizing mage food water")
+		{ "food and water: the best of each in the bags, a mage's first, and a click uses it", function()
+			local mod = BT.GetModule("foodwater")
+			assert(mod and mod.part == "metrics", "the module is loaded, as a part of Metrics")
+			local n = 0
+			for _ in pairs(BT.FoodWaterItems) do n = n + 1 end
+			assert(n > 200, "the shipped list has the original game's food and water: " .. n)
+			local roll, crystal, ale = mod.Of(22895), mod.Of(8079), mod.Of(4600)
+			assert(roll.food and not roll.water and roll.conjured and roll.level == 55, "a Conjured Cinnamon Roll is a mage's food, level 55")
+			assert(crystal.water and not crystal.food and crystal.conjured, "Conjured Crystal Water is a mage's water")
+			assert(ale == nil, "and Cherry Grog is neither")
+			local biscuit = mod.Of(19301)
+			assert(biscuit.food and biscuit.water, "an Alterac Manna Biscuit is both")
+			local was = { c = _G.C_Container, level = _G.UnitLevel, class = _G.UnitClass, fight = _G.InCombatLockdown,
+				item = _G.C_Item, driver = _G.RegisterStateDriver, undo = _G.UnregisterStateDriver, slots = _G.NUM_BAG_SLOTS }
+			-- the bags: jerky, a level 45 cheese, a level 55 food too high to
+			-- use, two piles of a mage's bread, spring water, and a hearthstone
+			local bags = { [0] = { { 117, 20 }, { 8932, 5 }, { 21023, 3 }, { 1113, 4 }, { 1113, 6 }, { 159, 12 }, { 6948, 1 } } }
+			_G.NUM_BAG_SLOTS = 4
+			_G.C_Container = {
+				GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+				GetContainerItemID = function(bag, slot) return bags[bag][slot][1] end,
+				GetContainerItemInfo = function(bag, slot) return { itemID = bags[bag][slot][1], stackCount = bags[bag][slot][2] } end,
+			}
+			local names = { [117] = "Tough Jerky", [8932] = "Alterac Swiss", [1113] = "Conjured Bread", [159] = "Refreshing Spring Water" }
+			_G.C_Item = { GetItemNameByID = function(id) return names[id] end, GetItemIconByID = function(id) return 1000 + id end }
+			local level, class, fight = 50, "WARRIOR", false
+			_G.UnitLevel = function() return level end
+			_G.UnitClass = function() return "x", class end
+			_G.InCombatLockdown = function() return fight end
+			local drivers = {}
+			_G.RegisterStateDriver = function(f, what, rule) drivers[f] = rule end
+			_G.UnregisterStateDriver = function(f) drivers[f] = nil end
+			local ok, err = pcall(function()
+				assert(mod.Of(8932).level == 45 and mod.Of(21023).level == 55, "the cheese is level 45 and the feast level 55")
+				BT.SetEnabled("metrics", true)
+				BT.SetEnabled("foodwater", true)
+				local chips = mod.Build()
+				mod.Update()
+				local food = mod.last.food
+				assert(food.best.id == 1113 and food.best.count == 10, "a mage's bread first, both piles counted, over the better cheese")
+				assert(#food.list == 3 and food.list[2].id == 8932 and food.list[3].id == 117, "then the highest level; the level 55 one is left out at 50")
+				assert(chips.food.wanted and chips.food.spec.text == "10" and chips.food.spec.icon == 2113, "the cell: its picture and 10")
+				assert(mod.last.water.best.id == 159 and chips.water.wanted and chips.water.spec.text == "12", "the water a warrior carries")
+				-- no bread: the cheese
+				bags[0][4], bags[0][5] = { 6948, 1 }, { 6948, 1 }
+				mod.Update()
+				assert(mod.last.food.best.id == 8932, "with no conjured food, the highest level")
+				level = 60
+				mod.Update()
+				assert(mod.last.food.best.id == 21023, "and at 60 the level 55 one")
+				-- THE CLICK: the button is laid over the cell when pointed at
+				chips.food:GetScript("OnEnter")(chips.food)
+				local b = mod.buttons.food
+				assert(b and b:IsShown() and b:GetAttribute("type") == "item" and b:GetAttribute("item") == "item:21023",
+					"the game's own button, set to the best food")
+				assert(drivers[b] == "[combat] hide; show", "and the game hides it when a fight starts")
+				b:GetScript("OnEnter")(b)
+				assert(BT.Tip.lastError == nil and BT.Tip.Says("Alterac Swiss") and BT.Tip.Says("eat"), "its tooltip: what else you carry, and the click")
+				-- the last of it eaten while the button is up: the next best
+				bags[0][3] = { 6948, 1 }
+				mod.Update()
+				assert(b:GetAttribute("item") == "item:8932", "the button follows the bags")
+				b:GetScript("OnLeave")(b)
+				assert(not b:IsShown() and drivers[b] == nil, "and it is put away when the pointer leaves")
+				-- IN A FIGHT nothing secure is touched
+				fight = true
+				chips.food:GetScript("OnEnter")(chips.food)
+				assert(not b:IsShown() and BT.Tip.Says("not in a fight"), "in a fight the cell has its tooltip and no button")
+				fight = false
+				-- NO WATER: a warrior has no water cell, a mage a grey 0
+				bags[0][6] = { 6948, 1 }
+				mod.Update()
+				assert(not chips.water.wanted, "a warrior with no water has no water cell")
+				class = "MAGE"
+				mod.Update()
+				assert(chips.water.wanted and chips.water.spec.text == "0" and chips.water.spec.state == nil, "a mage with none sees 0, and not in amber")
+				assert(mod.Status():find("food Alterac Swiss x5", 1, true), "What loaded says it: " .. mod.Status())
+				BT.SetEnabled("foodwater", false)
+				assert(not chips.food.wanted and not chips.water.wanted, "switched off, the cells go")
+			end)
+			_G.C_Container, _G.UnitLevel, _G.UnitClass, _G.InCombatLockdown = was.c, was.level, was.class, was.fight
+			_G.C_Item, _G.RegisterStateDriver, _G.UnregisterStateDriver, _G.NUM_BAG_SLOTS = was.item, was.driver, was.undo, was.slots
+			BT.Tip.Hide()
+			assert(ok, err)
+		end },
 		{ "movement speed: a cell of the readout grid", function()
 			local mod = BT.GetModule("speed")
 			assert(mod and mod.part == "metrics", "the module is loaded, as a part of Metrics")
@@ -20458,7 +20566,7 @@ if ok then
 					parts[#parts + 1] = r.module
 				end
 			end
-			assert(table.concat(parts, ",") == "currency,bags,durability,itemlevel,pickpocket,speed,performance",
+			assert(table.concat(parts, ",") == "currency,bags,durability,itemlevel,pickpocket,foodwater,speed,performance",
 				"the readouts under Metrics, in the order the grid shows them: " .. table.concat(parts, ","))
 			_G.GetFramerate = function() return 60 end
 			local perf, dur = BT.GetModule("performance"), BT.GetModule("durability")

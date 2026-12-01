@@ -28,6 +28,13 @@ for entry, cls, bonding in db.execute("select entry, class, bonding from item_te
     items[entry] = (cls, bonding)
 
 quests = {}
+# The quests that ASK for an item (ReqItemId), apart from the ones that only
+# hand it over or need it on the way. Josh 2026-11-30, Stoley's Bottle with a
+# row for "Deliver to MacKinley" and one for "Cuergo's Gold": "Some quests now
+# have multiple quest rows". The bottle is what the first asks for. The
+# database also has it as the second's source item. Where a quest asks for an
+# item, the tooltip leaves out the ones that do not (BT.QuestItemAside).
+asked = {}
 # each quest's name, the latest patch's (Josh 2026-11-28: "Are we able to add
 # to the quest item tooltip which quest the item is for?")
 titles = {}
@@ -37,6 +44,8 @@ for row in db.execute(
     for item in row[1:10]:
         if item and item in items and (items[item][0] == QUEST_CLASS or items[item][1] == QUEST_BIND):
             quests.setdefault(item, set()).add(row[0])
+            if item in row[1:5]:
+                asked.setdefault(item, set()).add(row[0])
             if row[10]:
                 titles[row[0]] = row[10].strip()
 
@@ -57,6 +66,21 @@ for item in sorted(quests):
 if line:
     out.append("\t" + " ".join(line))
 out.append("}")
+out.append("-- the quests that do not ask for an item another quest asks for: they hand it")
+out.append("-- over or need it on the way. Left off the tooltip, kept for the mark.")
+out.append("BT.QuestItemAside = {")
+line, aside = [], 0
+for item in sorted(quests):
+    rest = sorted(quests[item] - asked.get(item, set()))
+    if item in asked and rest:
+        aside += 1
+        line.append("[%d]={%s}," % (item, ",".join("[%d]=true" % q for q in rest)))
+        if len(line) == 6:
+            out.append("	" + " ".join(line))
+            line = []
+if line:
+    out.append("	" + " ".join(line))
+out.append("}")
 out.append("-- each of those quests' names, by the quest's number")
 out.append("BT.QuestItemNames = {")
 line, width = [], 0
@@ -74,4 +98,4 @@ out.append("")
 
 with open("Modules/BagWindow/QuestItemData.lua", "w", encoding="utf-8", newline="\n") as f:
     f.write("\n".join(out))
-print(len(quests), "items,", len(titles), "quest names")
+print(len(quests), "items,", len(titles), "quest names,", aside, "items with quests set aside")

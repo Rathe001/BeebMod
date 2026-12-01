@@ -310,8 +310,51 @@ function Q.Verdict(item, log)
 			return "used", quest.title
 		end
 	end
+	-- NAMED IN PIECES (Josh 2026-11-29, Lamora's Key with no quest row: "Still
+	-- seeing quest items with no quest row"). The quest is "Admiral Lamora".
+	-- It asks for "Lamora's Loot" and says "he's likely got the key on him":
+	-- the key's name is nowhere whole. A name of two words or more, each of
+	-- them somewhere in one quest's words, is that quest's. It says "used"
+	-- alone, which never marks an item.
+	local parts = Q.Words(name)
+	if #parts >= 2 then
+		for _, quest in ipairs(log.texts) do
+			quest.set = quest.set or Q.WordSet(quest.words)
+			local all = true
+			for _, word in ipairs(parts) do
+				if not (quest.set[word] or quest.set[word .. "s"] or (word:sub(-1) == "s" and quest.set[word:sub(1, -2)])) then
+					all = false
+					break
+				end
+			end
+			if all then
+				return "used", quest.title
+			end
+		end
+	end
 	-- not on the list, and nothing in the log names it: kept, with no mark
 	return "unknown"
+end
+
+-- a folded text's words: three letters or more, "the" and its like left out,
+-- "lamora's" as "lamora"
+Q.SMALL = { the = true, ["and"] = true, ["for"] = true, from = true, with = true }
+function Q.Words(text)
+	local out = {}
+	for word in (type(text) == "string" and text or ""):gmatch("[^%s%p]+") do
+		if #word >= 3 and not Q.SMALL[word] then
+			out[#out + 1] = word
+		end
+	end
+	return out
+end
+
+function Q.WordSet(text)
+	local set = {}
+	for _, word in ipairs(Q.Words(text)) do
+		set[word] = true
+	end
+	return set
 end
 
 -- ---------------------------------------------------------------------------
@@ -348,6 +391,27 @@ function Q.TitleOf(id)
 		end
 	end
 	return nil
+end
+
+-- THE QUESTS THAT ASK FOR AN ITEM, for its tooltip (Josh 2026-11-30, Stoley's
+-- Bottle with a row for "Deliver to MacKinley" and one for "Cuergo's Gold":
+-- "Some quests now have multiple quest rows"). The first asks for the bottle.
+-- The list also has the second, which only starts with it. Where a quest asks
+-- for an item, the ones that do not are left off the tooltip
+-- (BT.QuestItemAside). The mark still goes by all of them.
+function Q.AskingQuestsOf(item)
+	local all = Q.QuestsOf(item)
+	local aside = type(BT.QuestItemAside) == "table" and BT.QuestItemAside[item] or nil
+	if not all or type(aside) ~= "table" then
+		return all
+	end
+	local out = {}
+	for _, quest in ipairs(all) do
+		if not aside[quest] then
+			out[#out + 1] = quest
+		end
+	end
+	return #out > 0 and out or all
 end
 
 -- the quests an item new to WoW: Forever is for, by the second list
@@ -390,7 +454,7 @@ function Q.For(id, log)
 	if log.ids[id] then
 		add("log", log.ids[id])
 	end
-	local quests = Q.QuestsOf(id)
+	local quests = Q.AskingQuestsOf(id)
 	local forever = not quests and Q.ForeverQuestsOf(id) or nil
 	for _, quest in ipairs(quests or forever or {}) do
 		if log.has[quest] then
