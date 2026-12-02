@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.27.0
 
 - **Stacks of your own buffs on the resource display.** The personal
   resource display now shows buffs that stack on you, in two places. A buff
