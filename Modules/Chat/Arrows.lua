@@ -34,7 +34,15 @@ function M.Set(box, on)
 		if M.home[box] == nil then
 			local ok, was = pcall(function() return box.GetAltArrowKeyMode and box:GetAltArrowKeyMode() end)
 			-- (the game's own setting for a chat box where it cannot be read)
-			M.home[box] = (ok and type(was) == "boolean") and was or true
+			-- (an if, not "and was or true": that gave true for a box whose
+			-- mode was already off, and switching this off then turned Alt
+			-- arrows ON for it. Fading.lua had the same line, fixed
+			-- 2026-11-26; this one was found by the review of 2026-12-01)
+			if ok and type(was) == "boolean" then
+				M.home[box] = was
+			else
+				M.home[box] = true
+			end
 		end
 		if pcall(box.SetAltArrowKeyMode, box, false) then
 			M.set = M.set + 1

@@ -441,7 +441,7 @@ F.GROUP_FAR = 0.25
 -- out. A saved answer to any of these is not read.
 -- (The fade, the health text and the timers' order, switches and blinking
 -- are read nowhere now: F.Far, F.HealthMode, Timers.lua. 2026-10-05, cleanup.)
-F.FIXED = { animate = true, targetBuffs = true }
+F.FIXED = {}
 
 function F.Opt(name, fallback)
 	if F.FIXED[name] ~= nil then
@@ -1617,7 +1617,7 @@ F.WriteName = writeName
 -- straight there
 local function easeOf(b, src)
 	local now = type(GetTime) == "function" and GetTime() or 0
-	local ease = F.Opt("animate", true) and not (b.bmFresh or src.d) and now >= (b.bmJumpUntil or 0)
+	local ease = not (b.bmFresh or src.d) and now >= (b.bmJumpUntil or 0)
 		and b.IsVisible and b:IsVisible() and true or false
 	b.bmFresh = nil
 	return ease

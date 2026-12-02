@@ -3,6 +3,20 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Arrow keys in the chat box.** Switching "Arrow keys in the chat box"
+  off could stop plain arrow keys working in a chat box that another addon
+  had already set up. The box now goes back to what it had.
+- **Food and water.** After a fight the click to eat or drink could stay
+  where the food or water cell had been, with nothing there to see. It is
+  put away when the fight ends.
+- **Less work and fewer frames for the stack displays.** The stack bars,
+  stack counts and the stacks on nameplates made their frames twice at
+  login and again whenever a switch was thrown. Frames are kept and used
+  again now. Your talents are read once and kept until you move a point.
+- **Wording.** A few option descriptions were tidied.
+
 ## 1.27.0
 
 - **Stacks of your own buffs on the resource display.** The personal

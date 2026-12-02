@@ -101,7 +101,7 @@ function S.Build(parent)
 	-- (Modules/Encounter/Encounter.lua)
 	local dungeons = stack:Section("Dungeons")
 	S.encounterRow = W.SwitchRow(dungeons, "Encounter notes",
-		"Notes for each boss in a dungeon, in a panel beside the dock",
+		"Boss notes for each dungeon in a panel next to the dock",
 		function() return BT.Switched("encounter") end,
 		function(on) BT.SetEnabled("encounter", on) end)
 

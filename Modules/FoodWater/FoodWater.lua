@@ -368,7 +368,21 @@ M.events = CreateFrame("Frame")
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED" }) do
 	pcall(M.events.RegisterEvent, M.events, event)
 end
-M.events:SetScript("OnEvent", function()
+M.events:SetScript("OnEvent", function(_, event)
+	-- A BUTTON LEFT BY A FIGHT (the review, 2026-12-01). The pointer on a
+	-- cell lays the button, a fight starts and the game hides it, and the
+	-- pointer leaving cannot put it away in a fight. When the fight ended
+	-- the game showed it again where the cell had been, with nothing on it
+	-- to see, and a click there ate. It is put away when the fight ends,
+	-- unless the pointer is on it.
+	if event == "PLAYER_REGEN_ENABLED" then
+		for _, kind in ipairs(M.KINDS) do
+			local b = M.buttons[kind]
+			if b and not (b.IsMouseOver and b:IsMouseOver()) then
+				M.PutAway(kind)
+			end
+		end
+	end
 	if not BT.Enabled("foodwater") then
 		return
 	end

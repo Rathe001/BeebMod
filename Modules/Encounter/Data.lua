@@ -959,7 +959,7 @@ BT.EncounterNotes = {
 				{ "One or both of his ogres.", need = "cc" },
 			} },
 			{ name = "Shadow Hunter Vosh'gajin", npc = { 9236 }, lines = {
-				{ "Two shadow priests fight beside Vosh'gajin. With one crowd control, kill the free priest first." },
+				{ "Two shadow priests fight next to Vosh'gajin. With one crowd control, kill the free priest first." },
 				{ "Hex can hit several players at once." },
 				{ "Both priests.", need = "cc" },
 				{ "Curse of Blood.", need = "curse" },

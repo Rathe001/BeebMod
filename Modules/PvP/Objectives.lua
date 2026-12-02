@@ -192,7 +192,7 @@ function O.Score()
 	end
 	for _, w in ipairs(list) do
 		local id = type(w) == "table" and w.widgetID
-		if id ~= nil and not secret(id) then
+		if not secret(id) and id ~= nil then
 			local info = call("C_UIWidgetManager", "GetDoubleStatusBarWidgetVisualizationInfo", id)
 			if type(info) == "table" and not secret(info) and number(info.leftBarValue) and number(info.rightBarValue) then
 				local max = number(info.leftBarMax) and info.leftBarMax > 0 and info.leftBarMax or 2000

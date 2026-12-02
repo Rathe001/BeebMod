@@ -200,9 +200,11 @@ function Q.Story(id)
 		return Q.words[id]
 	end
 	local journal = BT.Expedition
-	local store = type(journal) == "table" and type(journal.Store) == "function" and select(2, pcall(journal.Store)) or nil
-	local kept = type(store) == "table" and type(store.quests) == "table" and id and store.quests[id] or nil
-	return type(kept) == "table" and type(kept.text) == "string" and kept.text or nil
+	if type(journal) == "table" and type(journal.QuestText) == "function" then
+		local ok, text = pcall(journal.QuestText, id)
+		return ok and text or nil
+	end
+	return nil
 end
 
 -- the quests an item is for, by BeebMod's own list, or nil for one not on it

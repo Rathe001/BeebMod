@@ -499,9 +499,10 @@ local function anchorBelow(c, b, spec)
 	end
 end
 
--- THE TARGET'S BUFFS, A CHOICE (Josh 2026-09-24): its row shown or not.
--- The client will not have a container switched in a fight; a change made
--- then waits for the end of it.
+-- THE TARGET'S BUFFS, read while the frame's rows are (they were a choice
+-- until the settings canvas, Josh 2026-10-04; the switch's other answer went
+-- with the review of 2026-12-01). The client will not have a container
+-- switched in a fight; a change made then waits for the end of it.
 function A.TargetBuffs(b)
 	local set = b and b.bmAuras
 	local row = set and set.buffs
@@ -513,9 +514,8 @@ function A.TargetBuffs(b)
 		afterFight()
 		return false
 	end
-	local on = F.Opt("targetBuffs", true) and true or false
-	pcall(row.SetEnabled, row, on and not set.off and not set.paused)
-	row:SetShown(on)
+	pcall(row.SetEnabled, row, not set.off and not set.paused)
+	row:SetShown(true)
 	return true
 end
 

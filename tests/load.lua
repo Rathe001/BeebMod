@@ -2823,6 +2823,13 @@ if ok then
 				assert(A.Set(box, true) and A.home[box] == true, "what the box had is kept from the first time only")
 				assert(A.Set(box, false) and box.mode == true, "switched off, the box is as the game had it")
 				assert(not A.Set(box, false) and not A.Set({}, true), "nothing to undo twice, and nothing done to a box with no such setting")
+				-- A BOX THAT HAD THEM OFF ALREADY (the review, 2026-12-01):
+				-- switching this off turned Alt arrows ON for it
+				local plain = { mode = false }
+				plain.GetAltArrowKeyMode = function(s) return s.mode end
+				plain.SetAltArrowKeyMode = function(s, v) s.mode = v end
+				assert(A.Set(plain, true) and A.home[plain] == false, "off is remembered as off")
+				assert(A.Set(plain, false) and plain.mode == false, "and switched off, the box is still off")
 				A.Opened(box)
 				assert(box.mode == false, "a box the game opens later is done too")
 				BT.SetEnabled("chatarrows", false)
@@ -5320,6 +5327,9 @@ if ok then
 			-- the quests' names, as shipped
 			local wasNames = BT.QuestItemNames
 			BT.QuestItemNames = { [214] = "Shipped Bandanas", [500] = "Old Favour", [501] = "New Favour" }
+			-- (the journal says a quest's words itself: the review, 2026-12-01)
+			assert(type(BT.Expedition.QuestText) == "function" and BT.Expedition.QuestText(-1) == nil,
+				"the Expedition answers for a quest's words")
 			-- ANOTHER ADDON'S LISTS ARE NOT ASKED (Josh: "Can we make sure we
 			-- depend on no other addons also?"): Questie here knows a quest for
 			-- the Odd Key, and the key is marked all the same
@@ -12801,6 +12811,21 @@ if ok then
 			sg = row.groups.stacks
 			assert(#made == before + 4 and sg.opts.layout.elementHeight == 15, "a health bar 15 tall: the rows made again at 15")
 			assert(mod.StackBuild(180, 15) == built and mod.StackBuild(180) == built, "and kept while it stays 15")
+			-- A SET IS KEPT AND USED AGAIN (the review, 2026-12-01): sizes
+			-- that come back bring their rows back, with nothing new made
+			local at15, count15 = built, #made
+			local at12 = mod.StackBuild(180, 12)
+			assert(at12 ~= at15 and #made == count15 and at15[1].enabled == false and at12[1].enabled == true,
+				"back to 12: the rows made for 12 before, and the 15 ones put away")
+			assert(mod.StackBuild(180, 15) == at15 and #made == count15 and at15[1].enabled == true, "and to 15 again: those")
+			-- THE SIZES LAST MEASURED ARE SAVED, for the rows made at login
+			local wasLaid = BT.settings.resourceStackLaid
+			BT.settings.resourceStackLaid = nil
+			assert(mod.StackLaid() == nil, "nothing measured yet")
+			local laid = mod.StackLaid(200, 15, 3, 5, 16)
+			assert(BT.settings.resourceStackLaid == laid and laid.w == 200 and laid.iconSize == 16
+				and mod.StackLaid(200, 15, 3, 5, 16) == laid and mod.StackLaid() == laid, "kept, and not written again for the same sizes")
+			BT.settings.resourceStackLaid = wasLaid
 			-- the client's button, as it is dressed
 			local button = realCF("Frame")
 			local told = {}
@@ -12865,6 +12890,9 @@ if ok then
 			assert(frontTold.count == front.bmCount and next(frontTold.countOpts) == nil and front.bmOf:GetText() == "/5",
 				"the game writes the number, with no formatter, before our /5")
 			assert(mod.ChipBuild(12) == cells and #made == before + 2, "made once while nothing changes")
+			local tall = mod.ChipBuild(15)
+			assert(tall ~= cells and #made == before + 4 and mod.ChipBuild(12) == cells and #made == before + 4,
+				"a height that comes back brings its counts back, with nothing new made")
 			-- AT THE RIGHT (Josh 2026-12-01: "Can we right align it?")
 			local cp, _, crel, cx = cell:GetPoint(1)
 			assert(cp == "BOTTOMRIGHT" and crel == "BOTTOMRIGHT" and cx == 0, "the first readout ends at the bar's right edge")
@@ -12968,7 +12996,8 @@ if ok then
 			local mod = BT.GetModule("nameplates")
 			local display = BT.GetModule("resourcedisplay")
 			local realCF, wasClass, wasFight = _G.CreateFrame, _G.UnitClass, _G.InCombatLockdown
-			local wasKnown, wasTalents, wasSkins, wasSet = display.StackKnown, display.Talents, mod.skins, BT.settings.nameplates
+			local Tm = BT.UnitFrames.Timers
+			local wasKnown, wasTalents, wasSkins, wasSet = Tm.Known, Tm.Talents, mod.skins, BT.settings.nameplates
 			local made = {}
 			_G.CreateFrame = function(kind, name, parent, template)
 				if kind == "AuraContainer" then
@@ -12983,8 +13012,11 @@ if ok then
 				return realCF(kind, name, parent, template)
 			end
 			local have = {}
-			display.Talents = function() return {}, 0 end
-			display.StackKnown = function(spec) return have[spec.name] == true end
+			-- (the talents and the check are the timers', not reached for in
+			-- the resource display: the review, 2026-12-01)
+			assert(type(display.Talents) == "function", "the display still answers for its own rows")
+			Tm.Talents = function() return {}, 0 end
+			Tm.Known = function(spec) return have[spec.name] == true end
 			_G.InCombatLockdown = function() return false end
 			local skin = realCF("Frame")
 			skin.bmUnit = "nameplate7"
@@ -13073,11 +13105,23 @@ if ok then
 				assert(row and row.label == "Your stacks on enemies" and row.get() == true, "a switch, on until switched off")
 				row.set(false)
 				assert(skin.bmStacks == nil and mod.StackSaid():find("switched off", 1, true), "switched off: no row")
+				local poisons = skin.bmStacks
 				row.set(true)
 				assert(skin.bmStacks ~= nil and mod.StackSaid():find("Deadly Poison", 1, true), "and back: " .. mod.StackSaid())
+				-- A ROW IS KEPT AND USED AGAIN (the review, 2026-12-01): the
+				-- switch thrown off and on made a new row on every plate
+				local count = #made
+				row.set(false)
+				row.set(true)
+				row.set(false)
+				row.set(true)
+				assert(#made == count and skin.bmStacks.enabled ~= nil, "thrown off and on twice: no new row made")
+				_G.UnitClass = function() return "Priest", "PRIEST" end
+				mod.StackRows()
+				assert(#made == count and skin.bmStacks == c, "a priest again: the priest's row brought back")
 			end)
 			_G.CreateFrame, _G.UnitClass, _G.InCombatLockdown = realCF, wasClass, wasFight
-			display.StackKnown, display.Talents, mod.skins, BT.settings.nameplates = wasKnown, wasTalents, wasSkins, wasSet
+			Tm.Known, Tm.Talents, mod.skins, BT.settings.nameplates = wasKnown, wasTalents, wasSkins, wasSet
 			mod.stacksOwed = nil
 			BT.SetEnabled("nameplates", hadPlates)
 			assert(ok, err)
@@ -20815,6 +20859,18 @@ if ok then
 				mod.Update()
 				assert(chips.water.wanted and chips.water.spec.text == "0" and chips.water.spec.state == nil, "a mage with none sees 0, and not in amber")
 				assert(mod.Status():find("food Alterac Swiss x5", 1, true), "What loaded says it: " .. mod.Status())
+				-- A BUTTON LEFT BY A FIGHT (the review, 2026-12-01): laid, a
+				-- fight starts, the pointer leaves, the fight ends
+				class = "WARRIOR"
+				chips.food:GetScript("OnEnter")(chips.food)
+				local left = mod.buttons.food
+				assert(left:IsShown(), "laid by the pointer")
+				fight = true
+				left:GetScript("OnLeave")(left)
+				assert(left:IsShown() and drivers[left] ~= nil, "it cannot be put away in a fight")
+				fight = false
+				mod.events:GetScript("OnEvent")(mod.events, "PLAYER_REGEN_ENABLED")
+				assert(not left:IsShown() and drivers[left] == nil, "and is put away when the fight ends")
 				BT.SetEnabled("foodwater", false)
 				assert(not chips.food.wanted and not chips.water.wanted, "switched off, the cells go")
 			end)

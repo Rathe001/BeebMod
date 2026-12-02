@@ -782,63 +782,24 @@ local stack -- the holder; stack.lanes are the containers on it, a row each
 -- Unsealed Wrath row sits where the first row goes. Points moved, or a spell
 -- learned, makes the rows again, out of a fight.
 
--- every talent you have points in, by its name: { [name] = true }, and how
--- many. The talents are the game's trait nodes (Modules/Upgrades/Read.lua,
--- Rd.Traits, reads them the same way).
+-- every talent you have points in, by its name, and whether you have what
+-- gives a row's buff: Modules/UnitFrames/Timers.lua (T.Talents, T.Known),
+-- where the nameplates ask the same of their debuffs
 function M.Talents()
-	local found, n = {}, 0
-	pcall(function()
-		local config = C_ClassTalents.GetActiveConfigID()
-		local info = config and C_Traits.GetConfigInfo(config)
-		for _, tree in ipairs(info and info.treeIDs or {}) do
-			for _, node in ipairs(C_Traits.GetTreeNodes(tree) or {}) do
-				local nodeInfo = C_Traits.GetNodeInfo(config, node)
-				local entry = nodeInfo and nodeInfo.activeEntry and nodeInfo.activeEntry.entryID
-				local rank = nodeInfo and nodeInfo.currentRank
-				if entry and type(rank) == "number" and not secret(rank) and rank > 0 then
-					local e = C_Traits.GetEntryInfo(config, entry)
-					local d = e and e.definitionID and C_Traits.GetDefinitionInfo(e.definitionID)
-					local names = { d and d.overrideName or false }
-					for _, id in ipairs({ d and d.spellID or false, d and d.overriddenSpellID or false }) do
-						if type(id) == "number" and not secret(id) and C_Spell and C_Spell.GetSpellName then
-							names[#names + 1] = C_Spell.GetSpellName(id) or false
-						end
-					end
-					for _, name in ipairs(names) do
-						if type(name) == "string" and not secret(name) and name ~= "" and not found[name] then
-							found[name] = true
-							n = n + 1
-						end
-					end
-				end
-			end
-		end
-	end)
-	return found, n
+	local T = timers()
+	if not (T and T.Talents) then
+		return {}, 0
+	end
+	-- (the tests change the talents with no event: read afresh)
+	if not M.SPEC_CACHE then
+		T.DropTalents()
+	end
+	return T.Talents()
 end
 
--- whether you have what gives a row's buff
 function M.StackKnown(spec, talents)
-	if (talents or M.Talents())[spec.name] then
-		return true
-	end
 	local T = timers()
-	local book = T and T.Ids and T.Ids(spec.name) or nil
-	if type(book) == "table" and next(book) ~= nil then
-		return true
-	end
-	-- or the game says one of its spells is yours, by number (Josh
-	-- 2026-12-01: Crusader Strike was "not yours" by its name in the book)
-	local ask = rawget(_G, "IsPlayerSpell") or rawget(_G, "IsSpellKnown")
-	if type(ask) == "function" then
-		for _, id in ipairs(spec.ids or {}) do
-			local ok, known = pcall(ask, id)
-			if ok and known == true then
-				return true
-			end
-		end
-	end
-	return false
+	return T and T.Known and T.Known(spec, talents or M.Talents()) or false
 end
 
 -- THE LAST SPELLS YOU CAST, for What loaded (Josh 2026-12-01: "Not seeing
@@ -1046,6 +1007,14 @@ end
 
 -- the rows made, or made again for a new width; out of a fight. The list
 -- of containers, the first row's first.
+--
+-- A SET IS KEPT AND USED AGAIN (the review, 2026-12-01). The rows were thrown
+-- away and made again whenever a size changed, and the game never frees a
+-- frame: at every login the rows made with the sizes at hand were replaced a
+-- moment later by ones made to the bars' measure. Each set is kept by what
+-- it was made for (the buffs, and the five sizes), put away when another is
+-- wanted and brought back when its sizes return. And the sizes last measured
+-- are saved (M.STACK_LAID), so the rows made at login are the right ones.
 function M.StackBuild(width, height, gap, iconGap, iconSize)
 	local specs, sig = M.StackSpecs()
 	if not specs then
@@ -1066,21 +1035,33 @@ function M.StackBuild(width, height, gap, iconGap, iconSize)
 	gap = gap or (stack and stack.gap) or M.STACK_RISE
 	iconGap = iconGap or (stack and stack.iconGap) or M.REACH_GAP
 	iconSize = iconSize or (stack and stack.iconSize) or h
-	if stack and stack.sig == sig and stack.w == width and stack.h == h and stack.gap == gap and stack.iconGap == iconGap
-		and stack.iconSize == iconSize then
+	local key = table.concat({ sig, width, h, gap, iconGap, iconSize }, "|")
+	if stack and stack.key == key then
 		return stack.lanes
 	end
 	if not stack then
 		stack = CreateFrame("Frame", nil, UIParent)
 		stack.beebs = true
+		stack.sets = {}
 		stack:Hide()
 	end
-	stack.sig, stack.w, stack.h, stack.gap, stack.iconGap, stack.iconSize = sig, width, h, gap, iconGap, iconSize
+	stack.key, stack.sig, stack.w, stack.h, stack.gap, stack.iconGap, stack.iconSize = key, sig, width, h, gap, iconGap, iconSize
 	for _, old in ipairs(stack.lanes or {}) do
 		pcall(old.SetEnabled, old, false)
 		old:Hide()
 	end
 	stack.lanes = nil
+	local kept = stack.sets[key]
+	if kept then
+		for _, c in ipairs(kept) do
+			pcall(c.SetEnabled, c, true)
+			c:Show()
+		end
+		stack.lanes = kept
+		stack:SetSize(width, #kept * (h + gap) - gap)
+		M.stackSaid.again = (M.stackSaid.again or 0) + 1
+		return kept
+	end
 	local lanes = {}
 	for i, spec in ipairs(specs) do
 		local ids = {}
@@ -1117,9 +1098,31 @@ function M.StackBuild(width, height, gap, iconGap, iconSize)
 		return nil
 	end
 	stack.lanes = lanes
+	stack.sets[key] = lanes
 	stack:SetSize(width, #specs * (h + gap) - gap)
 	M.stackSaid.made = M.stackSaid.made + 1
 	return lanes
+end
+
+-- the sizes the rows were last made to, kept in the saved file for the next
+-- login: { w, h, gap, iconGap, iconSize }
+M.STACK_LAID = "resourceStackLaid"
+function M.StackLaid(w, h, gap, iconGap, iconSize)
+	local settings = BT.settings
+	if type(settings) ~= "table" then
+		return nil
+	end
+	if w == nil then
+		local laid = settings[M.STACK_LAID]
+		return type(laid) == "table" and laid or nil
+	end
+	local laid = settings[M.STACK_LAID]
+	if type(laid) == "table" and laid.w == w and laid.h == h and laid.gap == gap and laid.iconGap == iconGap
+		and laid.iconSize == iconSize then
+		return laid
+	end
+	settings[M.STACK_LAID] = { w = w, h = h, gap = gap, iconGap = iconGap, iconSize = iconSize }
+	return settings[M.STACK_LAID]
 end
 
 -- THE DISPLAY'S BARS AS THEY ARE DRAWN (Josh 2026-12-01: "expand the bars
@@ -1208,7 +1211,12 @@ function M.Stack()
 	height = (height and height > 0) and height or nil
 	local gap = M.BarGap(list)
 	local rowH = math.max(M.STACK_MIN_H, math.min(M.STACK_MAX_H, math.floor((height or M.STACK_H) + 0.5)))
-	M.StackBuild(width, height, gap, M.StackIcon(rowH, gap, #(M.StackSpecs() or {})))
+	local iconGap, iconSize = M.StackIcon(rowH, gap, #(M.StackSpecs() or {}))
+	M.StackBuild(width, height, gap, iconGap, iconSize)
+	-- measured off bars on screen: the sizes to make the rows to at login
+	if #list > 0 and stack and not M.stackOwed then
+		M.StackLaid(stack.w, stack.h, stack.gap, stack.iconGap, stack.iconSize)
+	end
 	if not (stack and stack.lanes) then
 		if stack then
 			stack:Hide()
@@ -1246,7 +1254,8 @@ function M.StackSaid()
 		sig ~= "" and sig or (M.StacksOn(false) and "nothing you have" or "nothing, switched off"), s.talents or 0,
 		(stack and stack.lanes) and ((stack:IsShown() and "up" or "hidden") .. (" at %d wide and %d tall"):format(stack.w or 0, stack.h or 0)) or "not made",
 		s.laid or "no bars yet",
-		s.made, s.buttons, M.stackOwed and ", owed after the fight" or "",
+		s.made, s.buttons, ((s.again or 0) > 0 and (", a kept set used again %d times"):format(s.again) or "")
+			.. (M.stackOwed and ", owed after the fight" or ""),
 		s.refused and (", refused: " .. s.refused:sub(1, 80)) or "")
 end
 
@@ -1479,6 +1488,7 @@ function M.ChipBuild(height)
 	if not chips then
 		chips = CreateFrame("Frame", nil, UIParent)
 		chips.beebs = true
+		chips.sets = {}
 		chips:Hide()
 	end
 	for _, old in ipairs(chips.cells or {}) do
@@ -1489,8 +1499,24 @@ function M.ChipBuild(height)
 		old:Hide()
 	end
 	chips.sig, chips.h, chips.cells = sig, h, nil
-	local cells = {}
 	local wide = h + 1 + M.ChipPlateWidth(h)
+	-- a set made before for these buffs at this height, used again (as the
+	-- rows: M.StackBuild)
+	local setKey = sig .. "|" .. h
+	local kept = chips.sets[setKey]
+	if kept then
+		for _, cell in ipairs(kept) do
+			for _, c in ipairs({ cell.back, cell.front }) do
+				pcall(c.SetEnabled, c, true)
+				c:Show()
+			end
+			cell:Show()
+		end
+		chips.cells = kept
+		chips:SetSize(#kept * (wide + M.CHIP_GAP) - M.CHIP_GAP, h)
+		return kept
+	end
+	local cells = {}
 	for i, spec in ipairs(specs) do
 		local cell = CreateFrame("Frame", nil, chips)
 		cell.beebs = true
@@ -1532,6 +1558,7 @@ function M.ChipBuild(height)
 		return nil
 	end
 	chips.cells = cells
+	chips.sets[setKey] = cells
 	chips:SetSize(#cells * (wide + M.CHIP_GAP) - M.CHIP_GAP, h)
 	M.chipSaid.made = M.chipSaid.made + 1
 	return cells
@@ -1920,6 +1947,11 @@ function M.Watch()
 			or event == "PLAYER_TALENT_UPDATE" then
 			local changed = event ~= "PLAYER_REGEN_ENABLED"
 			if changed then
+				-- (a talent moved: read again, whichever frame hears it first)
+				local T = timers()
+				if event ~= "SPELLS_CHANGED" and T and T.DropTalents then
+					T.DropTalents()
+				end
 				M.DropSpecs()
 			end
 			-- points moved, a spell learned, or the rows owed after a fight
@@ -1998,9 +2030,10 @@ function M:OnEnable()
 	M.Watch()
 	M.DropSpecs()
 	-- the stacks' rows, made before a fight can start (the display may only
-	-- come up in one)
-	pcall(M.StackBuild)
-	pcall(M.ChipBuild)
+	-- come up in one), to the sizes last measured (M.StackLaid)
+	local laid = M.StackLaid() or {}
+	pcall(M.StackBuild, laid.w, laid.h, laid.gap, laid.iconGap, laid.iconSize)
+	pcall(M.ChipBuild, laid.h)
 	M.Reading(true)
 	M.Apply()
 end

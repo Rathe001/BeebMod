@@ -358,6 +358,92 @@ local function readBook()
 	return out
 end
 
+-- THE TALENTS YOU HAVE POINTS IN, by name: { [name] = true }, and how many.
+-- The talents are the game's trait nodes (Modules/Upgrades/Read.lua,
+-- Rd.Traits, reads them the same way).
+--
+-- HERE, AND KEPT (the review, 2026-12-01). The resource display read them
+-- for its stacks and the nameplates reached into it for theirs, each walking
+-- the whole tree whenever the spellbook changed: mounting, a druid's form.
+-- They are read once and kept until a talent moves (T.DropTalents, on
+-- TRAIT_CONFIG_UPDATED and PLAYER_TALENT_UPDATE).
+local talents, talentCount
+
+local function hidden(v)
+	return issecretvalue and issecretvalue(v) or false
+end
+
+function T.DropTalents()
+	talents, talentCount = nil, nil
+end
+
+function T.Talents()
+	if talents then
+		return talents, talentCount
+	end
+	local found, n = {}, 0
+	pcall(function()
+		local config = C_ClassTalents.GetActiveConfigID()
+		local info = config and C_Traits.GetConfigInfo(config)
+		for _, tree in ipairs(info and info.treeIDs or {}) do
+			for _, node in ipairs(C_Traits.GetTreeNodes(tree) or {}) do
+				local nodeInfo = C_Traits.GetNodeInfo(config, node)
+				local entry = nodeInfo and nodeInfo.activeEntry and nodeInfo.activeEntry.entryID
+				local rank = nodeInfo and nodeInfo.currentRank
+				if entry and type(rank) == "number" and not hidden(rank) and rank > 0 then
+					local e = C_Traits.GetEntryInfo(config, entry)
+					local d = e and e.definitionID and C_Traits.GetDefinitionInfo(e.definitionID)
+					local names = { d and d.overrideName or false }
+					for _, id in ipairs({ d and d.spellID or false, d and d.overriddenSpellID or false }) do
+						if type(id) == "number" and not hidden(id) and C_Spell and C_Spell.GetSpellName then
+							names[#names + 1] = C_Spell.GetSpellName(id) or false
+						end
+					end
+					for _, name in ipairs(names) do
+						if type(name) == "string" and not hidden(name) and name ~= "" and not found[name] then
+							found[name] = true
+							n = n + 1
+						end
+					end
+				end
+			end
+		end
+	end)
+	talents, talentCount = found, n
+	return found, n
+end
+
+-- whether you have what gives a buff or a debuff, by the line's name
+-- ({ name, ids }): a talent you have points in, a spell in your book, or a
+-- spell the game says is yours by one of the line's numbers
+function T.Known(spec, have)
+	if (have or T.Talents())[spec.name] then
+		return true
+	end
+	local book = T.Ids(spec.name)
+	if type(book) == "table" and next(book) ~= nil then
+		return true
+	end
+	local ask = rawget(_G, "IsPlayerSpell") or rawget(_G, "IsSpellKnown")
+	if type(ask) == "function" then
+		for _, id in ipairs(spec.ids or {}) do
+			local ok, known = pcall(ask, id)
+			if ok and known == true then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+do
+	local watch = CreateFrame("Frame")
+	for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+		pcall(watch.RegisterEvent, watch, event)
+	end
+	watch:SetScript("OnEvent", T.DropTalents)
+end
+
 -- NOT FOUND IS NOT FINAL (Josh 2026-09-24: no bar at all on the first
 -- try). The frames are dressed at login, which can be before the client has
 -- filled the spellbook in; the empty answer was kept, and nothing asked
@@ -748,7 +834,7 @@ end
 -- The lanes on one button, made, moved or put away to match the spells you
 -- know.
 -- Out of combat only: the containers are the client's.
-function T.Build(b, remake)
+function T.Build(b)
 	local set = b and b.bmAuras
 	if not (set and T.KINDS[set.kind]) then
 		return 0
@@ -766,13 +852,13 @@ function T.Build(b, remake)
 			-- your crowd control and damage go in one stack (dotStack, below)
 			dots[#dots + 1] = lane
 		else
-			T.BuildLane(b, set, lane, want, remake)
+			T.BuildLane(b, set, lane, want)
 		end
 	end
 	if #dots > 0 then
 		want.dot = true
 		local c = set.timers.dot
-		if c and (remake or c.bmSig ~= dotSignature(dots)) then
+		if c and c.bmSig ~= dotSignature(dots) then
 			drop(set, c)
 			c = nil
 		end
@@ -805,12 +891,12 @@ function T.Build(b, remake)
 end
 
 -- one heal's lane, a container of its own, made or moved
-function T.BuildLane(b, set, lane, want, remake)
+function T.BuildLane(b, set, lane, want)
 	local key = lane.which .. ":" .. lane.name
 	want[key] = true
 	local c = set.timers[key]
 	local spells = T.Ids(lane.name)
-	if c and (remake or c.bmSig ~= signature(spells)) then
+	if c and c.bmSig ~= signature(spells) then
 		drop(set, c)
 		c = nil
 	end
@@ -829,14 +915,14 @@ function T.BuildLane(b, set, lane, want, remake)
 end
 
 -- every button, after the plates go on or off or a new rank
-function T.Rebuild(remake)
+function T.Rebuild()
 	if inCombat() then
 		afterFight()
 		return
 	end
 	ids = nil
 	for b in pairs(wearing) do
-		T.Build(b, remake)
+		T.Build(b)
 	end
 end
 

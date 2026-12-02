@@ -692,6 +692,15 @@ local RECENT = 200
 -- The store
 -- ---------------------------------------------------------------------------
 
+-- a quest's words as the journal kept them, or nil: for the bags' quest
+-- items (Modules/BagWindow/QuestItems.lua), which read the store's own
+-- layout until the review of 2026-12-01
+function J.QuestText(id)
+	local ok, store = pcall(function() return J.Store() end)
+	local kept = ok and type(store) == "table" and type(store.quests) == "table" and id and store.quests[id] or nil
+	return type(kept) == "table" and type(kept.text) == "string" and kept.text or nil
+end
+
 function J.Store()
 	-- the made-up journal stands in for yours while it is shown
 	-- (Modules/Expedition/Demo.lua)

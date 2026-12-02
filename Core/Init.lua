@@ -42,7 +42,7 @@ BT.SCHEMA = 14
 -- Bumped by hand whenever something changes that must be reloaded to take
 -- effect. What loaded, on the Testing page, prints it, so "did the reload
 -- take?" is never a guess.
-BT.BUILD = "2026-12-01-review-210"
+BT.BUILD = "2026-12-02-review-fixes-211"
 
 -- A COPY TO WORK ON, OR A COPY TO PLAY WITH (Josh 2026-10-05: "is there a way
 -- to disable it in production builds so normal users don't see it?"). The
@@ -86,6 +86,11 @@ end
 BT.SETTINGS = {
 	modules = {},          -- module key -> false when you switch one off
 	tooltip = true,        -- show notes and tags on unit tooltips
+	-- NO SWITCH, AND KEPT AS SETTINGS (the review, 2026-12-01, found that
+	-- nothing writes tooltipGuild, pruneDays or bookCap). The last two say
+	-- how much of your book is kept. A value in an old saved file may be
+	-- a choice somebody made when there was a switch, and making these
+	-- constants would start deleting records for whoever chose 0.
 	tooltipGuild = true,   -- ...and a guild change
 	-- auto-purge: a character you saw once three months ago and never wrote on
 	-- is noise, and the book gets slower and less true the more of them it
@@ -351,7 +356,7 @@ BT.FEATURES = {
 	{ key = "unitframes", title = "Unit frames", group = "interface", color = { 0.49, 0.77, 0.48 },
 		blurb = "Player, party, target and raid frames, plus nameplates" },
 	{ key = "interface", title = "Game frames", group = "interface", color = { 0.88, 0.64, 0.29 },
-		blurb = "The game's own bars, bags, chat and tooltips, restyled to match" },
+		blurb = "The game's own bars, bags, chat and tooltips restyled to match" },
 	-- THE RAVENHOLDT LEDGER (Josh 2026-10-05: "I don't think we can use the
 	-- whole 'debt collector' theme, because we aren't actually collecting any
 	-- gold. Is there something we could use that would be more of the 'big

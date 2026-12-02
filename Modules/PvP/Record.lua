@@ -168,7 +168,9 @@ function R.Widgets()
 		if type(list) == "table" and not secret(list) then
 			for _, w in ipairs(list) do
 				local id = type(w) == "table" and w.widgetID
-				if id ~= nil and not secret(id) then
+				-- (secret asked first: a secret may not be compared, with
+				-- nil either; the review, 2026-12-01)
+				if not secret(id) and id ~= nil then
 					local got
 					for _, g in ipairs(GETTERS) do
 						local info = call("C_UIWidgetManager." .. g, id)
@@ -311,7 +313,7 @@ function R.Flags()
 	for i = 1, 4 do
 		local x, y, texture = call("C_PvP.GetBattlefieldFlagPosition", i, map)
 		-- where it is changes all the time; that it is there, and its picture, don't
-		changed("flag " .. i, x ~= nil and "on the map" or "none", texture)
+		changed("flag " .. i, (secret(x) or x ~= nil) and "on the map" or "none", texture)
 	end
 	for i = 1, 2 do
 		local u = "arena" .. i

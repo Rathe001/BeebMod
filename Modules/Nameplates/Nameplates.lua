@@ -1758,6 +1758,10 @@ M.events:SetScript("OnEvent", function(_, event, token)
 	end
 	-- a talent moved or a spell learned: your stacks on enemies, made again
 	if event == "SPELLS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" then
+		-- (a talent moved: read again, whichever frame hears it first)
+		if event ~= "SPELLS_CHANGED" and F.Timers and F.Timers.DropTalents then
+			F.Timers.DropTalents()
+		end
 		pcall(M.StackRows)
 		return
 	end
@@ -2130,8 +2134,10 @@ function M.StackIds()
 	if not all then
 		return nil, ""
 	end
-	local display = BT.GetModule and BT.GetModule("resourcedisplay")
-	local talents = display and display.Talents and display.Talents() or {}
+	-- (the talents and the check are the timers', kept until a talent moves:
+	-- Modules/UnitFrames/Timers.lua, T.Talents and T.Known)
+	local T = F.Timers
+	local talents = T and T.Talents and T.Talents() or {}
 	-- THE SPELL'S OWN RANKS FROM YOUR BOOK AS WELL (Josh 2026-12-01, a
 	-- paladin hitting a Zanzil Hunter: "Not seeing crusader strike?"). A
 	-- strike that leaves its own debuff leaves it under the number of the
@@ -2140,7 +2146,7 @@ function M.StackIds()
 	local book = F.Timers and F.Timers.Ids
 	local ids, names, said = {}, {}, {}
 	for _, spec in ipairs(all) do
-		local known = spec.always or (display and display.StackKnown and display.StackKnown(spec, talents)) or false
+		local known = spec.always or (T and T.Known and T.Known(spec, talents)) or false
 		local mine = 0
 		if known then
 			names[#names + 1] = spec.name
@@ -2188,6 +2194,20 @@ function M.StackRow(s, ids, sig)
 	if not ids then
 		return nil
 	end
+	-- A ROW IS KEPT AND USED AGAIN (the review, 2026-12-01). The switch
+	-- thrown off and on, or a talent taken out and put back, made a new row
+	-- on every one of the forty plates each time, and the game never frees a
+	-- frame. A row is kept by the debuffs it was made for and brought back
+	-- when they are wanted again.
+	s.bmStackRows = s.bmStackRows or {}
+	local kept = s.bmStackRows[sig]
+	if kept then
+		pcall(kept.SetEnabled, kept, BT.Enabled("nameplates") and true or false)
+		kept:Show()
+		s.bmStacks = kept
+		M.stackSaid.again = (M.stackSaid.again or 0) + 1
+		return kept
+	end
 	local ok, c = pcall(F.Auras.Container, s, {
 		key = "enemyStacks", max = M.STACK_MAX, size = M.STACK_SIZE,
 		filter = "HARMFUL|PLAYER",
@@ -2206,6 +2226,7 @@ function M.StackRow(s, ids, sig)
 	pcall(c.SetEnabled, c, BT.Enabled("nameplates") and true or false)
 	c:Show()
 	s.bmStacks = c
+	s.bmStackRows[sig] = c
 	M.stackSaid.made = M.stackSaid.made + 1
 	return c
 end

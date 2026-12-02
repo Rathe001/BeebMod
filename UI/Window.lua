@@ -304,7 +304,7 @@ W.FOOT = {
 	-- at the foot of the page the bags are on
 	interface = {
 		"Which quest an item is for comes from the VMaNGOS database (github.com/vmangos) under the GPL 2.0 "
-			.. "licence, and for items new to WoW: Forever from QuestieDB (github.com/Questie/QuestieDB) "
+			.. "licence. For items new to WoW: Forever it comes from QuestieDB (github.com/Questie/QuestieDB) "
 			.. "under the GPL 3.0 licence.",
 	},
 }
@@ -839,7 +839,7 @@ local function testingPage(body)
 	end)
 	-- and a new rank's, with its badge (Josh 2026-09-29): each journal's, one
 	-- after the other
-	local rankToast = Wd.Row(look, "Rank toasts", "Your ranks, shown as if you had just reached them")
+	local rankToast = Wd.Row(look, "Rank toasts", "Shows your ranks as if you had just reached them")
 	body.rankToastButton = rankToast:SetControl(Wd.Button(rankToast, "Show", 62, 20))
 	body.rankToastButton:SetScript("OnClick", function()
 		for _, key in ipairs({ "expedition", "ledgerline" }) do
@@ -856,7 +856,7 @@ local function testingPage(body)
 	local prev = st:Section("Preview the dock's shields")
 	local STANDINGS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 	local previews = {
-		{ key = "level", title = "Level", blurb = "Each ten-level bracket's rim, with the level on it",
+		{ key = "level", title = "Level", blurb = "Each ten-level bracket's rim with the level on it",
 			values = { 1, 10, 20, 30, 40, 50, 60 }, say = function(v) return "Level " .. v end },
 		{ key = "standing", title = "Reputation", blurb = "The shield in each standing's colour",
 			values = { 1, 2, 3, 4, 5, 6, 7, 8 }, say = function(v) return STANDINGS[v] end },
@@ -867,7 +867,7 @@ local function testingPage(body)
 			values = { "Alliance", "Horde" }, say = function(v) return v end },
 		-- (Josh 2026-11-21: "I dont have a hunter. Can you add something to the
 		-- testing page so I can see what it would look like in game?")
-		{ key = "pet", title = "Hunter's pet", blurb = "A made-up pet on the dock, in each mood",
+		{ key = "pet", title = "Hunter's pet", blurb = "A made-up pet on the dock in each mood",
 			values = { 3, 2, 1, 4 },
 			say = function(v) return ({ "Unhappy", "Content", "Happy", "At your level" })[v] end },
 		{ key = "expedition", title = "Expedition", blurb = "Each Expedition rank's badge",
@@ -876,7 +876,7 @@ local function testingPage(body)
 			values = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, say = function(v) return "Rank " .. v end },
 		-- (Josh 2026-11-26: "Can you add a testing option to enable a pvp mode
 		-- so I can look at it?"; Modules/PvP/Teams.lua, T.Preview)
-		{ key = "battleground", title = "Battleground", blurb = "The dock as it is in each battleground, with made-up numbers",
+		{ key = "battleground", title = "Battleground", blurb = "The dock in each battleground with made-up numbers",
 			values = { "Arathi Basin", "Darkspear Islands", "Warsong Gulch", "Alterac Valley", "Arathi Basin at 60" },
 			say = function(v) return v end },
 	}
