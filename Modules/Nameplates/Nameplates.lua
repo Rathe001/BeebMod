@@ -166,6 +166,11 @@ function M.MakeAll()
 			n = n + 1
 		end
 	end
+	-- your stacks on an enemy, on every plate: asked what you have ONCE (the
+	-- review, 2026-12-01: each of the forty plates asked as it was made)
+	if M.StackRows then
+		pcall(M.StackRows)
+	end
 	return n
 end
 
@@ -1453,7 +1458,8 @@ end
 
 -- for What loaded, on the Testing page
 function M.Status()
-	return ("%d of %d plates in use"):format(M.InUse(), M.MAX_PLATES)
+	local okStacks, stacks = pcall(function() return M.StackSaid() end)
+	return ("%d of %d plates in use%s"):format(M.InUse(), M.MAX_PLATES, okStacks and (" · " .. stacks) or "")
 end
 
 -- our frames off a token's plate, without giving the client's back
@@ -1714,6 +1720,10 @@ local function pauseAll(paused)
 	if F.Auras then
 		for _, s in pairs(M.skins) do
 			F.Auras.Pause(s, paused)
+			-- and your stacks on the enemy (M.StackRow)
+			if s.bmStacks and not inCombat() then
+				pcall(s.bmStacks.SetEnabled, s.bmStacks, not paused)
+			end
 		end
 	end
 end
@@ -1722,7 +1732,7 @@ M.events = CreateFrame("Frame")
 for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
 	"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "UNIT_NAME_UPDATE", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 	"UNIT_LEVEL", "RAID_TARGET_UPDATE", "UNIT_FACTION", "UNIT_FLAGS", "GROUP_ROSTER_UPDATE",
-	"UNIT_HEALTH", "UNIT_MAXHEALTH" }) do
+	"UNIT_HEALTH", "UNIT_MAXHEALTH", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE" }) do
 	pcall(M.events.RegisterEvent, M.events, event)
 end
 M.events:SetScript("OnEvent", function(_, event, token)
@@ -1745,6 +1755,14 @@ M.events:SetScript("OnEvent", function(_, event, token)
 	end
 	if not BT.Enabled("nameplates") then
 		return
+	end
+	-- a talent moved or a spell learned: your stacks on enemies, made again
+	if event == "SPELLS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" then
+		pcall(M.StackRows)
+		return
+	end
+	if event == "PLAYER_REGEN_ENABLED" and M.stacksOwed then
+		pcall(M.StackRows)
 	end
 	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
 		-- a friend's health bar; an enemy's frame hears its own
@@ -2023,6 +2041,7 @@ BT.Record("nameplatesDump", M.Dump, "nameplates")
 
 function M:OnEnable()
 	M.MakeAll()
+	pcall(M.StackRows)
 	-- the lanes read again, if they were put away with the module
 	pauseAll(false)
 	-- (the sweep tells the target frame whether its plate carries your
@@ -2046,6 +2065,183 @@ function M:OnDisable()
 	pauseAll(true)
 	-- the game's pet plates as you had them
 	M.ShowMinions(false)
+end
+
+-- ---------------------------------------------------------------------------
+-- Your stacks on an enemy
+-- ---------------------------------------------------------------------------
+
+-- THE STACKS YOU PUT ON AN ENEMY (Josh 2026-12-01, after the stacks of his
+-- own buffs went on the resource display: "there are talents that use
+-- similar stacks, but they go on enemies instead of the player. Can we add
+-- those stack counts to our enemy nameplates? Just need to make sure they
+-- don't overlap the dot timers").
+--
+-- A small picture for each, with the stack count on it, to the RIGHT of the
+-- plate. Your damage over time is in lanes above the plate and the cast bar
+-- is under it, so the right is the side with nothing on it. They start past
+-- the bracket an elite or a rare wears there.
+--
+-- NOTHING HERE READS AN AURA. It is one of the client's aura containers
+-- (Modules/UnitFrames/Auras.lua) on the plate's enemy, told to show only
+-- these debuffs and only yours, and the CLIENT writes the count. It writes
+-- no number for one stack, as on every buff in the game.
+--
+-- WHICH DEBUFFS. From the client's spell tables (build 1.60.1.71139): the
+-- debuffs a class puts on an enemy that stack. Each is there only when you
+-- have the talent or the spell of that name (the resource display's check,
+-- M.StackKnown there). A rogue's poisons are on the weapon and in no
+-- spellbook, so a rogue always has them (`always`).
+M.ENEMY_STACKS = {
+	PRIEST = { { name = "Shadow Weaving", ids = { 15258 } } },
+	MAGE = {
+		{ name = "Winter's Chill", ids = { 12579 } },
+		{ name = "Improved Scorch", ids = { 22959 } },
+	},
+	WARRIOR = { { name = "Sunder Armor", ids = { 7386, 7405, 8380, 11596, 11597 } } },
+	ROGUE = {
+		{ name = "Deadly Poison", ids = { 2818, 2819, 11353, 11354, 25349 }, always = true },
+		{ name = "Wound Poison", ids = { 13218, 13222, 13223, 13224 }, always = true },
+	},
+	DRUID = { { name = "Lacerate", ids = { 414644, 414647, 1235826, 1235827, 1328616, 1328617 } } },
+	-- NO CRUSADER STRIKE (Josh 2026-12-01: "Not seeing crusader strike?",
+	-- then the debuff's tooltip: "is this why? the name is different"). The
+	-- debuff on his target was Judgement of the Crusader, which does not
+	-- stack. Crusader Strike is in the client's tables from older games and
+	-- is no talent and no class spell of Forever's, so a paladin has nothing
+	-- here. The judgement has a timer above the plate
+	-- (Modules/UnitFrames/Timers.lua). scripts/audit-stacks.py checks this
+	-- table against the client's.
+}
+-- how big a picture is, how many at most, and how far right of the plate
+-- the first starts (the bracket is 6 wide, 6 out)
+M.STACK_SIZE, M.STACK_MAX, M.STACK_OUT = 16, 3, 16
+M.stackSaid = { made = 0, refused = nil }
+
+-- the debuffs you can put on an enemy: { [spell] = true }, and their names
+-- as a word to tell a change by; nil where there are none or they are
+-- switched off
+function M.StackIds()
+	if not opt("stacks", true) then
+		return nil, "off"
+	end
+	local ok, _, class = pcall(UnitClass, "player")
+	local all = ok and type(class) == "string" and M.ENEMY_STACKS[class] or nil
+	if not all then
+		return nil, ""
+	end
+	local display = BT.GetModule and BT.GetModule("resourcedisplay")
+	local talents = display and display.Talents and display.Talents() or {}
+	-- THE SPELL'S OWN RANKS FROM YOUR BOOK AS WELL (Josh 2026-12-01, a
+	-- paladin hitting a Zanzil Hunter: "Not seeing crusader strike?"). A
+	-- strike that leaves its own debuff leaves it under the number of the
+	-- rank you cast, and the tables did not say which ranks Forever teaches.
+	-- So every rank of that name in your spellbook is asked for too.
+	local book = F.Timers and F.Timers.Ids
+	local ids, names, said = {}, {}, {}
+	for _, spec in ipairs(all) do
+		local known = spec.always or (display and display.StackKnown and display.StackKnown(spec, talents)) or false
+		local mine = 0
+		if known then
+			names[#names + 1] = spec.name
+			for _, id in ipairs(spec.ids) do
+				ids[id] = true
+			end
+			-- IN ORDER (the review, 2026-12-01): the word that says whether
+			-- a row must be made again had the ranks as the book's table
+			-- gave them, which is no order, so the same spells could read
+			-- as a change and every plate's row be made again
+			local ranks = {}
+			for id in pairs(book and book(spec.name) or {}) do
+				ids[id] = true
+				ranks[#ranks + 1] = id
+			end
+			table.sort(ranks)
+			for _, id in ipairs(ranks) do
+				names[#names + 1] = tostring(id)
+			end
+			mine = #ranks
+		end
+		said[#said + 1] = ("%s %s"):format(spec.name, known and ("yours, %d ranks in your book"):format(mine) or "not yours")
+	end
+	M.stackSaid.each = table.concat(said, "; ")
+	if #names == 0 then
+		return nil, ""
+	end
+	return ids, table.concat(names, ",")
+end
+
+-- one plate's row, made or made again for new talents; out of a fight
+function M.StackRow(s, ids, sig)
+	if not (s and F.Auras and F.Auras.Container) then
+		return nil
+	end
+	if s.bmStackSig == sig then
+		return s.bmStacks
+	end
+	if s.bmStacks then
+		pcall(s.bmStacks.SetEnabled, s.bmStacks, false)
+		s.bmStacks:Hide()
+		s.bmStacks = nil
+	end
+	s.bmStackSig = sig
+	if not ids then
+		return nil
+	end
+	local ok, c = pcall(F.Auras.Container, s, {
+		key = "enemyStacks", max = M.STACK_MAX, size = M.STACK_SIZE,
+		filter = "HARMFUL|PLAYER",
+		candidate = { includeSpellIDs = ids },
+		-- quiet: no dispel ring; click-through: the plate takes the click;
+		-- no sweep: the lanes above the plate are what run down
+		init = F.Auras.IconButton(M.STACK_SIZE, true, true, nil, true),
+	}, s.bmUnit)
+	if not (ok and c) then
+		M.stackSaid.refused = ok and "the game made no container" or tostring(c)
+		return nil
+	end
+	c:ClearAllPoints()
+	c:SetPoint("LEFT", s, "RIGHT", M.STACK_OUT, 0)
+	c:SetSize(M.STACK_MAX * (M.STACK_SIZE + 2), M.STACK_SIZE)
+	pcall(c.SetEnabled, c, BT.Enabled("nameplates") and true or false)
+	c:Show()
+	s.bmStacks = c
+	M.stackSaid.made = M.stackSaid.made + 1
+	return c
+end
+
+-- every plate's row, after a talent moved, a spell was learned or the
+-- switch was thrown; owed after a fight where one is on
+function M.StackRows()
+	if inCombat() then
+		M.stacksOwed = true
+		return false
+	end
+	M.stacksOwed = nil
+	local ids, sig = M.StackIds()
+	M.stackSaid.sig = sig
+	for _, s in pairs(M.skins) do
+		M.StackRow(s, ids, sig)
+	end
+	return true
+end
+
+-- for What loaded, on the Testing page
+function M.StackSaid()
+	local s = M.stackSaid
+	local sig = s.sig
+	if sig == nil then
+		sig = select(2, M.StackIds())
+	end
+	local up = 0
+	for _, skin in pairs(M.skins) do
+		if skin.bmStacks then
+			up = up + 1
+		end
+	end
+	return ("stacks on enemies: %s (%s), on %d plates, rows made %d%s%s"):format(
+		sig == "off" and "switched off" or (sig ~= "" and sig or "none for you"), s.each or "class not read", up, s.made,
+		M.stacksOwed and ", owed after the fight" or "", s.refused and (", refused: " .. s.refused:sub(1, 80)) or "")
 end
 
 -- ---------------------------------------------------------------------------
@@ -2077,6 +2273,17 @@ function M:Parts()
 					M.SetOpt("minions", false)
 				end
 				M.ShowMinions(on)
+			end },
+		-- (Josh 2026-12-01: your stacks on an enemy, M.StackRow)
+		{ label = "Your stacks on enemies", blurb = "Your stacking debuffs to the right of the nameplate", field = "stacks",
+			get = function() return opt("stacks", true) and true or false end,
+			set = function(on)
+				if on then
+					M.SetOpt("stacks", nil)
+				else
+					M.SetOpt("stacks", false)
+				end
+				M.StackRows()
 			end },
 	}
 end

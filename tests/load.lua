@@ -12684,7 +12684,7 @@ if ok then
 			BT.Dock.Rebuild()
 			BT.Window.Rebuild()
 		end },
-		{ "a paladin's seal is a lane under the personal resource bars (2026-11-25)", function()
+		{ "stacks of your own buffs are rows under the personal resource bars, by talent; the seal's bar is gone", function()
 			local mod = BT.GetModule("resourcedisplay")
 			local T = BT.UnitFrames.Timers
 			local realCF, wasClass, wasIds, wasFight = _G.CreateFrame, _G.UnitClass, T.Ids, _G.InCombatLockdown
@@ -12701,30 +12701,386 @@ if ok then
 				end
 				return realCF(kind, name, parent, template)
 			end
-			local book = { ["Seal of Righteousness"] = { [20287] = true }, ["Seal of Command"] = { [20375] = true } }
+			local book = {}
 			T.Ids = function(name) return book[name] end
-			_G.UnitClass = function() return "Rogue", "ROGUE" end
-			assert(mod.SealBuild() == nil and mod.SealSaid() == nil, "no lane for a class with no seals")
-			_G.UnitClass = function() return "Paladin", "PALADIN" end
-			local ids, sig = mod.SealIds()
-			assert(ids[20287] and ids[20375] and sig == "20287,20375", "every seal in your book: " .. sig)
-			_G.InCombatLockdown = function() return true end
-			assert(mod.SealBuild() == nil and mod.sealOwed, "not made in a fight, and owed after it")
-			_G.InCombatLockdown = function() return false end
-			local lane = mod.SealBuild(180)
-			assert(lane and #made == 1 and lane.unit == "player" and lane.enabled == true, "one container, on you")
-			local g = lane.groups.seal
-			assert(g and g.filter == "HELPFUL|PLAYER" and g.opts.maxFrameCount == 1
-				and g.opts.candidateFilters.includeSpellIDs[20375], "your own seals alone, one at a time")
-			assert(g.opts.layout.elementWidth == 180, "as wide as the bars")
-			assert(mod.SealBuild(180) == lane and #made == 1, "made once while nothing changes")
-			book["Seal of Light"] = { [20165] = true }
-			assert(mod.SealBuild(180) ~= lane and #made == 2 and lane.enabled == false, "a seal learned: made again, the old one off")
-			assert(mod.SealSaid():find("20165", 1, true), "and said for What loaded: " .. mod.SealSaid())
-			_G.CreateFrame, _G.UnitClass, T.Ids, _G.InCombatLockdown = realCF, wasClass, wasIds, wasFight
-			if mod.SealFrame() then
-				mod.SealFrame():Hide()
+			-- THE SEAL'S BAR IS GONE (Josh 2026-12-01: "I think we should also
+			-- remove the pally seal timer under the mana bar... there are just
+			-- too many moving bars now")
+			assert(mod.SealBuild == nil and mod.Seal == nil and mod.SEALS == nil, "no seal bar is made")
+			-- UNSEALED WRATH'S STACKS, above the bars (Josh 2026-12-01: "can we
+			-- track the number of seal stacks granted by Unsealed Wrath
+			-- (talent)? I am thinking above the health bar")
+			_G.UnitClass = function() return "Warlock", "WARLOCK" end
+			assert(mod.StackBuild() == nil and mod.StackSaid() == nil and mod.ChipBuild() == nil and mod.ChipSaid() == nil,
+				"no row for a class with no such buff")
+			-- (Josh, the same day: "Lets add them all", then "We should do
+			-- another audit": the talents in Forever's trees alone)
+			for class, count in pairs({ PALADIN = 3, MAGE = 3, WARRIOR = 2, HUNTER = 1, SHAMAN = 2, DRUID = 1 }) do
+				assert(#mod.STACKS[class] == count, class .. " has its rows")
 			end
+			assert(mod.STACKS.ROGUE == nil and mod.STACKS.PRIEST == nil, "Thousand Cuts and Serendipity are in no tree")
+			-- (Josh 2026-12-01: "Warrior has a ton of stacks to watch", "let's
+			-- do #2"): the two that happen on their own
+			assert(mod.STACKS.WARRIOR[1].name == "Flurry" and mod.STACKS.WARRIOR[2].name == "Gore Drinker", "a warrior's two readouts")
+			-- a second bar for a paladin, for this test alone
+			-- (read afresh every time here: the talents change with no event)
+			mod.SPEC_CACHE = false
+			local wasPaladin = mod.STACKS.PALADIN
+			mod.STACKS.PALADIN = { wasPaladin[1], { name = "Second Bar", ids = { 999001 }, max = 4, colour = { 1, 1, 1 } },
+				wasPaladin[2], wasPaladin[3] }
+			_G.UnitClass = function() return "Paladin", "PALADIN" end
+			-- ONLY WITH THE TALENT (Josh: "We also need to make sure the display
+			-- of this is properly gated by the talents that enable the behavior")
+			local wasTalents, wasTraits, wasSpell = _G.C_ClassTalents, _G.C_Traits, _G.C_Spell
+			local points = { [1] = 0, [2] = 0, [3] = 0 }
+			_G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+			_G.C_Traits = {
+				GetConfigInfo = function() return { treeIDs = { 1 } } end,
+				GetTreeNodes = function() return { 1, 2, 3 } end,
+				GetNodeInfo = function(_, node) return { activeEntry = { entryID = node }, currentRank = points[node] } end,
+				GetEntryInfo = function(_, entry) return { definitionID = entry } end,
+				GetDefinitionInfo = function(def) return { spellID = ({ 1310735, 999000, 20049 })[def] } end,
+			}
+			_G.C_Spell = {
+				GetSpellName = function(id) return ({ [1310735] = "Unsealed Wrath", [999000] = "Second Bar", [20049] = "Vengeance" })[id] end,
+				GetSpellTexture = function(id) return 5000 + id end,
+			}
+			local known, sig0 = mod.StackSpecs()
+			assert(#known == 0 and sig0 == "" and mod.StackBuild(180) == nil, "no points in either talent: no row")
+			assert(mod.StackSaid():find("nothing you have", 1, true), "and What loaded says so: " .. mod.StackSaid())
+			points[1] = 1
+			local only = mod.StackBuild(180)
+			assert(only and #only == 1 and only[1].bmSpec.name == "Unsealed Wrath", "a point in Unsealed Wrath: its row alone")
+			points[2] = 1
+			_G.InCombatLockdown = function() return true end
+			assert(mod.StackBuild(180) == only and mod.stackOwed, "a talent taken in a fight: owed after it")
+			_G.InCombatLockdown = function() return false end
+			local before = #made
+			local built = mod.StackBuild(180)
+			assert(built and #built == 2 and #made == before + 2, "a container for each of a paladin's two buffs")
+			local row = built[1]
+			assert(row.unit == "player" and row.enabled == true and row.bmSpec.name == "Unsealed Wrath", "on you, the talent's first")
+			local sg = row.groups.stacks
+			local want = sg.opts.candidateFilters.includeSpellIDs
+			assert(sg.filter == "HELPFUL|PLAYER" and sg.opts.maxFrameCount == 1 and want[1311701] and want[1311703]
+				and want[1311704] and want[1311705] and want[1328198] and want[1328206], "the six echoes of a seal, one at a time")
+			local harm = row.groups.stacksHarm
+			assert(harm and harm.filter == "HARMFUL|PLAYER" and harm.opts.candidateFilters.includeSpellIDs[1311701],
+				"and the same where the game calls it a debuff")
+			assert(built[2].bmSpec.name == "Second Bar" and built[2].groups.stacks.opts.candidateFilters.includeSpellIDs[999001],
+				"the second bar in the row under it")
+			assert(mod.StackBuild(180) == built and #made == before + 2, "made once while nothing changes")
+			-- UNDER THE BARS (Josh 2026-12-01: "I think I'd prefer moving this
+			-- under the mana bar"): the first row at the holder's top, the
+			-- second a row lower
+			local p1, _, _, _, y1 = built[1]:GetPoint(1)
+			local p2, _, _, _, y2 = built[2]:GetPoint(1)
+			assert(p1 == "TOPLEFT" and y1 == 0 and p2 == "TOPLEFT" and y2 == -(12 + mod.STACK_RISE), "the rows hang down: " .. tostring(y2))
+			-- THE SAME GAP AS BETWEEN HEALTH AND MANA (Josh 2026-12-01: "double
+			-- check that the vertical spacing between all 3 bars is the same")
+			local function shown(top, bottom) return { frame = {}, top = top, bottom = bottom } end
+			assert(mod.BarGap({ shown(100, 88), shown(84, 72) }) == 4, "health and mana four apart: four")
+			assert(mod.BarGap({ shown(100, 88) }) == mod.STACK_RISE and mod.BarGap({ shown(100, 88), shown(40, 30) }) == mod.STACK_RISE,
+				"one bar, or two far apart: the usual gap")
+			-- THE PICTURE A LITTLE TALLER THAN ITS ROW (Josh 2026-12-01: "Can
+			-- you make the icon larger?", then "Maybe just a bit smaller"): 16
+			-- for a row of 12; with two rows no taller than a row and its gap
+			local left1, size1 = mod.StackIcon(12, 4, 1)
+			local left2, size2 = mod.StackIcon(12, 4, 2)
+			assert(size1 == 16 and left1 == mod.REACH_GAP + 1, "one row of 12: 16, in the middle under the range icon")
+			assert(size2 == 15 and left2 >= left1, "two rows: 15, and still in the middle under it")
+			assert((select(2, mod.StackIcon(16, 4, 1))) == mod.REACH_SIZE, "and never bigger than the range icon")
+			built = mod.StackBuild(180, 12, 4, 7, 15)
+			assert(#made == before + 4 and select(5, built[2]:GetPoint(1)) == -16, "the second row as far under the first")
+			before = before + 2
+			-- AS TALL AS THE HEALTH BAR (Josh 2026-12-01: "Can you make the new
+			-- bars the same height as health and mana?")
+			assert(sg.opts.layout.elementHeight == 12, "twelve tall where the bar has not said")
+			built = mod.StackBuild(180, 15)
+			row = built[1]
+			sg = row.groups.stacks
+			assert(#made == before + 4 and sg.opts.layout.elementHeight == 15, "a health bar 15 tall: the rows made again at 15")
+			assert(mod.StackBuild(180, 15) == built and mod.StackBuild(180) == built, "and kept while it stays 15")
+			-- the client's button, as it is dressed
+			local button = realCF("Frame")
+			local told = {}
+			button.SetIcon = function(_, tex) told.icon = tex end
+			button.SetApplicationBar = function(_, bar, opts) told.stacks, told.opts = bar, opts end
+			button.SetDurationBar = function(_, bar) told.time = bar end
+			button.SetDurationText = function(_, text) told.time = text end
+			sg.opts.initializeFrame(button)
+			assert(told.icon and told.stacks == button.bmStacks and told.opts.maxApplications == 3 and told.opts.minApplications == 0,
+				"the game fills the bar with the stacks, three at most")
+			assert(#button.bmCuts == 2, "cut into three")
+			-- THE PICTURE LEFT OF THE ROW (Josh 2026-12-01: "Can we move the
+			-- icon left, under the range crosshairs? That will allow us to
+			-- expand the bars slightly so they are the same width as the
+			-- health and mana bars")
+			local ep, _, erel, ex = button.bmEdge:GetPoint(1)
+			assert(ep == "RIGHT" and erel == "LEFT" and ex == -7 and button.bmEdge:GetWidth() == 15,
+				"the picture outside the row, at its left, in the middle of its height")
+			assert(button.bmStacks:GetWidth() == 180, "and the bar as wide as the row")
+			-- (Josh 2026-12-01: "Are we able to add a similar class colored
+			-- outline?")
+			assert(#button.bmRim == 4 and mod.stackRims == nil, "and the bars' own rim round it, painted once and not kept")
+			assert(button.bmStacks:GetHeight() == 15 and button:GetHeight() == 15, "the bar as tall as the row")
+			-- (Josh 2026-12-01: "I think we can remove the timer bar under the
+			-- new bars as well")
+			assert(told.time == nil and button.bmLine == nil, "and nothing for the time left")
+			assert(mod.StackSaid():find("Unsealed Wrath,Second Bar (talents read 2)", 1, true) and mod.StackSaid():find("buttons drawn 1", 1, true),
+				"said for What loaded: " .. mod.StackSaid())
+			-- THE SECOND PLACE (Josh 2026-12-01, five stacks of Vengeance: "I
+			-- think we need to think about a secondary buff stack, maybe above
+			-- the health bar ... We could just show: {icon} 5/5. We could make
+			-- it green if it is at max (maybe red at 0, yellow otherwise)")
+			local chipSpecs = mod.StackSpecs(true)
+			assert(#chipSpecs == 0 and mod.ChipBuild(12) == nil, "no points in Vengeance or Reckoning: no readout")
+			points[3] = 1
+			before = #made
+			local cells = mod.ChipBuild(12)
+			assert(cells and #cells == 1 and cells[1].bmSpec.name == "Vengeance" and #made == before + 2,
+				"a point in Vengeance: its readout, two containers on the buff")
+			local cell = cells[1]
+			assert(cell.back.groups.chip.opts.candidateFilters.includeSpellIDs[20050]
+				and cell.front.groups.chip.opts.candidateFilters.includeSpellIDs[20050] and cell.back.unit == "player",
+				"both on Vengeance's buff, on you")
+			-- with no stacks: ours, the picture in grey and 0/5 on red
+			assert(cell.bmCount:GetText() == "0" and cell.bmOf:GetText() == "/5", "none: 0/5: " .. tostring(cell.bmOf:GetText()))
+			assert(cell.bmTexture == 5000 + 20050 and #cell.bmRim == 4, "the buff's own picture, and the bars' rim")
+			-- the back button: yellow, a "1" of ours, covered from two stacks on
+			local back, backTold = realCF("Frame"), {}
+			back.SetIcon = function(_, tex) backTold.icon = tex end
+			back.SetApplicationBar = function(_, bar, opts) backTold.bar, backTold.opts = bar, opts end
+			cell.back.groups.chip.opts.initializeFrame(back)
+			assert(backTold.icon and back.bmOne:GetText() == "1" and backTold.bar == back.bmCover
+				and backTold.opts.minApplications == 1 and backTold.opts.maxApplications == 2,
+				"the 1 is ours, and the game covers it from the second stack")
+			-- the front button: green only at the last stack, the game's number, "/5"
+			local front, frontTold = realCF("Frame"), {}
+			front.SetApplicationBar = function(_, bar, opts) frontTold.bar, frontTold.opts = bar, opts end
+			front.SetApplicationCount = function(_, text, opts) frontTold.count, frontTold.countOpts = text, opts end
+			cell.front.groups.chip.opts.initializeFrame(front)
+			assert(frontTold.bar == front.bmFull and frontTold.opts.minApplications == 4 and frontTold.opts.maxApplications == 5,
+				"the green runs from four to five, so it fills at five alone")
+			assert(frontTold.count == front.bmCount and next(frontTold.countOpts) == nil and front.bmOf:GetText() == "/5",
+				"the game writes the number, with no formatter, before our /5")
+			assert(mod.ChipBuild(12) == cells and #made == before + 2, "made once while nothing changes")
+			-- AT THE RIGHT (Josh 2026-12-01: "Can we right align it?")
+			local cp, _, crel, cx = cell:GetPoint(1)
+			assert(cp == "BOTTOMRIGHT" and crel == "BOTTOMRIGHT" and cx == 0, "the first readout ends at the bar's right edge")
+			-- IN A FIGHT ONLY ("Also out of combat, it should be hidden")
+			local wasFighting, wasIn = _G.UnitAffectingCombat, mod.inFight
+			mod.inFight = nil
+			_G.UnitAffectingCombat = function() return true end
+			assert(mod.InFight() == true, "in a fight at login: asked of the game")
+			mod.inFight = false
+			assert(mod.InFight() == false and mod.Chips() == false and not mod.ChipFrame():IsShown(), "out of a fight: put away")
+			_G.UnitAffectingCombat, mod.inFight = wasFighting, wasIn
+			_G.InCombatLockdown = function() return true end
+			assert(mod.ChipBuild(15) == cells and mod.chipOwed, "a new height in a fight: owed after it")
+			_G.InCombatLockdown = function() return false end
+			assert(mod.ChipSaid():find("stack readouts for Vengeance", 1, true), "said for What loaded: " .. mod.ChipSaid())
+			-- A SWITCH FOR EACH PLACE (Josh 2026-12-01: "Maybe we should add
+			-- some options to disable both of these new bars in the options")
+			local rows = mod:Parts()
+			assert(#rows == 3 and rows[1].label == "Stack bar" and rows[2].label == "Stack count", "its rows under Resource display")
+			-- (Josh 2026-12-01: "Let's also gate the 5 second rule bar for mana
+			-- regen")
+			assert(rows[3].label == "Spirit regen strip" and rows[3].get() == true and mod.RestOn(), "the strip has a switch, on until switched off")
+			local wasApply0 = mod.Apply
+			mod.Apply = function() end
+			rows[3].set(false)
+			assert(BT.settings.resourceRestStrip == false and mod.Spent(133, 100) == false and mod.Rest() == false,
+				"switched off: spending mana starts no strip")
+			rows[3].set(true)
+			BT.settings.resourceRestStrip = nil
+			mod.Apply = wasApply0
+			assert(rows[1].get() == true and rows[2].get() == true, "both on until switched off")
+			local wasApply = mod.Apply
+			mod.Apply = function() end
+			rows[2].set(false)
+			assert(BT.settings.resourceStackReadouts == false and #mod.StackSpecs(true) == 0 and mod.ChipBuild(12) == nil,
+				"the readouts switched off: none made")
+			assert(#mod.StackSpecs() == 2 and mod.ChipSaid():find("switched off", 1, true), "the bars are still there")
+			rows[1].set(false)
+			assert(#mod.StackSpecs() == 0 and mod.StackBuild(180) == nil and mod.StackSaid():find("switched off", 1, true),
+				"the bars switched off: none made")
+			rows[1].set(true)
+			rows[2].set(true)
+			assert(#mod.StackSpecs() == 2 and #mod.StackSpecs(true) == 1, "and back on")
+			BT.settings.resourceStackBars, BT.settings.resourceStackReadouts = nil, nil
+			mod.Apply = wasApply
+			mod.STACKS.PALADIN = wasPaladin
+			-- THE GAME SAYS IT IS YOURS BY NUMBER (Josh 2026-12-01: Crusader
+			-- Strike "not yours" by its name in the book)
+			local wasPlayerSpell = _G.IsPlayerSpell
+			_G.IsPlayerSpell = function(id) return id == 4242 end
+			assert(mod.StackKnown({ name = "Nowhere By Name", ids = { 1, 4242 } }, {}) == true
+				and mod.StackKnown({ name = "Nowhere By Name", ids = { 1, 2 } }, {}) == false, "known by one of its numbers")
+			_G.IsPlayerSpell = wasPlayerSpell
+			-- THE LAST SPELLS CAST, for What loaded
+			local wasCasts = mod.casts
+			mod.casts = {}
+			mod.NoteCast(1310735)
+			mod.NoteCast(20049)
+			mod.NoteCast(1310735)
+			assert(#mod.casts == 2 and mod.casts[1] == "Unsealed Wrath 1310735" and mod.casts[2] == "Vengeance 20049",
+				"the newest first, each once: " .. table.concat(mod.casts, ", "))
+			mod.casts = wasCasts
+			-- A SPELL IN YOUR BOOK counts as well: a mage with Arcane Blast
+			_G.UnitClass = function() return "Mage", "MAGE" end
+			assert(#mod.StackSpecs() == 0, "a mage without Arcane Blast has no row")
+			book["Arcane Blast"] = { [1300176] = true }
+			assert(#mod.StackSpecs() == 1 and #mod.StackSpecs(true) == 0, "and with it in the book, one bar and no readout")
+			_G.C_ClassTalents, _G.C_Traits, _G.C_Spell = wasTalents, wasTraits, wasSpell
+			_G.CreateFrame, _G.UnitClass, T.Ids, _G.InCombatLockdown = realCF, wasClass, wasIds, wasFight
+			if mod.StackFrame() then
+				mod.StackFrame():Hide()
+			end
+			if mod.ChipFrame() then
+				mod.ChipFrame():Hide()
+			end
+			-- KEPT UNTIL A TALENT MOVES (the review, 2026-12-01)
+			mod.SPEC_CACHE = true
+			mod.DropSpecs()
+			_G.UnitClass = function() return "Paladin", "PALADIN" end
+			local walks, wasTalentsFn = 0, mod.Talents
+			mod.Talents = function() walks = walks + 1 return {}, 0 end
+			mod.StackSpecs() mod.StackSpecs() mod.StackSpecs(true) mod.StackSpecs(true)
+			assert(walks == 2, "the talents are read once for each place, not at every asking: " .. walks)
+			mod.DropSpecs()
+			mod.StackSpecs()
+			assert(walks == 3, "and again after a talent moves")
+			mod.Talents = wasTalentsFn
+			mod.DropSpecs()
+			_G.UnitClass = wasClass
+			-- ONLY WHILE THE DISPLAY IS ON SCREEN, and the fight noted with the
+			-- module off (the review)
+			assert(mod.Seen() == false and mod.Stack() == false and mod.Chips() == false, "no display on screen: nothing laid")
+			assert(type(mod.Reading) == "function" and mod.Reading(false) == true and mod.Reading(true) == true,
+				"the containers are told to stop and start with the module")
+		end },
+		-- (Josh 2026-12-01: "there are talents that use similar stacks, but
+		-- they go on enemies instead of the player. Can we add those stack
+		-- counts to our enemy nameplates? Just need to make sure they don't
+		-- overlap the dot timers")
+		{ "your stacks on an enemy are pictures right of its nameplate, by talent", function()
+			local mod = BT.GetModule("nameplates")
+			local display = BT.GetModule("resourcedisplay")
+			local realCF, wasClass, wasFight = _G.CreateFrame, _G.UnitClass, _G.InCombatLockdown
+			local wasKnown, wasTalents, wasSkins, wasSet = display.StackKnown, display.Talents, mod.skins, BT.settings.nameplates
+			local made = {}
+			_G.CreateFrame = function(kind, name, parent, template)
+				if kind == "AuraContainer" then
+					local c = realCF("Frame", name, parent)
+					c.groups = {}
+					c.AddAuraGroup = function(self, key, filter, opts) self.groups[key] = { filter = filter, opts = opts } end
+					c.SetUnit = function(self, u) self.unit = u end
+					c.SetEnabled = function(self, on) self.enabled = on end
+					made[#made + 1] = c
+					return c
+				end
+				return realCF(kind, name, parent, template)
+			end
+			local have = {}
+			display.Talents = function() return {}, 0 end
+			display.StackKnown = function(spec) return have[spec.name] == true end
+			_G.InCombatLockdown = function() return false end
+			local skin = realCF("Frame")
+			skin.bmUnit = "nameplate7"
+			mod.skins = { nameplate7 = skin }
+			BT.settings.nameplates = {}
+			local hadPlates = BT.Enabled("nameplates")
+			local ok, err = pcall(function()
+				_G.UnitClass = function() return "Hunter", "HUNTER" end
+				assert(mod.StackIds() == nil, "a hunter stacks nothing on an enemy")
+				_G.UnitClass = function() return "Priest", "PRIEST" end
+				assert(mod.StackIds() == nil and mod.StackRows() and skin.bmStacks == nil, "a priest without Shadow Weaving has no row")
+				have["Shadow Weaving"] = true
+				local ids, sig = mod.StackIds()
+				assert(ids[15258] and sig == "Shadow Weaving", "with the talent, its debuff")
+				-- THE RANKS IN YOUR BOOK TOO (Josh 2026-12-01: "Not seeing
+				-- crusader strike?")
+				local T = BT.UnitFrames.Timers
+				local wasIds = T.Ids
+				T.Ids = function(name) return name == "Sunder Armor" and { [777001] = true } or nil end
+				_G.UnitClass = function() return "Warrior", "WARRIOR" end
+				have["Sunder Armor"] = true
+				local strike, strikeSig = mod.StackIds()
+				assert(strike[7386] and strike[777001] and strikeSig == "Sunder Armor,777001",
+					"the rank you know is asked for with the listed ones: " .. strikeSig)
+				assert(mod.StackSaid():find("Sunder Armor yours, 1 ranks in your book", 1, true), "and What loaded says so: " .. mod.StackSaid())
+				T.Ids = wasIds
+				-- NO CRUSADER STRIKE (Josh, the same day: "is this why? the name
+				-- is different"; it was Judgement of the Crusader, which does
+				-- not stack, and has a timer above the plate)
+				assert(mod.ENEMY_STACKS.PALADIN == nil, "a paladin stacks nothing on an enemy")
+				local judge = {}
+				for _, id in ipairs(T.AURA_IDS["Judgement"]) do judge[id] = true end
+				assert(T.SPELLS.dot.PALADIN[1] == "Judgement" and judge[20188] and judge[20303] and judge[20185] and judge[20186]
+					and judge[20184], "the judgement a seal leaves has a lane: of the Crusader, Light, Wisdom and Justice")
+				-- THE DEBUFFS YOU KEEP UP (Josh 2026-12-01: "How about additional
+				-- things to track on enemy nameplates, like we are doing for
+				-- judgements? Besides dots that is"): lanes after a class's
+				-- damage, in one colour of their own
+				local gold = T.COLOURS.mark[1]
+				assert(T.Colour("dot", "Judgement", "PALADIN") == gold and T.Colour("dot", "Sunder Armor", "WARRIOR") == gold
+					and T.Colour("dot", "Curse", "WARLOCK") == gold, "a kept-up debuff is gold")
+				assert(T.Colour("dot", "Rend", "WARRIOR") ~= gold and T.Colour("dot", "Corruption", "WARLOCK") ~= gold,
+					"and damage keeps its own colour")
+				local warrior = table.concat(T.SPELLS.dot.WARRIOR, ",")
+				assert(warrior == "Rend,Sunder Armor,Demoralizing Shout,Thunder Clap", "a warrior's: " .. warrior)
+				-- SEVERAL SPELLS, ONE LANE: a warlock's curses, a hunter's stings
+				local wasBook = T.Ids
+				assert(T.GROUPS["Curse"] and T.GROUPS["Sting"], "the two lanes of several spells")
+				-- THE NAMES ARE FOREVER'S (the same day: "Let's first scan the game
+				-- files and make sure we have an updated list of spells/skills")
+				local warlock, mage, hunter = table.concat(T.SPELLS.dot.WARLOCK, ","), table.concat(T.SPELLS.cc.MAGE, ","),
+					table.concat(T.SPELLS.cc.HUNTER, ",")
+				assert(warlock:find("Bane of Agony", 1, true) and not warlock:find("Curse of Agony", 1, true),
+					"Curse of Agony is Bane of Agony now")
+				assert(not mage:find("Pig", 1, true) and not hunter:find("Wyvern", 1, true), "no Polymorph: Pig, no Wyvern Sting")
+				assert(T.MAX_LANES.dot >= #T.SPELLS.dot.WARLOCK, "room for every lane of the class with most")
+				T.Ids = wasBook
+				_G.UnitClass = function() return "Priest", "PRIEST" end
+				mod.StackRows()
+				local c = skin.bmStacks
+				assert(c and #made == 1 and c.unit == "nameplate7", "a container on the plate's enemy")
+				local g = c.groups.enemyStacks
+				assert(g.filter == "HARMFUL|PLAYER" and g.opts.maxFrameCount == mod.STACK_MAX
+					and g.opts.candidateFilters.includeSpellIDs[15258], "your own debuffs alone")
+				-- RIGHT OF THE PLATE: the lanes are above it and the cast bar under
+				local p, rel, relp, x, y = c:GetPoint(1)
+				assert(p == "LEFT" and rel == skin and relp == "RIGHT" and x == mod.STACK_OUT and y == 0 and x > 12,
+					"right of the plate, past an elite's bracket, clear of the lanes above")
+				mod.StackRows()
+				assert(#made == 1, "made once while nothing changes")
+				-- a rogue's poisons need no talent
+				_G.UnitClass = function() return "Rogue", "ROGUE" end
+				local poison, names = mod.StackIds()
+				assert(poison[2818] and poison[13218] and names == "Deadly Poison,Wound Poison", "a rogue always has the poisons")
+				-- a talent moved in a fight: owed
+				_G.InCombatLockdown = function() return true end
+				assert(mod.StackRows() == false and mod.stacksOwed and #made == 1, "nothing made in a fight")
+				_G.InCombatLockdown = function() return false end
+				mod.StackRows()
+				assert(#made == 2 and c.enabled == false and skin.bmStacks ~= c, "after it, the row made again and the old one off")
+				-- THE SWITCH
+				local row
+				for _, r in ipairs(mod:Parts()) do
+					if r.field == "stacks" then row = r end
+				end
+				assert(row and row.label == "Your stacks on enemies" and row.get() == true, "a switch, on until switched off")
+				row.set(false)
+				assert(skin.bmStacks == nil and mod.StackSaid():find("switched off", 1, true), "switched off: no row")
+				row.set(true)
+				assert(skin.bmStacks ~= nil and mod.StackSaid():find("Deadly Poison", 1, true), "and back: " .. mod.StackSaid())
+			end)
+			_G.CreateFrame, _G.UnitClass, _G.InCombatLockdown = realCF, wasClass, wasFight
+			display.StackKnown, display.Talents, mod.skins, BT.settings.nameplates = wasKnown, wasTalents, wasSkins, wasSet
+			mod.stacksOwed = nil
+			BT.SetEnabled("nameplates", hadPlates)
+			assert(ok, err)
 		end },
 		{ "the display's own combo points are put away, and the row hangs under its bars", function()
 			-- BUILD 70291 (Josh 2026-10-08: "now combo points and bags look

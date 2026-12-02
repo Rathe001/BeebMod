@@ -3,6 +3,59 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Stacks of your own buffs on the resource display.** The personal
+  resource display now shows buffs that stack on you, in two places. A buff
+  shows only when you have the talent or the spell that gives it. Each
+  place has a switch under Resource display on the Unit frames page,
+  "Stack bar" and "Stack count".
+  - Under the mana bar, a bar cut into parts, one for each stack, with the
+    buff's picture at its left. This is for what you build up and spend:
+    the seal copies a paladin's Unsealed Wrath stores, a shaman's Maelstrom
+    Weapon, a mage's Arcane Blast and Heating Up, a druid's Eclipse.
+  - Above the health bar at its right end, in a fight only, the buff's
+    picture and a count of its stacks out of the most there can be, such
+    as 3/5. The count is on red with no stacks, yellow with some and green
+    when full. This is for a
+    paladin's Vengeance and Reckoning, a mage's Fingers of Frost, Flurry for
+    warriors and shamans, a warrior's Gore Drinker, and a hunter's Sniper
+    Shot.
+
+- **Your stacks on an enemy, on its nameplate.** A debuff of yours that
+  stacks shows as a small picture to the right of the enemy's nameplate,
+  with the stack count on it. It is clear of your damage over time above
+  the plate and the cast bar under it. The debuffs are a priest's Shadow
+  Weaving, a mage's Winter's Chill and Improved Scorch, a warrior's Sunder
+  Armor, a rogue's Deadly Poison and Wound Poison and a druid's Lacerate.
+  Each shows only when you have the talent or
+  the spell. The switch is "Your stacks on enemies" under Nameplates on the
+  Unit frames page.
+- **Timers for the debuffs you keep up.** A debuff you put on an enemy and
+  put on again when it runs out has a gold bar above the enemy's nameplate
+  that runs down with it, with your damage over time. The debuffs:
+  - Paladin: the judgement your seal leaves (of the Crusader, of Light, of
+    Wisdom, of Justice).
+  - Warlock: your curse (of the Elements, Recklessness, Weakness, Tongues,
+    Exhaustion), in one lane. Bane of Doom has a lane as damage.
+  - Hunter: Hunter's Mark, and Scorpid Sting or Viper Sting in one lane.
+  - Druid: Faerie Fire and Demoralizing Roar.
+  - Warrior: Sunder Armor, Demoralizing Shout and Thunder Clap.
+  - Rogue: Expose Armor and Hemorrhage.
+  - Shaman: Stormstrike.
+  - Priest: Vampiric Embrace.
+- **A warlock's Bane of Agony has its timer back.** The game renamed Curse
+  of Agony to Bane of Agony. BeebMod was still looking for the old name.
+  Every spell name BeebMod looks for is now checked against the game's own
+  list.
+- **A switch for the spirit regen strip.** The strip on the resource
+  display's mana bar that runs down for five seconds after you spend mana
+  can be switched off. "Spirit regen strip" is under Resource display on
+  the Unit frames page.
+- **The paladin's seal bar is gone from the resource display.** The bar
+  under the mana that ran down with your seal is removed. With the rows for
+  stacks there were too many moving bars.
+
 ## 1.26.0
 
 - **Food and water in the Metrics.** Two new cells show the best food and

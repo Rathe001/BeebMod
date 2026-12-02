@@ -46,15 +46,37 @@ T.SPELLS = {
 		PRIEST = { "Renew" },
 		SHAMAN = { "Riptide" },
 	},
+	-- THE NAMES ARE FOREVER'S (Josh 2026-12-01: "Let's first scan the game
+	-- files and make sure we have an updated list of spells/skills to work
+	-- with"). docs/forever-class-spells.md is every class's spells by the
+	-- name the installed game gives them, and scripts/audit-stacks.py checks
+	-- these lists against it. It found three names from older games:
+	-- "Curse of Agony" is "Bane of Agony" now, every Polymorph is called
+	-- "Polymorph" but the cow's, and there is no Wyvern Sting.
+	--
+	-- AND THE DEBUFFS YOU KEEP UP (the same day, after a paladin's judgement
+	-- got a lane: "How about additional things to track on enemy nameplates,
+	-- like we are doing for judgements? Besides dots that is"). After a
+	-- class's damage in its list: what you put on an enemy and put on again
+	-- when it runs out. They are in T.MARKS, which gives them one colour of
+	-- their own. A name in T.GROUPS is several spells in one lane, where an
+	-- enemy can wear one of them at a time.
 	dot = {
-		DRUID = { "Moonfire", "Insect Swarm", "Rake", "Rip" },
-		PRIEST = { "Shadow Word: Pain", "Devouring Plague", "Holy Fire" },
-		WARLOCK = { "Corruption", "Curse of Agony", "Immolate", "Siphon Life" },
-		HUNTER = { "Serpent Sting" },
-		ROGUE = { "Rupture", "Garrote" },
-		WARRIOR = { "Rend" },
+		DRUID = { "Moonfire", "Insect Swarm", "Rake", "Rip", "Faerie Fire", "Demoralizing Roar" },
+		PRIEST = { "Shadow Word: Pain", "Devouring Plague", "Holy Fire", "Vampiric Embrace" },
+		WARLOCK = { "Corruption", "Bane of Agony", "Immolate", "Siphon Life", "Bane of Doom", "Curse" },
+		HUNTER = { "Serpent Sting", "Hunter's Mark", "Sting" },
+		ROGUE = { "Rupture", "Garrote", "Expose Armor", "Hemorrhage" },
+		WARRIOR = { "Rend", "Sunder Armor", "Demoralizing Shout", "Thunder Clap" },
 		MAGE = { "Fireball", "Pyroblast" },
-		SHAMAN = { "Flame Shock" },
+		SHAMAN = { "Flame Shock", "Stormstrike" },
+		-- A PALADIN'S JUDGEMENT (Josh 2026-12-01, Judgement of the Crusader
+		-- on his target with 36 seconds left: "let's add that judgement
+		-- timer"). The judgement a seal leaves on the enemy, running down
+		-- like a warlock's Corruption, so you see when to judge again. The
+		-- lane is found by "Judgement" in your book; what it shows is the
+		-- debuff, which has the seal's name (T.AURA_IDS).
+		PALADIN = { "Judgement" },
 	},
 	-- YOUR CROWD CONTROL TOO (Josh 2026-11-05: "Can we do the same for CC
 	-- spells as well (sap, polymorph, etc)? It should use a different
@@ -64,13 +86,29 @@ T.SPELLS = {
 	-- the short stuns. Bosses get none: they can't be held.
 	cc = {
 		ROGUE = { "Sap", "Blind", "Gouge" },
-		MAGE = { "Polymorph", "Polymorph: Pig", "Polymorph: Turtle", "Frost Nova" },
+		MAGE = { "Polymorph", "Polymorph: Cow", "Frost Nova" },
 		WARLOCK = { "Fear", "Banish", "Howl of Terror", "Death Coil" },
 		PRIEST = { "Shackle Undead", "Psychic Scream" },
 		DRUID = { "Hibernate", "Entangling Roots" },
-		HUNTER = { "Freezing Trap", "Scatter Shot", "Wyvern Sting", "Scare Beast" },
+		HUNTER = { "Freezing Trap", "Scatter Shot", "Scare Beast" },
 		PALADIN = { "Hammer of Justice", "Repentance", "Turn Undead" },
 	},
+}
+
+-- the debuffs you keep up, among a class's damage: one colour (T.COLOURS.mark)
+T.MARKS = {
+	["Judgement"] = true, ["Faerie Fire"] = true, ["Demoralizing Roar"] = true, ["Vampiric Embrace"] = true,
+	["Curse"] = true, ["Hunter's Mark"] = true, ["Sting"] = true, ["Expose Armor"] = true, ["Hemorrhage"] = true,
+	["Sunder Armor"] = true, ["Demoralizing Shout"] = true, ["Thunder Clap"] = true, ["Stormstrike"] = true,
+}
+
+-- SEVERAL SPELLS, ONE LANE. An enemy wears one of a warlock's curses and one
+-- of a hunter's stings (Serpent Sting is damage and has its own lane). The
+-- lane is every one of them you have in your book.
+T.GROUPS = {
+	["Curse"] = { "Curse of the Elements", "Curse of Recklessness", "Curse of Weakness", "Curse of Tongues",
+		"Curse of Exhaustion" },
+	["Sting"] = { "Scorpid Sting", "Viper Sting" },
 }
 
 -- THE SPELL ON THE ENEMY IS NOT ALWAYS THE ONE IN YOUR BOOK. A trap you lay
@@ -78,6 +116,11 @@ T.SPELLS = {
 -- each; the lane looks for those too, once the trap is in your book.
 T.AURA_IDS = {
 	["Freezing Trap"] = { 3355, 14308, 14309 },
+	-- the judgements that stay on the enemy, every rank (the client's spell
+	-- tables, build 1.60.1.71139): of the Crusader, of Light, of Wisdom, of
+	-- Justice. The others (of Righteousness, of Command, of Fury) hit once
+	-- and leave nothing to time.
+	["Judgement"] = { 20188, 20300, 20301, 20302, 20303, 21183, 20185, 20344, 20345, 20346, 20186, 20354, 20355, 20184 },
 }
 
 -- a colour a lane, by its place in the class's list; crowd control has one
@@ -85,6 +128,9 @@ T.COLOURS = {
 	hot = { { 0.36, 0.90, 0.46 }, { 0.30, 0.72, 1.00 }, { 1.00, 0.84, 0.36 } },
 	dot = { { 0.76, 0.46, 1.00 }, { 1.00, 0.56, 0.22 }, { 1.00, 0.32, 0.30 }, { 0.40, 0.90, 0.80 } },
 	cc = { { 0.62, 0.84, 1.00 } },
+	-- a debuff you keep up (T.MARKS): gold, apart from the damage's colours
+	-- and crowd control's pale blue
+	mark = { { 1.00, 0.84, 0.36 } },
 }
 
 -- which frames carry which, and how tall a lane is on them. Crowd control
@@ -173,7 +219,9 @@ local function laneX(b)
 	end
 	return 2
 end
-T.MAX_LANES = { hot = 1, dot = 4, cc = 4 }
+T.MAX_LANES = { hot = 1, dot = 7, cc = 4 }
+-- how many a made-up frame wears (T.Show)
+T.FAKE_LANES = 4
 -- the last seconds, counted down; a blink gets shorter the nearer the end.
 -- DAMAGE FROM THREE (Josh 2026-10-03: "I think we should start the dot
 -- blinker at 3 seconds"), AND HEALS (2026-10-04: "make heals also 3
@@ -201,6 +249,9 @@ end
 
 -- A SPELL KEEPS ITS COLOUR, WHEREVER IT GOES: its place in the class's list
 function T.Colour(which, name, class)
+	if which == "dot" and T.MARKS[name] then
+		return T.COLOURS.mark[1]
+	end
 	local list = T.COLOURS[which]
 	for i, n in ipairs(T.Spells(which, class)) do
 		if n == name then
@@ -317,12 +368,28 @@ local function now()
 	return type(GetTime) == "function" and GetTime() or 0
 end
 
-function T.Ids(name)
+local function bookIds(name)
 	if not ids or (ids[name] == nil and now() - readAt >= 1) then
 		ids = readBook()
 		readAt = now()
 	end
 	return ids[name]
+end
+
+function T.Ids(name)
+	local group = T.GROUPS[name]
+	if not group then
+		return bookIds(name)
+	end
+	-- a lane of several spells: every rank of each one you have
+	local out
+	for _, member in ipairs(group) do
+		for id in pairs(bookIds(member) or {}) do
+			out = out or {}
+			out[id] = true
+		end
+	end
+	return out
 end
 
 -- the same spells as a string, to tell whether a lane's are still the ones
@@ -869,11 +936,15 @@ function T.Show(b, kind, d)
 		friendly = d.reaction == "friendly"
 	end
 	-- and one lane of crowd control at most: an enemy is seldom held twice
-	local mine, held = {}, false
+	-- and four lanes of damage at most: a made-up enemy shows the look, and
+	-- a class has up to seven with the debuffs it keeps up (T.MARKS)
+	local mine, held, dots = {}, false, 0
 	for _, lane in ipairs(lanes) do
-		if (lane.which == "hot") == friendly and not (lane.which == "cc" and held) then
+		if (lane.which == "hot") == friendly and not (lane.which == "cc" and held)
+			and not (lane.which == "dot" and dots >= T.FAKE_LANES) then
 			mine[#mine + 1] = lane
 			held = held or lane.which == "cc"
+			dots = dots + (lane.which == "dot" and 1 or 0)
 		end
 	end
 	local n = 0
