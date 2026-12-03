@@ -9103,9 +9103,13 @@ if ok then
 				"a rogue's does, with the auras under them")
 			_G.UnitClass = wasClass
 			-- and nobody else's cell carries a permanent buff
-			assert(set.mine.groups.mine.opts.candidateFilters.maxDuration == A.TIMED_MAX,
-				"a party cell's buffs are timed ones only")
-			assert(A.SPECS.raid[2].candidate.maxDuration == A.TIMED_MAX
+			-- (and only spells your class casts: Josh 2026-12-02, an elixir
+			-- and Find Herbs on his own cell)
+			local mineOnly = set.mine.groups.mine.opts.candidateFilters
+			assert(mineOnly.maxDuration == A.TIMED_MAX and mineOnly.canApplyAura == true,
+				"a party cell's buffs are timed ones your class casts")
+			assert(A.SPECS.raid[2].candidate.maxDuration == A.TIMED_MAX and A.SPECS.raid[2].candidate.canApplyAura == true
+				and A.SPECS.boss[1].candidate.canApplyAura == nil
 				and A.SPECS.boss[1].candidate.maxDuration == A.TIMED_MAX
 				and A.SPECS.boss[1].candidate.isBossAura, "and the raid's and a boss's too")
 			assert(F.RANK_ROOM > F.RANK_EDGE, "and the room is more than the border reaches")

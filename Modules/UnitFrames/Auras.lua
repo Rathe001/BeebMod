@@ -10,7 +10,8 @@
 --
 -- WHAT GOES WHERE
 --   party cell   up to three debuffs along the bottom left, and up to three
---                of YOUR buffs on them (the heals you keep up) bottom right
+--                of YOUR buffs on them (spells of your class, not a drink
+--                or a tracking spell) bottom right
 --   raid cell    the same, two of each and smaller
 --   target       under it, one row shared: its debuffs from the left and its
 --                buffs from the right, four of each a line, two lines each
@@ -58,6 +59,17 @@ end
 -- every aura that has a duration and none that has not
 A.TIMED_MAX = 1e9
 local TIMED = { maxDuration = A.TIMED_MAX }
+-- ONLY THE SPELLS YOU CAST ON A GROUP CELL (Josh 2026-12-02, his own cell
+-- showing an elixir and Find Herbs next to Mark of the Wild: "Are we able to
+-- show only major buffs on the player frame?", and then "I still need to see
+-- motw and thorns... but we shouldnt see elixirs, find herbs, and other
+-- spells/effects"). "Yours" to the client is anything you are the source of,
+-- so a drink, a tracking spell and a trinket counted. Its candidate filter
+-- has `canApplyAura`: an aura your class can put on somebody.
+-- (a first try kept buffs of two minutes or less; that dropped Mark of the
+-- Wild and Thorns, which he wants)
+-- NOT SEEN IN GAME YET: that the client leaves an elixir out by this.
+local CAST = { maxDuration = A.TIMED_MAX, canApplyAura = true }
 
 -- What each kind of frame shows. `inside` rows sit on the health bar; the
 -- others hang to the right of the frame, or under it (BELOW: from its left
@@ -66,13 +78,13 @@ A.SPECS = {
 	party = {
 		{ key = "debuffs", filter = "HARMFUL", max = 3, size = 16, at = "BOTTOMLEFT", inside = true },
 		{ key = "mine", filter = "HELPFUL|PLAYER", max = 3, size = 14, at = "BOTTOMRIGHT", inside = true, quiet = true,
-			candidate = TIMED },
+			candidate = CAST },
 		dispel = true,
 	},
 	raid = {
 		{ key = "debuffs", filter = "HARMFUL", max = 2, size = 12, at = "BOTTOMLEFT", inside = true },
 		{ key = "mine", filter = "HELPFUL|PLAYER", max = 2, size = 10, at = "BOTTOMRIGHT", inside = true, quiet = true,
-			candidate = TIMED },
+			candidate = CAST },
 		dispel = true,
 	},
 	-- DEBUFFS LEFT, BUFFS RIGHT (Josh 2026-09-24: "we have 2 rows for

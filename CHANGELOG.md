@@ -3,6 +3,13 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Party and raid frames show only the buffs you cast.** The buff
+  pictures at the bottom right of a party or raid frame used to include
+  elixirs, Find Herbs and other effects on you. They now show buffs from
+  your class's spells, such as Mark of the Wild, Thorns and Rejuvenation.
+
 ## 1.27.2
 
 - **Druids: an error in Cat Form and Bear Form.** Upgrades stopped with an
