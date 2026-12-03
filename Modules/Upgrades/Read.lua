@@ -98,7 +98,12 @@ function Rd.Forms(s, db)
 	local kept = db.forms
 	if not s.form then
 		kept.base = { ap = s.attackPower, crit = s.crit, armor = s.armor, health = s.health }
-	elseif kept.base and kept.base.armor > 0 and s.weaponSpeed > 0 then
+	-- (health asked for on both sides: Josh's error of 2026-12-02, a bear at
+	-- level 18, "attempt to perform arithmetic on field 'health'". Rd.State
+	-- read health AFTER it came here, so no base ever had one and every form
+	-- failed. A base saved by those versions has none either; the form is
+	-- then left unknown until you are next seen out of it.)
+	elseif kept.base and kept.base.armor > 0 and s.weaponSpeed > 0 and kept.base.health and s.health then
 		local own = s.attackPower / 14 * s.weaponSpeed
 		kept.seen[s.form] = {
 			ap = s.attackPower - kept.base.ap, crit = s.crit - kept.base.crit, armor = s.armor / kept.base.armor,
@@ -265,6 +270,8 @@ function Rd.State()
 			s.weaponLift = UP.Math.Lift(s.lifts, s.twoHand)
 		end
 	end
+	-- (health is read before the forms, which keep it: see Rd.Forms)
+	s.health = num(UnitHealthMax("player"))
 	-- a druid's forms, kept from when each was last seen (Rd.Forms)
 	s.forms = Rd.Forms(s, UP.DB())
 	-- A RANGED WEAPON, as the game shows it: its speed with a quiver's haste
@@ -317,7 +324,6 @@ function Rd.State()
 			s.offMin, s.offMax, s.offSpeed, s.offAp = offLow, offHigh, offSpeed * (1 + s.haste / 100), s.attackPower
 		end
 	end
-	s.health = num(UnitHealthMax("player"))
 	s.mana = num(UnitPowerMax("player", 0)) or 0
 	if not s.health then
 		return nil

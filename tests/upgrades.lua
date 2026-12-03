@@ -983,6 +983,24 @@ do
 	near("and the health it adds", seen.bear.health, 1200)
 	check("a new level starts over", next(Rd.Forms({ level = 61, form = "cat", attackPower = 1, crit = 1, armor = 1, health = 1,
 		damageMin = 1, damageMax = 2, weaponSpeed = 1 }, { forms = db.forms })) == nil)
+	-- A BASE SAVED WITH NO HEALTH (Josh's error of 2026-12-02): versions up
+	-- to 1.27.1 read health after the forms, so they saved none
+	local old = { forms = { level = 60, seen = {}, base = { ap = 200, crit = 8, armor = 1500 } } }
+	local okOld, seenOld = pcall(Rd.Forms, asBear, old)
+	check("a base with no health: no error, and the form left unknown", okOld and next(seenOld) == nil)
+	local noHealth = { level = 60, form = "bear", attackPower = 420, crit = 10, armor = 6000, damageMin = 1, damageMax = 2, weaponSpeed = 2.5 }
+	check("and no health read now: the same", pcall(Rd.Forms, noHealth, { forms = db.forms }))
+	Rd.Forms(standing, old)
+	near("seen out of form again, it is known", Rd.Forms(asBear, old).bear.health, 1200)
+	-- and Rd.State reads health before it asks the forms
+	do
+		local f = assert(io.open("Modules/Upgrades/Read.lua", "rb"))
+		local text = f:read("*a")
+		f:close()
+		local health = text:find('s.health = num(UnitHealthMax("player"))', 1, true)
+		local forms = text:find("s.forms = Rd.Forms(s, UP.DB())", 1, true)
+		check("health is read before the forms are asked", health and forms and health < forms)
+	end
 
 	local druid = {
 		level = 60, attackPower = 200, armor = 1500, crit = 8, health = 3000, mana = 4000, manaPer5 = 0, damageMin = 90, damageMax = 130,
