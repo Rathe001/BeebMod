@@ -474,6 +474,52 @@ function Builder:Note(words, color)
 	self.y = y + height(fs, size, lines)
 end
 
+-- A ROW OF PICTURES, wrapped: { { icon = texture, mark = "4" }, ... }. A
+-- `mark` is a word or number on a dark plate in the picture's bottom right
+-- corner. (Josh 2026-12-03, the level tooltip's spells: "could we maybe show
+-- the spell icon rather than name?") -> how many were drawn
+-- (ICON_TOP: the room above the row. It was 6, a row's own, and under a
+-- small heading that read as a gap: Josh 2026-12-03, "Can you reduce the
+-- space above the icons?")
+T.ICON, T.ICON_GAP, T.ICON_TOP = 20, 4, 1
+function Builder:Icons(list)
+	local indent = self.indent or 0
+	local x0, y = PAD + indent, self.y + T.ICON_TOP
+	local size, gap = T.ICON, T.ICON_GAP
+	local x = x0
+	for _, entry in ipairs(list) do
+		if x + size > WIDTH - PAD then
+			x, y = x0, y + size + gap
+		end
+		local well = rect("ARTWORK", 1)
+		well:SetSize(size, size)
+		place(well, x, y)
+		well:SetColorTexture(0, 0, 0, 0.6)
+		local icon = rect("ARTWORK", 2)
+		icon:SetSize(size - 2, size - 2)
+		icon:SetPoint("CENTER", well, "CENTER", 0, 0)
+		icon:SetTexture(entry.icon or 134400)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon:SetVertexColor(1, 1, 1, 1)
+		if entry.mark then
+			local fs = text(9)
+			fs:SetText(entry.mark)
+			fs:SetTextColor(INK[1], INK[2], INK[3])
+			fs:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -1, 1)
+			local plate = rect("ARTWORK", 3)
+			plate:SetColorTexture(0, 0, 0, 0.75)
+			plate:SetSize(math.max(8, width(fs, 6) + 3), 10)
+			plate:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", 0, 0)
+		end
+		x = x + size + gap
+	end
+	if #list > 0 then
+		self.y = y + size
+	end
+	self.afterRows = true
+	return #list
+end
+
 -- a hairline across, and a small heading under it (or none)
 function Builder:Section(title)
 	local y = self.y + 10

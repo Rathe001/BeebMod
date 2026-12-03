@@ -429,9 +429,194 @@ function M.RestedShare(rested, max, rank)
 	return math.max(0, math.min(1, (rested or 0) / (max * M.RestCap(rank))))
 end
 
+-- SPELLS TO TRAIN, AND THE NEXT TO COME (Josh 2026-12-03: "Are we able to
+-- list the untrained but trainable spells on the level tooltip? Maybe show
+-- the next unlocked spells as well?").
+--
+-- NOT FROM THE SPELLBOOK. The client's spellbook can hold a spell you have
+-- not learned, with its level, and that was read first. On Forever it holds
+-- only what you know (his What loaded: "30 read, 0 not learned"), so the
+-- section never showed ("It isn't showing at all"). The levels come from the
+-- client's tables instead (SpellLevelData.lua, made by
+-- scripts/make-spell-levels.py; run it again after a patch).
+--
+-- WHAT YOU KNOW is the highest rank of each name: asked of the game for each
+-- listed spell, and read from the spellbook's own names and ranks.
+-- A LATER RANK OF A TALENT'S SPELL (Pyroblast Rank 2) is trained, and its
+-- first rank is not in the list. It shows only once you know the spell.
+-- NOT SEEN IN GAME YET: that these levels are the trainer's. They are the
+-- levels the client's tables give each spell.
+-- -> { train = { { name, sub, level }, ... }, soon = { ... }, soonLevel }
+function M.Spells(level)
+	local out = { train = {}, soon = {}, listed = 0, known = 0 }
+	local class = UnitClass and select(2, UnitClass("player")) or nil
+	local list = BT.SpellLevels and class and BT.SpellLevels[class] or nil
+	if type(list) ~= "table" then
+		out.missing = true
+		return out
+	end
+	local side = UnitFactionGroup and select(1, UnitFactionGroup("player")) or nil
+	side = side == "Alliance" and "A" or side == "Horde" and "H" or nil
+	local race = UnitRace and select(3, UnitRace("player")) or nil
+	local function mine(who)
+		if who == nil then
+			return true
+		elseif type(who) == "string" then
+			return who == side
+		end
+		return type(race) == "number" and math.floor(who / 2 ^ (race - 1)) % 2 == 1
+	end
+	-- the highest rank known of each name
+	local known = {}
+	local function note(name, rank)
+		if type(name) == "string" and (known[name] == nil or rank > known[name]) then
+			known[name] = rank
+		end
+	end
+	local book = C_SpellBook
+	if book and book.GetNumSpellBookSkillLines and book.GetSpellBookSkillLineInfo and book.GetSpellBookItemInfo then
+		local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+		local okLines, lines = pcall(book.GetNumSpellBookSkillLines)
+		for line = 1, okLines and type(lines) == "number" and lines or 0 do
+			local okInfo, info = pcall(book.GetSpellBookSkillLineInfo, line)
+			if okInfo and type(info) == "table" then
+				local first = (info.itemIndexOffset or 0) + 1
+				for index = first, first + (info.numSpellBookItems or 0) - 1 do
+					local ok, item = pcall(book.GetSpellBookItemInfo, index, bank)
+					if ok and type(item) == "table" then
+						note(item.name, tonumber(type(item.subName) == "string" and item.subName:match("(%d+)") or nil) or 0)
+					end
+				end
+			end
+		end
+	end
+	local function has(id)
+		return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id)) or false
+	end
+	-- THE GAME'S NAME FOR EACH SPELL, not the list's English one (the
+	-- review, 2026-12-03): the spellbook's names are in the game's language,
+	-- and on a German client "Feuerball" never met "Fireball", so a rank
+	-- known only by the spellbook's words was offered again.
+	local names = {}
+	local function nameOf(e)
+		local name = names[e[2]]
+		if name == nil then
+			local ok, got = false, nil
+			if C_Spell and C_Spell.GetSpellName then
+				ok, got = pcall(C_Spell.GetSpellName, e[2])
+			end
+			name = ok and type(got) == "string" and got ~= "" and got or e[4]
+			names[e[2]] = name
+		end
+		return name
+	end
+	local base = {}
+	for _, e in ipairs(list) do
+		if mine(e[5]) then
+			if e[3] <= 1 then
+				base[nameOf(e)] = true
+			end
+			local ok, yes = pcall(has, e[2])
+			if ok and yes then
+				note(nameOf(e), e[3])
+			end
+		end
+	end
+	for _ in pairs(known) do
+		out.known = out.known + 1
+	end
+	local later = {}
+	for _, e in ipairs(list) do
+		local at, rank, name = e[1], e[3], nameOf(e)
+		if mine(e[5]) then
+			out.listed = out.listed + 1
+			local have = known[name]
+			local learned = have ~= nil and have >= rank
+			-- (a talent's later rank, and you have not the talent)
+			local talents = rank > 1 and have == nil and not base[name]
+			if not learned and not talents then
+				local entry = { name = name, sub = rank > 0 and ("Rank " .. rank) or "", level = at, id = e[2], rank = rank }
+				if at > level then
+					later[#later + 1] = entry
+				else
+					out.train[#out.train + 1] = entry
+				end
+			end
+		end
+	end
+	local function byName(x, y)
+		if x.level ~= y.level then
+			return x.level < y.level
+		end
+		return x.name < y.name
+	end
+	table.sort(out.train, byName)
+	table.sort(later, byName)
+	-- the next to come: every spell of the first level that has any
+	if later[1] then
+		out.soonLevel = later[1].level
+		for _, entry in ipairs(later) do
+			if entry.level == out.soonLevel then
+				out.soon[#out.soon + 1] = entry
+			end
+		end
+	end
+	return out
+end
+
+-- how many spells a list on the tooltip shows before "and N more": two
+-- lines of pictures
+M.SPELL_ICONS = 20
+
+-- A LIST OF SPELLS AS PICTURES (Josh 2026-12-03: "Between this and the
+-- recommended content, this tooltip is quite long. Is there any layout we
+-- could use save vertical space?" - of four he chose "Spells as a line",
+-- names in a wrapped line, and then: "could we maybe show the spell icon
+-- rather than name?"). Each spell's picture, the rank's number in its corner
+-- where it is above 1.
+-- -> the pictures for Builder:Icons, and how many were left out
+function M.SpellIcons(entries)
+	local out = {}
+	for i = 1, math.min(#entries, M.SPELL_ICONS) do
+		local e = entries[i]
+		local ok, tex = false, nil
+		if C_Spell and C_Spell.GetSpellTexture then
+			ok, tex = pcall(C_Spell.GetSpellTexture, e.id)
+		end
+		out[#out + 1] = { icon = ok and tex or nil, mark = e.rank and e.rank > 1 and tostring(e.rank) or nil }
+	end
+	return out, math.max(0, #entries - M.SPELL_ICONS)
+end
+
+-- PICTURES ONLY, NO NAMES (Josh 2026-12-03). Amplify Magic wears Flash
+-- Heal's picture ("It looks like a heal, and mages definitely dont have a
+-- heal"), so names were tried twice: in one line under each row, and then
+-- under each picture in a grid of four. He chose the pictures alone: "I
+-- think I liked the first iteration best... icons only. It saved a lot of
+-- room". Do not put the names back unasked.
+
 -- FOR WHAT LOADED: the Adventure tree as this reads it, so the node's spell
 -- number can be seen and a missing reading told from rank 0
 function M.Status()
+	local okSpells, spells = pcall(M.Spells, UnitLevel and UnitLevel("player") or 1)
+	local said = "Spells: not read"
+	if okSpells and spells.missing then
+		said = "Spells: no list for your class"
+	elseif okSpells then
+		local function names(list)
+			local parts = {}
+			for i = 1, math.min(#list, 8) do
+				parts[#parts + 1] = ("%s%s (%d)"):format(list[i].name, list[i].sub ~= "" and (" " .. list[i].sub) or "", list[i].level)
+			end
+			return #parts > 0 and table.concat(parts, ", ") or "none"
+		end
+		said = ("Spells: %d listed for you, %d names known · to train %d: %s · next at %s: %s"):format(spells.listed, spells.known,
+			#spells.train, names(spells.train), tostring(spells.soonLevel or "none"), names(spells.soon))
+	end
+	return M.RestStatus() .. " · " .. said
+end
+
+function M.RestStatus()
 	local parts = {}
 	for _, node in ipairs(M.LegacyNodes()) do
 		parts[#parts + 1] = ("%s (%s) %d/%d"):format(tostring(node.name), tostring(node.spell), node.rank, node.most)
@@ -468,6 +653,25 @@ function M.Tip()
 		if share then
 			t:Row("Rested", ("%d%% of full  ·  %s XP"):format(math.floor(share * 100 + 0.5), U.Commas(rested or 0)),
 				share > 0 and "rested" or nil)
+		end
+		-- SPELLS TO TRAIN AND THE NEXT TO COME (M.Spells); none, no section
+		local okSpells, spells = pcall(M.Spells, level)
+		if okSpells and (#spells.train > 0 or #spells.soon > 0) then
+			t:Section("Spells")
+			local function list(title, entries)
+				t:Subhead(title)
+				local icons, more = M.SpellIcons(entries)
+				t:Icons(icons)
+				if more > 0 then
+					t:Note(("and %d more"):format(more))
+				end
+			end
+			if #spells.train > 0 then
+				list("Ready to train", spells.train)
+			end
+			if #spells.soon > 0 then
+				list(("At level %d"):format(spells.soonLevel), spells.soon)
+			end
 		end
 		-- ZONES AND DUNGEONS FOR YOUR LEVEL (Josh 2026-10-04): three of each
 		-- whose range takes you in, for your side, nearest the middle of

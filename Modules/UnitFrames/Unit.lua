@@ -958,9 +958,15 @@ F.KINDS = {
 	-- padding at each end of the words and between them
 	-- ITS LANES AS WIDE AS IT (Josh 2026-10-03: "make them the same width as
 	-- the bar"), now each has its spell's picture at its left
+	-- ITS MANA, A LINE ALONG THE BOTTOM OF THE HEALTH (Josh 2026-12-03, a
+	-- Stormscale Siren whose mana he could see only on the target frame: "Can
+	-- we add a mana bar to enemy nameplates?"). `manaLine` tall, laid over
+	-- the health bar's bottom edge, so the plate is no taller and the cast
+	-- bar and the lanes stay where they are. Mana only: an enemy's rage or
+	-- energy is not shown.
 	plate = { w = 120, h = 14, power = 0, name = 9, text = "percent", mini = true, plate = true,
 		levelTab = 14, textInset = 3, textGap = 4, brackets = true, cast = true, castGap = 5, castH = 10,
-		laneW = 120 },
+		laneW = 120, manaLine = 3, manaOnly = true },
 }
 
 -- whether you are resting, for the Zzz on your own cell
@@ -1089,6 +1095,18 @@ function F.Dress(b, kind)
 			b.druidMana.track:SetColorTexture(0, 0, 0, 0.6)
 			b.druidMana:Hide()
 		end
+	elseif k.manaLine then
+		-- a nameplate's: over the bottom of the health, above the shield and
+		-- its lattice (levels 3 and 4) and under the words (5)
+		b.power = bar(b, 4)
+		b.power:SetPoint("BOTTOMLEFT", b.health, "BOTTOMLEFT", 0, 0)
+		b.power:SetPoint("BOTTOMRIGHT", b.health, "BOTTOMRIGHT", 0, 0)
+		b.power:SetHeight(k.manaLine)
+		b.power.track = b.power:CreateTexture(nil, "BACKGROUND")
+		b.power.track:SetAllPoints()
+		b.power.track:SetColorTexture(0, 0, 0, 0.6)
+		b.power.bmLine = true
+		b.power:Hide()
 	end
 
 	-- the words sit over the bars, on a frame of their own so no bar covers them
@@ -1687,9 +1705,61 @@ end
 
 -- power: under the health, for everyone on a single frame and for mana
 -- users only in a party - a warrior's rage bar in a party cell is noise
+-- A NAMEPLATE'S MANA LINE (Josh 2026-12-03). Its mana is asked for by name,
+-- whatever power the enemy uses, so nothing turns on the kind of power: that
+-- can be secret, and then "is it mana" could not be answered and no line
+-- showed (the review, 2026-12-03).
+--
+-- AN ENEMY WITH NO MANA AT ALL has none to have: a warrior, and most beasts.
+-- How much an enemy can have is secret in a fight and cannot be asked about.
+-- It can be given to the line as its alpha, which the client holds between 0
+-- and 1: none makes the line unseen, any at all leaves it whole.
+-- NOT SEEN IN GAME YET: that the client takes a secret as an alpha here, as
+-- it does for a group cell's range. Where it refuses, the line is put away:
+-- no line is better than a dark one along every wolf (the review). What
+-- loaded says which happened (`bmSaid`, one table for each line, written
+-- over at every paint).
+local function paintLine(b, src, gone, ease)
+	local line = b.power
+	local said = line.bmSaid or {}
+	line.bmSaid = said
+	local show = not gone and not (F.PlateMana and not F.PlateMana())
+	said.show, said.max, said.alpha = show, nil, nil
+	if not show then
+		line:Hide()
+		return
+	end
+	local c = POWER.MANA
+	line:SetStatusBarColor(c[1], c[2], c[3], 1)
+	local most = src:ManaMax()
+	local alpha = 1
+	if most == nil then
+		said.max = "nil"
+	elseif secret(most) then
+		said.max, alpha = "secret", most
+	else
+		said.max, alpha = most, (type(most) == "number" and most > 0) and 1 or 0
+	end
+	if most ~= nil then
+		line:SetMinMaxValues(0, most)
+	end
+	local okAlpha = pcall(line.SetAlpha, line, alpha)
+	said.alpha = okAlpha and "set" or "refused"
+	if not okAlpha then
+		line:SetAlpha(1)
+		line:Hide()
+		return
+	end
+	line:Show()
+	setBar(line, src:Mana() or 0, ease)
+end
+
 local function paintPower(b, src, gone, ease)
 	if not b.power then
 		return
+	end
+	if b.power.bmLine then
+		return paintLine(b, src, gone, ease)
 	end
 	local pt = src:PowerType()
 	-- YOUR OWN, WHATEVER IT IS (Josh 2026-09-24: "is the energy bar

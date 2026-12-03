@@ -11852,6 +11852,175 @@ if ok then
 						{ text = "Red Leather Bandana", have = 15, need = 15, done = true } } })
 			end, "1 OF 2")
 		end },
+		{ "the level tooltip lists spells to train and the next to come", function()
+			-- (Josh 2026-12-03: "Are we able to list the untrained but
+			-- trainable spells on the level tooltip? Maybe show the next
+			-- unlocked spells as well?" - and, the spellbook holding only
+			-- what you know, "It isn't showing at all")
+			local mod = BT.GetModule("xp")
+			-- the list that ships: every class, and the mage's as the tables have it
+			local shipped = BT.SpellLevels
+			assert(type(shipped) == "table" and shipped.MAGE and shipped.DRUID and shipped.WARRIOR, "the list is loaded")
+			local found = {}
+			for _, e in ipairs(shipped.MAGE) do
+				assert(type(e[1]) == "number" and e[1] >= 2 and type(e[2]) == "number" and type(e[3]) == "number"
+					and type(e[4]) == "string", "level, spell, rank, name")
+				found[e[4] .. " " .. e[3]] = e
+			end
+			assert(found["Flamestrike 1"][1] == 16 and found["Fireball 4"][1] == 18 and found["Blink 0"][1] == 20
+				and found["Teleport: Stormwind 0"][5] == "A" and found["Teleport: Orgrimmar 0"][5] == "H"
+				and not found["Clearcasting 0"] and not found["Pyroblast 1"], "the mage's, by level and side")
+			-- (put back by the list of names: a global that was nil has no
+			-- entry in `keep`, and a walk over `keep` left the stand-ins up
+			-- for every later test; the review, 2026-12-03)
+			local keep = {}
+			local kept = { "C_SpellBook", "C_Spell", "UnitLevel", "UnitClass", "UnitFactionGroup", "UnitRace", "IsPlayerSpell",
+				"IsSpellKnown" }
+			for _, k in ipairs(kept) do
+				keep[k] = rawget(_G, k)
+			end
+			_G.C_Spell = nil
+			BT.SpellLevels = { MAGE = {
+				{ 4, 116, 1, "Frostbolt" }, { 8, 205, 2, "Frostbolt" }, { 14, 837, 3, "Frostbolt" },
+				{ 6, 133, 1, "Fireball" }, { 12, 145, 3, "Fireball" }, { 18, 3140, 4, "Fireball" },
+				{ 16, 5144, 2, "Arcane Missiles" }, { 8, 5143, 1, "Arcane Missiles" }, { 16, 2120, 1, "Flamestrike" },
+				{ 18, 1008, 1, "Amplify Magic" }, { 20, 1953, 0, "Blink" },
+				{ 16, 3561, 0, "Teleport: Stormwind", "A" }, { 16, 3567, 0, "Teleport: Orgrimmar", "H" },
+				{ 16, 9035, 1, "Hex of Weakness", 128 }, { 16, 2652, 1, "Touch of Weakness", 16 },
+				{ 12, 12505, 2, "Pyroblast" }, { 30, 12522, 3, "Pyroblast" },
+			} }
+			_G.UnitClass = function() return "Mage", "MAGE" end
+			_G.UnitLevel = function() return 16 end
+			_G.UnitFactionGroup = function() return "Alliance", "Alliance" end
+			_G.UnitRace = function() return "Troll", "Troll", 8 end
+			-- known by number: Frostbolt 3, Arcane Missiles 1. By the
+			-- spellbook's words alone: Fireball Rank 3.
+			local ids = { [837] = true, [5143] = true }
+			_G.IsPlayerSpell = function(id) return ids[id] == true end
+			_G.IsSpellKnown = nil
+			_G.C_SpellBook = {
+				GetNumSpellBookSkillLines = function() return 1 end,
+				GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = 1 } end,
+				GetSpellBookItemInfo = function() return { itemType = 1, name = "Fireball", subName = "Rank 3" } end,
+			}
+			local s = mod.Spells(16)
+			local function said(list)
+				local parts = {}
+				for _, e in ipairs(list) do
+					parts[#parts + 1] = e.name .. (e.sub ~= "" and (" " .. e.sub) or "")
+				end
+				return table.concat(parts, ", ")
+			end
+			assert(said(s.train) == "Arcane Missiles Rank 2, Flamestrike Rank 1, Hex of Weakness Rank 1, Teleport: Stormwind",
+				"ready to train: your level's and below, your side's and race's, no rank you have and no rank under one you have, "
+				.. "and no later rank of a talent you have not: " .. said(s.train))
+			assert(s.soonLevel == 18 and said(s.soon) == "Amplify Magic Rank 1, Fireball Rank 4",
+				"the next level that has any, and not the level after: " .. said(s.soon))
+			-- the talent taken: its later ranks are trained
+			ids[11366] = true
+			_G.C_SpellBook.GetSpellBookItemInfo = function() return { itemType = 1, name = "Pyroblast", subName = "Rank 1" } end
+			assert(said(mod.Spells(16).train):find("Pyroblast Rank 2", 1, true), "you have the talent: its next rank is to train")
+			_G.C_SpellBook.GetSpellBookItemInfo = function() return { itemType = 1, name = "Fireball", subName = "Rank 3" } end
+			assert(mod.Status():find("to train 4: Arcane Missiles Rank 2 (16), Flamestrike Rank 1 (16)", 1, true)
+				and mod.Status():find("next at 18", 1, true) and mod.Status():find("Well Rested", 1, true),
+				"What loaded says what was read: " .. mod.Status())
+			-- on the tooltip
+			mod.Build()
+			mod.Tip()
+			assert(BT.Tip.Says("SPELLS") and BT.Tip.Says("Ready to train")
+				and BT.Tip.Says("At level 18") and not BT.Tip.Says("Blink"),
+				"both lists are on the level tooltip: " .. table.concat(BT.Tip.Texts(), " | "))
+			-- EACH SPELL IS ITS PICTURE (Josh 2026-12-03, the tooltip too
+			-- long, and then "could we maybe show the spell icon rather than
+			-- name?"), the rank's number in its corner where it is above 1
+			-- (and no names: tried in a line and in a grid, and he chose
+			-- the pictures alone)
+			assert(not BT.Tip.Says("Flamestrike") and not BT.Tip.Says("Fireball") and not BT.Tip.Says("Rank"),
+				"no names: " .. table.concat(BT.Tip.Texts(), " | "))
+			local hadSpell = rawget(_G, "C_Spell")
+			_G.C_Spell = { GetSpellTexture = function(id) return id == 3140 and 135812 or nil end }
+			local icons, more = mod.SpellIcons(mod.Spells(16).soon)
+			assert(#icons == 2 and more == 0 and icons[1].mark == nil and icons[1].icon == nil
+				and icons[2].icon == 135812 and icons[2].mark == "4" and icons[2].label == nil,
+				"a picture each, and the rank where it is above 1")
+			_G.C_Spell = hadSpell
+			local marks = 0
+			for _, words in ipairs(BT.Tip.Texts()) do
+				if words == "2" or words == "4" then
+					marks = marks + 1
+				end
+			end
+			assert(marks == 2, "Arcane Missiles 2 and Fireball 4 wear their ranks: " .. marks)
+			-- the builder's row wraps, and the tooltip grows by its lines
+			do
+				local owner = _G.CreateFrame("Frame", nil, _G.UIParent)
+				local one, three
+				BT.Tip.Show(owner, { build = function(t)
+					t:Header({ icon = false, name = "Pictures" })
+					local y0 = t.y
+					assert(t:Icons({}) == 0 and t.y == y0, "no pictures: no room taken")
+					t:Icons({ { icon = 1 } })
+					one = t.y - y0
+					local list = {}
+					for i = 1, 25 do
+						list[i] = { icon = i, mark = i > 20 and "9" or nil }
+					end
+					local y1 = t.y
+					assert(t:Icons(list) == 25, "every picture drawn")
+					three = t.y - y1
+				end })
+				assert(BT.Tip.lastError == nil, "the row of pictures broke: " .. tostring(BT.Tip.lastError))
+				assert(BT.Tip.ICON_TOP <= 2 and one == BT.Tip.ICON_TOP + BT.Tip.ICON
+					and three == BT.Tip.ICON_TOP + BT.Tip.ICON * 3 + BT.Tip.ICON_GAP * 2,
+					"ten to a line: 25 take three lines: " .. tostring(one) .. ", " .. tostring(three))
+				BT.Tip.Hide()
+				mod.Tip()
+			end
+			BT.Tip.Hide()
+			-- more than fit
+			local many = {}
+			for i = 1, 23 do
+				many[i] = { 2, 9000 + i, 0, ("Spell %02d"):format(i) }
+			end
+			BT.SpellLevels = { MAGE = many }
+			mod.Tip()
+			assert(BT.Tip.Says("and 3 more") and select(2, mod.SpellIcons(mod.Spells(16).train)) == 3,
+				"twenty of a long list, and how many more")
+			BT.Tip.Hide()
+			-- nothing to learn, and a class with no list: no section
+			BT.SpellLevels = { MAGE = { { 4, 837, 3, "Frostbolt" } } }
+			mod.Tip()
+			assert(not BT.Tip.Says("SPELLS"), "nothing to learn: no section")
+			BT.Tip.Hide()
+			BT.SpellLevels = {}
+			assert(mod.Spells(16).missing and mod.Status():find("no list for your class", 1, true), "no list: said so")
+			mod.Tip()
+			assert(not BT.Tip.Says("SPELLS"), "and no section")
+			BT.Tip.Hide()
+			-- IN THE GAME'S LANGUAGE (the review): the spellbook says
+			-- "Feuerball", and the list's English name is not what is matched
+			BT.SpellLevels = { MAGE = { { 6, 143, 2, "Fireball" }, { 12, 145, 3, "Fireball" } } }
+			_G.C_Spell = { GetSpellName = function(id) return (id == 143 or id == 145) and "Feuerball" or nil end }
+			_G.C_SpellBook.GetSpellBookItemInfo = function() return { itemType = 1, name = "Feuerball", subName = "Rang 2" } end
+			ids = {}
+			_G.IsPlayerSpell = function() return false end
+			local german = mod.Spells(16)
+			assert(#german.train == 1 and german.train[1].name == "Feuerball" and german.train[1].rank == 3,
+				"the rank the spellbook has is not offered, and the next one is: " .. said(german.train))
+			-- the ranks the first cut of the list lost
+			local ranks = {}
+			for _, e in ipairs(shipped.MAGE) do
+				ranks["M " .. e[4] .. " " .. e[3]] = true
+			end
+			for _, e in ipairs(shipped.DRUID) do
+				ranks["D " .. e[4] .. " " .. e[3]] = true
+			end
+			assert(ranks["M Ice Lance 2"] and ranks["D Lacerate 3"], "a rank Forever kept an older number for is in the list")
+			BT.SpellLevels = shipped
+			for _, k in ipairs(kept) do
+				_G[k] = keep[k]
+			end
+		end },
 		{ "every dock tooltip's sections step in, at the list size", function()
 			-- (Josh 2026-10-05: "Lets use the same indent and font sizes as
 			-- this" - Experience's Recommended content - and then "ALL of the
@@ -13129,6 +13298,89 @@ if ok then
 			mod.stacksOwed = nil
 			BT.SetEnabled("nameplates", hadPlates)
 			assert(ok, err)
+		end },
+		{ "an enemy's nameplate shows its mana as a line on the health bar", function()
+			-- (Josh 2026-12-03: "Can we add a mana bar to enemy nameplates?")
+			local F = BT.UnitFrames
+			local mod = BT.GetModule("nameplates")
+			local wasSet = BT.settings.nameplates
+			BT.settings.nameplates = nil
+			local s = F.Build(_G.UIParent, "plate", nil, false)
+			local k = F.KINDS and F.KINDS.plate or s.bmSpec
+			assert(s.power and s.power.bmLine and s.bmSpec.manaLine == 3 and s.bmSpec.manaOnly and s.bmSpec.h == 14,
+				"a line, and the plate no taller")
+			local at = s.power._points and s.power._points.BOTTOMLEFT
+			assert(at and at.rel == s.health and s.power:GetHeight() == 3, "along the bottom of the health bar")
+			local listens = false
+			for _, event in ipairs(F.EventsFor(s)) do
+				if event == "UNIT_POWER_FREQUENT" then listens = true end
+			end
+			assert(listens, "and the plate hears mana change")
+			-- a caster: the line, blue, at its mana
+			F.Paint(s, F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 }))
+			assert(s.power:IsShown() and s.power:GetValue() == 40 and s.power:GetAlpha() == 1, "a caster's mana")
+			-- rage or energy, and no mana to have: the line unseen. Its
+			-- MANA is asked for, whatever the enemy's kind of power.
+			local thug = F.Fake({ name = "Defias Thug", class = "WARRIOR", level = 17, hp = 50 })
+			thug.ManaMax = function() return 0 end
+			thug.Mana = function() return 0 end
+			F.Paint(s, thug)
+			assert(s.power:GetAlpha() == 0, "a warrior has no mana: unseen")
+			-- the kind of power kept secret: the line shows all the same
+			local veiled = F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 })
+			veiled.PowerType = function() return nil end
+			F.Paint(s, veiled)
+			assert(s.power:IsShown() and s.power:GetAlpha() == 1 and s.power:GetValue() == 40, "a secret kind of power: its mana still")
+			-- the client refusing the alpha: put away, not left dark
+			local realAlpha = s.power.SetAlpha
+			local tries = 0
+			s.power.SetAlpha = function(self2, v)
+				tries = tries + 1
+				if tries == 1 then error("refused") end
+				return realAlpha(self2, v)
+			end
+			F.Paint(s, veiled)
+			assert(not s.power:IsShown() and s.power.bmSaid.alpha == "refused", "refused: no line")
+			s.power.SetAlpha = nil
+			assert(s.power.bmSaid == s.power.bmSaid and rawequal(s.power.bmSaid, s.power.bmSaid), "one record kept")
+			local record = s.power.bmSaid
+			F.Paint(s, veiled)
+			assert(s.power.bmSaid == record and s.power:IsShown(), "the same record written over, and the line back")
+			local none = F.Fake({ name = "Moonstalker", level = 17, hp = 50 })
+			none.ManaMax = function() return 0 end
+			F.Paint(s, none)
+			assert(s.power:IsShown() and s.power:GetAlpha() == 0, "no mana to have: unseen")
+			-- a secret most: handed to the line as its alpha, not asked about
+			local Strict = rawget(_G, "Strict")
+			if Strict and Strict.Secret then
+				local hidden = F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 })
+				local most = Strict.Secret(100)
+				hidden.ManaMax = function() return most end
+				local okPaint, err = pcall(F.Paint, s, hidden)
+				assert(okPaint, "a secret most is not compared: " .. tostring(err))
+			end
+			-- WHAT LOADED SAYS WHAT THE LAST PAINT READ
+			local wasSkins = mod.skins
+			mod.skins = { nameplate1 = s }
+			s:Show()
+			F.Paint(s, F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 }))
+			local saidMana = mod.ManaSaid()
+			assert(saidMana:find("mana lines: on, made on 1 plates", 1, true) and saidMana:find("show true max 100 alpha set", 1, true)
+				and mod.Status():find("mana lines", 1, true), "what the line read: " .. saidMana)
+			mod.skins = wasSkins
+			-- THE SWITCH
+			local row
+			for _, r in ipairs(mod:Parts()) do
+				if r.field == "mana" then row = r end
+			end
+			assert(row and row.label == "Mana on enemies" and row.get() == true, "a switch, on until switched off")
+			row.set(false)
+			F.Paint(s, F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 }))
+			assert(row.get() == false and not s.power:IsShown(), "switched off: no line")
+			row.set(true)
+			F.Paint(s, F.Fake({ name = "Stormscale Siren", level = 17, hp = 18, mana = 40 }))
+			assert(s.power:IsShown(), "and back")
+			BT.settings.nameplates = wasSet
 		end },
 		{ "the display's own combo points are put away, and the row hangs under its bars", function()
 			-- BUILD 70291 (Josh 2026-10-08: "now combo points and bags look

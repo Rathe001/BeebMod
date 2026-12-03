@@ -122,6 +122,7 @@ Modules\Map\Entrances.lua
 Modules\Speed\Speed.lua
 Modules\XP\Dungeons.lua
 Modules\XP\Zones.lua
+Modules\XP\SpellLevelData.lua
 Modules\XP\XP.lua
 Modules\Rep\Rep.lua
 Modules\Pet\Pet.lua

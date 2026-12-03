@@ -3,6 +3,16 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Mana on enemy nameplates.** An enemy that has mana shows it as a thin
+  blue line along the bottom of its health bar. You can switch it off with
+  "Mana on enemies" under Nameplates in the options.
+- **Spells on the level tooltip.** The Experience tooltip on the dock has
+  a new Spells section. "Ready to train" shows the icons of the spells
+  your trainer can teach you now. Under it are the spells you get at the
+  next level that has any. A number on an icon is the rank.
+
 ## 1.27.3
 
 - **Party and raid frames show only the buffs you cast.** The buff

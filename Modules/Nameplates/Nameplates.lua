@@ -1459,7 +1459,44 @@ end
 -- for What loaded, on the Testing page
 function M.Status()
 	local okStacks, stacks = pcall(function() return M.StackSaid() end)
-	return ("%d of %d plates in use%s"):format(M.InUse(), M.MAX_PLATES, okStacks and (" · " .. stacks) or "")
+	local okMana, mana = pcall(function() return M.ManaSaid() end)
+	return ("%d of %d plates in use%s%s"):format(M.InUse(), M.MAX_PLATES, okStacks and (" · " .. stacks) or "",
+		okMana and (" · " .. mana) or "")
+end
+
+-- THE MANA LINE, FOR WHAT LOADED: how many plates have one, and for each
+-- plate up (the first three) what its last paint read and how the line
+-- stands now
+function M.ManaSaid()
+	local made, parts = 0, {}
+	for token, s in pairs(M.skins) do
+		local p = s.power
+		if p then
+			made = made + 1
+			if s:IsShown() and #parts < 3 then
+				local said = p.bmSaid or {}
+				-- (a secret is named, not written: the line's alpha is one
+				-- after a secret most was given to it; the review)
+				local function try(fn, ...)
+					local ok, v = pcall(function(...)
+						local got = fn(...)
+						if issecretvalue and issecretvalue(got) then
+							return "secret"
+						end
+						return tostring(got)
+					end, ...)
+					return ok and v or "?"
+				end
+				parts[#parts + 1] = ("%s show %s max %s alpha %s; now shown %s alpha %s %sx%s level %s over health %s"):format(
+					token, tostring(said.show), tostring(said.max), tostring(said.alpha),
+					try(p.IsShown, p), try(p.GetAlpha, p), try(function() return math.floor(p:GetWidth() + 0.5) end),
+					try(function() return math.floor(p:GetHeight() + 0.5) end), try(p.GetFrameLevel, p),
+					try(s.health.GetFrameLevel, s.health))
+			end
+		end
+	end
+	return ("mana lines: %s, made on %d plates%s"):format(opt("mana", true) and "on" or "switched off", made,
+		#parts > 0 and (" · " .. table.concat(parts, " · ")) or " · no plate up")
 end
 
 -- our frames off a token's plate, without giving the client's back
@@ -2265,6 +2302,11 @@ function M.StackSaid()
 		M.stacksOwed and ", owed after the fight" or "", s.refused and (", refused: " .. s.refused:sub(1, 80)) or "")
 end
 
+-- whether an enemy's plate shows its mana (Unit.lua asks, in paintPower)
+F.PlateMana = function()
+	return opt("mana", true) and true or false
+end
+
 -- ---------------------------------------------------------------------------
 -- Its parts
 -- ---------------------------------------------------------------------------
@@ -2294,6 +2336,23 @@ function M:Parts()
 					M.SetOpt("minions", false)
 				end
 				M.ShowMinions(on)
+			end },
+		-- (Josh 2026-12-03: "Can we add a mana bar to enemy nameplates?" The
+		-- line is the frame's own power bar: Unit.lua, `manaLine`)
+		{ label = "Mana on enemies", blurb = "Blue mana line along the bottom of an enemy's health bar",
+			field = "mana",
+			get = function() return opt("mana", true) and true or false end,
+			set = function(on)
+				if on then
+					M.SetOpt("mana", nil)
+				else
+					M.SetOpt("mana", false)
+				end
+				for token, s in pairs(M.skins) do
+					if s:IsShown() and F.PaintPower then
+						pcall(F.PaintPower, s, F.Source(token))
+					end
+				end
 			end },
 		-- (Josh 2026-12-01: your stacks on an enemy, M.StackRow)
 		{ label = "Your stacks on enemies", blurb = "Your stacking debuffs to the right of the nameplate", field = "stacks",
