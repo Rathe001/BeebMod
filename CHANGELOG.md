@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.27.2
 
 - **Druids: an error in Cat Form and Bear Form.** Upgrades stopped with an
   error whenever a druid in a form looked at gear. It now works in a form.
