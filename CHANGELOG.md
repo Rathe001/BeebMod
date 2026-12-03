@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.27.3
 
 - **Party and raid frames show only the buffs you cast.** The buff
   pictures at the bottom right of a party or raid frame used to include
