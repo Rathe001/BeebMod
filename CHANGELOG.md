@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.28.0
 
 - **Mana on enemy nameplates.** An enemy that has mana shows it as a thin
   blue line along the bottom of its health bar. You can switch it off with
