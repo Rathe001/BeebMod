@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.28.1
 
 - **Long quest objectives wrap on tooltips.** A long objective on an
   enemy's tooltip made the tooltip very wide. It now breaks onto a second
