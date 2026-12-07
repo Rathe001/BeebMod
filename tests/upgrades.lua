@@ -228,17 +228,32 @@ check("stamina: survival up, threat as it was", c.tank > 0 and c.threat == 0)
 
 print("with a shield: block, and Seal of Fury's absorb")
 worn.shield, worn.block, worn.blockValue = true, 4.68, 14
--- a level 28 elite does 23.00 x 1.25 a second, 57.5 a hit every 2 seconds,
--- and 62.70% lands past 1,654 armor: 36.05.
--- Block covers 14 / 36.05 of a hit, 4.68% of the time: 1.817% of the damage.
+-- (the enemy's damage is build 1.60.1.71309's, a fifth over what it was)
+-- a level 28 elite does 27.60 x 1.25 a second, 69.0 a hit every 2 seconds,
+-- and 62.70% lands past 1,654 armor: 43.26.
+-- Block covers 14 / 43.26 of a hit, 4.68% of the time: 1.515% of the damage.
 worn.shield = false
 local without = R.Survival(worn)
 worn.shield = true
-near("block against no shield, percent", R.Change(without, R.Survival(worn)), 1.69)
+near("block against no shield, percent", R.Change(without, R.Survival(worn)), 1.40)
 -- Seal of Fury: 0.96 hits x 1.15 / 2.8 a second x 14 Holy x half = 2.760
--- absorbed a second, of 36.05 x (1 - 15.06%) x 1.05 for the enemy's crits
--- / 2 = 16.08 taken: 17.17%, and 1 / (1 - 17.17%) is 20.73% more life
-near("Seal of Fury's absorb on top, percent", R.Change(R.Survival(worn), R.Survival(worn, kit)), 18.58)
+-- absorbed a second, of 43.26 x (1 - 15.06%) x 1.05 for the enemy's crits
+-- / 2 = 19.29 taken: 14.31%, and 1 / (1 - 14.31%) is 16.70% more life
+near("Seal of Fury's absorb on top, percent", R.Change(R.Survival(worn), R.Survival(worn, kit)), 15.02)
+-- THE SHARE IS THE DESCRIPTION'S (Blizzard's notes of 2026-12-04: the seal
+-- "will now convert 100% of the damage it deals into an absorb (was 50%)").
+-- Where the description's share was read it is used: 50 is the same as
+-- none read, 100 is twice the absorb.
+do
+	local was = R.Survival(worn, kit)
+	kit.seals.fury.absorb = 50
+	near("a share of 50 read is the half it was", R.Change(was, R.Survival(worn, kit)), 0)
+	kit.seals.fury.absorb = 100
+	-- 5.520 of 19.29 taken: 28.62%, and 1 / (1 - 28.62%) is 40.09% more
+	-- life than with no seal
+	check("a share of 100 read absorbs twice as much", R.Survival(worn, kit) > was * 1.15)
+	kit.seals.fury.absorb = nil
+end
 local function tank(stats)
 	local s3 = M.Swap(worn, rates, nil, stats)
 	return R.Change(R.Survival(worn, kit), R.Survival(s3, kit))
@@ -253,12 +268,12 @@ worn.shield = nil
 
 print("health per 5 seconds from gear")
 worn.healthPer5 = 16
--- taken: 36.05 a hit x (1 - 15.06%) x 1.05 / 2 seconds = 16.08 a second. 4
--- health per 5 is 0.8 a second; 16 is 3.2. Taking 4 off: (1 - 3.2 / 16.08)
--- over (1 - 2.4 / 16.08), less 1 = -5.85%
+-- taken: 43.26 a hit x (1 - 15.06%) x 1.05 / 2 seconds = 19.29 a second. 4
+-- health per 5 is 0.8 a second; 16 is 3.2. Taking 4 off: (1 - 3.2 / 19.29)
+-- over (1 - 2.4 / 19.29), less 1 = -4.74%
 local less = M.Swap(worn, rates, { ITEM_MOD_HEALTH_REGEN_SHORT = 4 }, nil)
 near("health per 5 after taking 4 off", less.healthPer5, 12)
-near("losing 4 health per 5, tank percent", R.Change(R.Survival(worn), R.Survival(less)), -5.27)
+near("losing 4 health per 5, tank percent", R.Change(R.Survival(worn), R.Survival(less)), -4.28)
 worn.healthPer5 = nil
 
 print("a weapon's chance on hit")

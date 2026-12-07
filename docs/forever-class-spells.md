@@ -1,6 +1,6 @@
 # Class spells and talents in WoW: Forever
 
-Build 1.60.1.71139. Made by `scripts/list-class-spells.py` from the game's own tables. Do not edit.
+Build 1.60.1.71309. Made by `scripts/list-class-spells.py` from the game's own tables. Do not edit.
 
 BeebMod finds a spell by its English name. Look the name up here before writing it into the addon.
 After a name: its spell numbers, `talent` for one a talent node gives, and the stacks or charges
@@ -16,11 +16,10 @@ of the aura of that name.
 - Hibernate: 2637, 18657, 18658
 - Hurricane: 16914, 17401, 17402
 - Improved Entangling Roots: 16918 · talent
-- Improved Moonfire: 16821 · talent
 - Improved Starfire: 16850 · talent
 - Improved Thorns: 16836, 16839, 16840
-- Improved Wrath: 16814 · talent
 - Insect Swarm: 5570, 24974, 24975, 24976, 24977 · talent
+- Moon and Stars: 16821 · talent
 - Moonfire: 8921, 8924, 8925, 8926, 8927, 8928 and 4 more
 - Moonfury: 16896 · talent
 - Moonglow: 16845 · talent
@@ -37,6 +36,7 @@ of the aura of that name.
 - Soothe Animal: 2908, 8955, 9901
 - Starfall: 439748, 439753, 439756
 - Starfire: 2912, 8949, 8950, 8951, 9875, 9876 and 1 more
+- Starlight Wrath: 16814 · talent
 - Starsurge: 417157
 - Sunfire: 414684, 414687, 414689
 - Teleport: Moonglade: 18960

@@ -74,7 +74,9 @@ MODEL = {
         "Seal of Command": ("command", ["percent", "judge", "-"]),
         # (its first rank's words say nothing of its Judgement)
         "Seal of Righteousness": ("righteousness", ["low", "high", "judge"], ["low", "high"]),
-        "Seal of Fury": ("fury", ["hit", "-", "judge"]),
+        # ("...an absorb shield equal to $m2% of the Holy damage dealt": 50
+        # until December 2026, 100 after)
+        "Seal of Fury": ("fury", ["hit", "absorb", "judge"]),
         "Holy Light": ("heal:holyLight", ["amount"]),
         "Flash of Light": ("heal:flashOfLight", ["amount"]),
     },
@@ -279,7 +281,8 @@ MODEL = {
         "Starfire": ("ability", ["hit"], {"magic": True, "spec": "caster"}),
         "Moonfire": ("ability", ["hit", "dot"], {"magic": True, "lasts": True, "spec": "caster"}),
         "Insect Swarm": ("ability", ["-", "dot"], {"magic": True, "lasts": True, "spec": "caster"}),
-        "Hurricane": ("ability", ["tick", "-"], {"magic": True, "aoe": True, "channel": True, "spec": "caster"}),
+        # (its words end "Lasts ${$d}", which counts as a value: the third "-")
+        "Hurricane": ("ability", ["tick", "-", "-"], {"magic": True, "aoe": True, "channel": True, "spec": "caster"}),
         "Claw": ("ability", ["pct", "add", "-"], {"weapon": "plain", "points": 1, "spec": "cat"}),
         "Shred": ("ability", ["pct", "add", "-"], {"weapon": "plain", "points": 1, "behind": True, "spec": "cat"}),
         "Rake": ("ability", ["hit", "dot", "-"], {"points": 1, "lasts": True, "spec": "cat"}),
@@ -324,8 +327,12 @@ SPECS = {
     # stand. `tank`: the tank's way, priced for threat and survival, and
     # never the DPS number.)
     "DRUID": {
-        "caster": {"caster": True, "marks": ["Moonkin Form", "Moonfury", "Improved Wrath", "Improved Starfire", "Vengeance",
-                                             "Nature's Grace", "Moonglow", "Improved Moonfire"]},
+        # (build 1.60.1.71309 renamed Improved Wrath to Starlight Wrath and
+        # Improved Moonfire to Moon and Stars; their ids did not change. It
+        # took Moonfury out of the tree. Dreamstate, which is where it was,
+        # is in no skill line of the druid's, so it cannot be a mark.)
+        "caster": {"caster": True, "marks": ["Moonkin Form", "Starlight Wrath", "Improved Starfire", "Vengeance",
+                                             "Nature's Grace", "Moonglow", "Moon and Stars"]},
         "cat": {"energy": True, "form": "cat", "marks": ["Sharpened Claws", "Improved Shred", "Savage Fury", "Feral Aggression",
                                                          "Predatory Strikes", "Blood Frenzy", "Shredding Attacks",
                                                          "Heart of the Wild", "Leader of the Pack"]},

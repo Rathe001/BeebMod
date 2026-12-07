@@ -1324,6 +1324,26 @@ function M.QuestieHas(unit)
 	return type(lines) == "table" and next(lines) ~= nil
 end
 
+-- A LONG OBJECTIVE TAKES MORE LINES (Josh 2026-12-03, a Rift Spawn whose one
+-- objective, "Use Cantation of Manifestation to reveal Rift Spawn. Use Chest
+-- of Containment Coffers on stunned Rift Spawn", made the tooltip twice the
+-- width of the bags: "This tooltip is huge. Can we wrap the quest text?").
+-- Broken between words at M.QUEST_WRAP (T.Lines), each line after the first
+-- under the first one's words. Words kept secret cannot be measured or cut,
+-- and go on one line as they did.
+M.QUEST_WRAP = 230
+function M.QuestLines(text, size)
+	local T = BT.UnitTip
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or not (T.Lines and T.Measure) then
+		return { text }
+	end
+	local ok, lines = pcall(T.Lines, text, size, M.QUEST_WRAP)
+	if ok and type(lines) == "table" and #lines > 0 then
+		return lines
+	end
+	return { text }
+end
+
 function M.QuestRows(tip, quests)
 	local T = BT.UnitTip
 	local lines = {}
@@ -1337,8 +1357,10 @@ function M.QuestRows(tip, quests)
 	for _, q in ipairs(quests or {}) do
 		if q.title then
 			if titles > 1 then
-				lines[#lines + 1] = T.Row(tip, "none", QUEST_TITLE, q.text, QUEST_TITLE,
-					nil, nil, nil, M.QUEST_TITLE_SIZE)
+				for _, words in ipairs(M.QuestLines(q.text, M.QUEST_TITLE_SIZE)) do
+					lines[#lines + 1] = T.Row(tip, "none", QUEST_TITLE, words, QUEST_TITLE,
+						nil, nil, nil, M.QUEST_TITLE_SIZE)
+				end
 				n = n + 1
 			end
 		else
@@ -1347,8 +1369,12 @@ function M.QuestRows(tip, quests)
 			if q.done then
 				mark, tint = "questdone", QUEST_DONE
 			end
-			lines[#lines + 1] = T.Row(tip, mark, tint, q.text, T.INK, count,
-				q.done and QUEST_DONE or QUEST_TITLE, nil, M.QUEST_SIZE, titles > 1 and M.QUEST_INDENT or nil)
+			-- (the count on the first line; a later line has the room of a
+			-- box with nothing in it, so its words start under the first's)
+			for at, words in ipairs(M.QuestLines(q.text, M.QUEST_SIZE)) do
+				lines[#lines + 1] = T.Row(tip, at == 1 and mark or "blank", tint, words, T.INK, at == 1 and count or nil,
+					q.done and QUEST_DONE or QUEST_TITLE, nil, M.QUEST_SIZE, titles > 1 and M.QUEST_INDENT or nil)
+			end
 			n = n + 1
 		end
 	end

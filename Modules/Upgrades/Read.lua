@@ -655,7 +655,9 @@ local ROLES = {
 	end,
 	fury = function(kit, id, v)
 		if v.hit then
-			kit.seals.fury = { hit = v.hit, cost = cost(id), judge = v.judge }
+			-- (`absorb`: the percent of its Holy damage a shield turns into
+			-- an absorb, as the description says it now)
+			kit.seals.fury = { hit = v.hit, cost = cost(id), judge = v.judge, absorb = v.absorb }
 		end
 	end,
 	-- AN ABILITY OF A CLASS PRICED BY ITS ABILITIES (Roles.lua): its numbers

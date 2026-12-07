@@ -4293,6 +4293,30 @@ if ok then
 			mod.QuestRows(tip, nil)
 			assert(not tip.beebsQuestBands[1]:IsShown(), "and a tooltip with no quests has no band")
 			tip:ClearLines()
+			-- A LONG OBJECTIVE TAKES MORE LINES (Josh 2026-12-03, a Rift
+			-- Spawn: "This tooltip is huge. Can we wrap the quest text?")
+			local long = "Use Cantation of Manifestation to reveal Rift Spawn. Use Chest of Containment Coffers on stunned Rift Spawn"
+			local cut = mod.QuestLines(long, mod.QUEST_SIZE)
+			assert(#cut >= 2 and table.concat(cut, " ") == long, "cut between words, nothing lost: " .. #cut)
+			for _, words in ipairs(cut) do
+				assert(BT.UnitTip.Measure(words, mod.QUEST_SIZE) <= mod.QUEST_WRAP, "no line wider than the wrap: " .. words)
+			end
+			assert(#mod.QuestLines("Rift Spawn slain", mod.QUEST_SIZE) == 1, "a short one is one line")
+			tip:AddLine("Rift Spawn")
+			local before = tip:NumLines()
+			assert(mod.QuestRows(tip, { { title = true, text = "Investigate the Blue Recluse" }, { text = long, have = 0, need = 3 } }) == 1,
+				"still one objective")
+			-- (the gap before the first row is a line too)
+			assert(tip:NumLines() - before >= #cut and tip.beebsQuestBands[#cut]:IsShown(),
+				"a row for each line, each on the band: " .. (tip:NumLines() - before))
+			tip:ClearLines()
+			-- words kept secret are not measured or cut
+			local Strict = rawget(_G, "Strict")
+			if Strict and Strict.Secret then
+				local hidden = Strict.Secret(long)
+				local ok, got = pcall(mod.QuestLines, hidden, mod.QUEST_SIZE)
+				assert(ok and #got == 1 and rawequal(got[1], hidden), "a secret objective stays one line")
+			end
 		end },
 		{ "the client cannot leave a band of space under the last line", function()
 			-- THE BOTTOM PADDING IS NOT OURS ALONE (Josh 2026-09-19). The

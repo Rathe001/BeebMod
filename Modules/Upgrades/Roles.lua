@@ -48,6 +48,13 @@ R.FIGHT_SECONDS = 180
 --     that missed or was dodged or parried, that is 16.8. 61 solo fights
 --     against normal enemies of that level gave 16.6.
 -- They do not rise evenly: armor is 41 a level at 24 and 59 a level at 60.
+--
+-- BUILD 1.60.1.71309 (2026-12-04) RAISED THE DAMAGE BY A FIFTH at every
+-- level, and R.ENEMY_DPS is that build's. Blizzard's notes of December 1:
+-- "Damage done by all outdoor world enemies increased by 20%", with stamina
+-- worth 15 health a point above 20 (was 10). Armor and health did not move.
+-- The check above was made before it: a level 24 enemy was 20.05 then and
+-- is 24.06 now. NOT MEASURED since.
 R.ENEMY_ARMOR = {
 	20, 21, 46, 82, 126, 180, 245, 322, 412, 518,
 	545, 580, 615, 650, 685, 721, 756, 791, 826, 861,
@@ -58,13 +65,13 @@ R.ENEMY_ARMOR = {
 	3622, 3677, 3731, 3786, 3840, 3895, 3950, 4005, 4059, 4113,
 }
 R.ENEMY_DPS = {
-	0.77, 1.16, 1.63, 2.25, 3.01, 4.00, 5.18, 6.02, 6.91, 7.62,
-	8.60, 9.84, 10.71, 11.81, 12.85, 13.59, 14.56, 15.25, 16.18, 17.10,
-	17.75, 18.60, 19.23, 20.05, 20.83, 21.49, 22.35, 23.00, 23.82, 24.69,
-	25.32, 26.08, 26.74, 27.51, 28.26, 28.94, 29.85, 30.63, 31.59, 32.59,
-	34.14, 36.29, 38.71, 41.91, 43.99, 44.90, 46.02, 46.93, 48.03, 49.20,
-	50.16, 51.39, 52.37, 53.56, 54.68, 55.76, 56.94, 58.03, 59.22, 60.45,
-	61.53, 62.75, 63.86, 65.08, 66.34, 67.43, 68.72, 69.89, 71.22, 72.48,
+	0.92, 1.39, 1.95, 2.70, 3.61, 4.80, 6.22, 7.23, 8.29, 9.14,
+	10.32, 11.80, 12.86, 14.17, 15.43, 16.30, 17.48, 18.30, 19.42, 20.52,
+	21.29, 22.32, 23.07, 24.06, 24.99, 25.78, 26.82, 27.60, 28.59, 29.63,
+	30.38, 31.30, 32.09, 33.01, 33.91, 34.73, 35.82, 36.75, 37.91, 39.10,
+	40.97, 43.54, 46.45, 50.30, 52.79, 53.87, 55.23, 56.32, 57.64, 59.04,
+	60.19, 61.66, 62.84, 64.28, 65.62, 66.92, 68.33, 69.64, 71.06, 72.54,
+	73.84, 75.30, 76.63, 78.09, 79.60, 80.92, 82.47, 83.87, 85.47, 86.97,
 }
 -- and its health (CreatureHealth, the same table): how long a fight with
 -- it lasts (R.FightSeconds)
@@ -93,8 +100,11 @@ end
 -- 13 solo fights against elites of level 29 gave 25.1 a second before
 -- armor, where the table's 23.8 less 16% avoided is 20.0. That is 1.25.
 -- Dungeon elites are not measured: in a group the hits are not all on you.
--- (The table set gives dungeons a damage share of 1.2, ExpectedStatMod 489.
--- Whether an elite's own share comes on top of it is not known.)
+-- (Dungeons had a damage share of 1.2 of their own, ExpectedStatMod 489.
+-- Build 71309 made it 1, so a dungeon's enemies hit as they did while the
+-- outdoor ones rose to meet them. Dungeons of level 50 and over have 1.1
+-- since, ExpectedStatMod 538, which is not counted here. Whether an elite's
+-- own share comes on top is not known.)
 R.ELITE_DAMAGE = 1.25
 -- one hit every 2 seconds (GUESS: the meter gives totals, not hits)
 R.ENEMY_SWING = 2
@@ -108,7 +118,11 @@ R.ENEMY_MISS, R.ENEMY_CRIT = 5, 5
 -- and what it does against your swings (classic's, for an enemy of your level)
 R.ENEMY_DODGE, R.ENEMY_PARRY = 5, 5
 R.PER_DEFENSE = 0.04
--- Seal of Fury's absorb, as its description says: half the Holy damage
+-- Seal of Fury's absorb where its description's share was not read: half
+-- the Holy damage, as it was until December 2026. Blizzard's notes of
+-- 2026-12-04 make it all of it ("will now convert 100% of the damage it
+-- deals into an absorb (was 50%)"), so the share is read from the
+-- description (Read.lua, `absorb`) and this is only the fallback.
 R.FURY_ABSORB = 0.5
 R.STRENGTH_PER_BLOCK = 20
 -- Classic's 7 hits a minute. The table gives no rate for the seal: its rows
@@ -235,7 +249,8 @@ function R.Survival(s, kit)
 		local hit = 1 - math.max(0, 5 - s.hit) / 100
 		local swings = hit * (1 + s.haste / 100) / s.weaponSpeed
 		local each = fury.hit + R.SHARE.furyHit * (s.spellDamage[2] - kit.at.spell)
-		absorbed = clamp(swings * each * R.FURY_ABSORB / taken, 0, 0.5)
+		local share = fury.absorb and fury.absorb / 100 or R.FURY_ABSORB
+		absorbed = clamp(swings * each * share / taken, 0, 0.5)
 	end
 	return life(physical * (1 - blocked) * (1 - absorbed))
 end
