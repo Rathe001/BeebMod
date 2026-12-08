@@ -539,7 +539,7 @@ function Builder:Section(title)
 		y = y + 4
 	end
 	self.y = y
-	self.afterRows = nil
+	self.afterRows, self.afterEntry = nil, nil
 	-- what a section holds steps in under its heading (T.INDENT)
 	self.indent = T.INDENT
 end
@@ -647,6 +647,70 @@ end
 -- this size now (T.ROW); this is Row with the label's colour before the bar.
 function Builder:ListRow(label, value, state, labelColor, bar)
 	row(self, label, value, state, bar, labelColor)
+end
+
+-- AN ENTRY OF A SHORT LIST (Josh 2026-12-08, of Gold farming's first hover,
+-- nine rows of one size: "Can you arrange the tooltip better so it doesnt
+-- look like a wall of text?"). A picture, then a name and its number in the
+-- bright ink a size up, and one or two quiet lines under them. Entries stand
+-- apart from each other.
+--   e = { icon, name, nameColor, value, sub, subValue, more }
+-- `iconSize` and `size` make a smaller one. `subSize` makes its quiet lines
+-- smaller and closer to the name. `valueSize` sizes the number apart from
+-- the name.
+T.ENTRY = 12
+function Builder:Entry(e)
+	local lead = self.afterEntry and (e.iconSize and 4 or 9) or 4
+	local y = self.y + lead
+	local indent = self.indent or 0
+	local x = PAD + indent
+	local big, size = e.iconSize or 24, e.size or T.ENTRY
+	if e.icon then
+		local icon = rect("ARTWORK", 2)
+		icon:SetSize(big, big)
+		place(icon, x, y)
+		icon:SetTexture(e.icon)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		x = x + big + 7
+	end
+	local v = text(e.valueSize or size, T.NUMBER)
+	v:SetText(tostring(e.value or ""))
+	v:SetTextColor(INK[1], INK[2], INK[3])
+	v:SetPoint("TOPRIGHT", frame.body, "TOPRIGHT", -PAD, -y)
+	v:SetJustifyH("RIGHT")
+	local name = text(size)
+	name:SetText(e.name or "")
+	local nc = e.nameColor or INK
+	name:SetTextColor(nc[1], nc[2], nc[3])
+	place(name, x, y)
+	name:SetWidth(math.max(40, WIDTH - PAD - x - width(v, 60) - 8))
+	y = y + size + (e.subSize and 2 or 3)
+	local small = e.subSize or T.ROW
+	local function quiet(left, right, color)
+		local r
+		if right then
+			r = text(small, T.NUMBER)
+			r:SetText(tostring(right))
+			r:SetTextColor(color[1], color[2], color[3])
+			r:SetPoint("TOPRIGHT", frame.body, "TOPRIGHT", -PAD, -y)
+			r:SetJustifyH("RIGHT")
+		end
+		local l = text(small)
+		l:SetText(left or "")
+		l:SetTextColor(color[1], color[2], color[3])
+		place(l, x, y)
+		l:SetWidth(math.max(40, WIDTH - PAD - x - (r and width(r, 60) + 8 or 0)))
+		y = y + small + (e.subSize and 2 or 3)
+	end
+	if e.sub or e.subValue then
+		quiet(e.sub, e.subValue, DIM)
+	end
+	if e.more then
+		quiet(e.more, nil, FAINT)
+	end
+	-- never shorter than its picture
+	self.y = math.max(y, self.y + lead + (e.icon and big or 0))
+	self.afterRows, self.afterEntry = true, true
 end
 
 -- two or three tiles side by side: { { value, label, state, on }, ... }; a

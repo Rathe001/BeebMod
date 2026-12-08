@@ -22,6 +22,7 @@ If something breaks, please report it on GitHub (link at the bottom).
 - Zones and dungeons for your level in the XP tooltip
 - PvP rank, reputation and journal ranks
 - Gold, bag space, durability, item level, speed, FPS and latency
+- Best drop to farm in your zone and in the world, with gold per hour
 - Quest list grouped by zone
 - In a dungeon, its own quests and notes for each boss by role
 - In a battleground, its own quests, both teams' levels, the score, bases and capture timers

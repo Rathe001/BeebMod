@@ -1,6 +1,6 @@
 -- Metrics: the readouts, as one module (Josh 2026-09-22).
 --
--- Currency, Bags, Durability, Item level, Pick Pocket, Food and water,
+-- Currency, Gold farming, Bags, Durability, Item level, Pick Pocket, Food and water,
 -- Movement speed and Performance are each a few cells of the panel's readout grid, and a tab on
 -- the rail for each was seven places to look for one thing. They are parts
 -- of this module now: one row of the dock, one place in your order, and a

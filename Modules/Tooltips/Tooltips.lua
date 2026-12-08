@@ -1995,6 +1995,109 @@ function M.QuestMarks(tip)
 	return n
 end
 
+-- ANOTHER ADDON'S LONG ROW TAKES MORE LINES TOO (Josh 2026-12-08, a Magram
+-- Windchaser with Questie's "Slay Magram centaur to increase your reputation
+-- with the Gelkis Clan" on one line, the tooltip twice its width: "Quest
+-- text on tooltips still doesnt seem to wrap properly"). M.QuestLines breaks
+-- BeebMod's own quest rows. With Questie running the rows are Questie's,
+-- written after BeebMod has finished, and nothing broke those. A tooltip's
+-- line can't be made two lines, so a line break is written into its words,
+-- between words, with the line's own leading spaces after it. Only the lines
+-- under BeebMod's own (M.ownEnd), with nothing on their right, and never
+-- words kept secret.
+--
+-- AND IS THE SIZE OF BEEBMOD'S QUEST ROWS (Josh, the same day, of Questie's
+-- rows in the game's larger type: "Can you make the questie quest text
+-- smaller too? It should match BeebMod quest text"). A row that starts with
+-- spaces is an objective (M.QUEST_SIZE); any other is a quest's name
+-- (M.QUEST_TITLE_SIZE). Sized before it is measured for breaking. The kills
+-- row BeebMod writes again at the end (M.KillsLast) is its own and is left.
+M.OTHER_WRAP = 230
+M.ownEnd = setmetatable({}, { __mode = "k" })
+BT.UnitTip.OnGone(function(tip)
+	M.ownEnd[tip] = nil
+end)
+
+-- `text` broken to `width`, or nil when it fits or can't be broken.
+-- `measure(words)` answers how wide some words are.
+function M.WrapText(text, width, measure)
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or text:find("\n", 1, true) then
+		return nil
+	end
+	if measure(text) <= width then
+		return nil
+	end
+	local lead = text:match("^(%s*)") or ""
+	local lines, line = {}, nil
+	for word in text:gmatch("%S+") do
+		local longer = line and (line .. " " .. word) or (lead .. word)
+		if line and measure(longer) > width then
+			lines[#lines + 1] = line
+			line = lead .. word
+		else
+			line = longer
+		end
+	end
+	lines[#lines + 1] = line
+	if #lines < 2 then
+		return nil
+	end
+	return table.concat(lines, "\n")
+end
+
+local otherRuler
+function M.WrapOthers(tip)
+	local from = tip and M.ownEnd[tip]
+	if not (from and M.TILES_LOOK and tip.NumLines and BT.Enabled("tooltips")) or M.wrapping then
+		return 0
+	end
+	local changed = 0
+	for i = from + 1, BT.Pill.Number(tip:NumLines(), 0) do
+		local fs = BT.UnitTip.LineOf(tip, i)
+		local right = BT.UnitTip.LineOf(tip, i, "TextRight")
+		local okR, rightText = pcall(function() return right and right.IsShown and right:IsShown() and right:GetText() or nil end)
+		local ok, text = pcall(function() return fs and fs.GetText and fs:GetText() end)
+		local alone = okR and (rightText == nil or (not (issecretvalue and issecretvalue(rightText)) and rightText == ""))
+		local kills = M.killsBits[tip]
+		local own = kills and i >= kills.from and i <= kills.at
+		if ok and alone and not own and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+			and not text:match("^%s*$") then
+			-- the size of BeebMod's own quest rows
+			local want = text:find("^%s") and M.QUEST_SIZE or M.QUEST_TITLE_SIZE
+			local _, was = fs:GetFont()
+			BT.UnitTip.SizeLine(tip, i, want, nil, "text")
+			local _, now = fs:GetFont()
+			if was ~= now then
+				changed = changed + 1
+			end
+			if not otherRuler then
+				otherRuler = UIParent:CreateFontString(nil, "OVERLAY", "GameTooltipText")
+				otherRuler:Hide()
+			end
+			-- measured in the line's own face and size
+			local face, size, flags = fs:GetFont()
+			if face and size then
+				pcall(otherRuler.SetFont, otherRuler, face, size, flags)
+			end
+			local broken = M.WrapText(text, M.OTHER_WRAP, function(words)
+				otherRuler:SetText(words)
+				return BT.Pill.Number(otherRuler.GetStringWidth and otherRuler:GetStringWidth(), #words * 6)
+			end)
+			if broken then
+				fs:SetText(broken)
+				changed = changed + 1
+			end
+		end
+	end
+	-- the tooltip measures itself again
+	if changed > 0 and tip.Show then
+		M.wrapping = true
+		pcall(tip.Show, tip)
+		M.wrapping = nil
+	end
+	return changed
+end
+
 -- YOUR KILLS ARE THE LAST LINE (Josh 2026-11-21, a Bloodscalp Axe Thrower
 -- with Questie's "[35] Bloodscalp Ears" under "No kills yet": "Make sure the
 -- 'No kills yet' and the number of kills is always at the bottom of the
@@ -2070,6 +2173,10 @@ if GameTooltip and GameTooltip.HookScript then
 		ok, err = pcall(M.KillsLast, tip)
 		if not ok then
 			BT.Err("tooltips.kills: " .. tostring(err))
+		end
+		ok, err = pcall(M.WrapOthers, tip)
+		if not ok then
+			BT.Err("tooltips.wrap: " .. tostring(err))
 		end
 		ok, err = pcall(M.QuestMarks, tip)
 		if not ok then
@@ -2514,6 +2621,8 @@ function M.Compose(tip, unit)
 	local killsAt = M.KillsRow(tip, unit, beforeKills > beforeQuests)
 	-- where it is, should another addon write under it (M.KillsLast)
 	M.killsBits[tip] = killsAt and { unit = unit, from = beforeKills + 1, at = killsAt } or nil
+	-- and where BeebMod's own lines end (M.WrapOthers)
+	M.ownEnd[tip] = BT.Pill.Number(tip:NumLines(), 0)
 
 	-- Elite, Rare or Boss, as a tag just before the level
 	if rank then
@@ -5757,8 +5866,35 @@ for _, name in ipairs(COMPARISONS) do
 		end
 	end
 end
+-- ONE TOOLTIP AT THE MINIMAP, NOT TWO (Josh 2026-12-08, a screenshot of
+-- Questie's "[31] Centaur Bounty ... (Hold Shift)" with the game's yellow
+-- "Centaur Bounty - 4/15 Centaur Ear" drawn across it: "Seeing some
+-- conflicting tooltips for quests when questie is enabled"). The game takes
+-- GameTooltip every frame the pointer is over the minimap, for what is under
+-- it (Minimap_OnUpdate: SetOwner(UIParent), SetMinimapMouseover). So Questie
+-- shows an NPC's patrol path on a tooltip of its own,
+-- QuestieWaypointMinimapTooltip, and both follow the pointer. While
+-- Questie's is up, the game's is hidden: Questie's says the same quests,
+-- with more. Whether it hid one.
+function M.BlipUnderQuestie(tip)
+	local other = rawget(_G, "QuestieWaypointMinimapTooltip")
+	if not (other and tip and other ~= tip and other.IsShown and other:IsShown() and BT.Enabled("tooltips")) then
+		return false
+	end
+	if not (tip.IsShown and tip:IsShown() and tip.GetOwner and tip:GetOwner() == UIParent) then
+		return false
+	end
+	local map = rawget(_G, "Minimap")
+	if not (map and map.IsMouseOver and map:IsMouseOver()) then
+		return false
+	end
+	tip:Hide()
+	return true
+end
+
 if GameTooltip and GameTooltip.HookScript then
-	pcall(GameTooltip.HookScript, GameTooltip, "OnUpdate", function()
+	pcall(GameTooltip.HookScript, GameTooltip, "OnUpdate", function(tip)
+		pcall(M.BlipUnderQuestie, tip)
 		if next(spare) then
 			M.SettleSpared()
 		end
@@ -8022,6 +8158,11 @@ if GameTooltip and GameTooltip.HookScript then
 	end
 	GameTooltip:HookScript("OnShow", function(tip)
 		if BT.Enabled("tooltips") then
+			-- the minimap's, under Questie's own: hidden before it is drawn
+			local okBlip, hid = pcall(M.BlipUnderQuestie, tip)
+			if okBlip and hid then
+				return
+			end
 			local ok, err = pcall(shown, tip)
 			if not ok then
 				BT.Err("tooltips.shown: " .. tostring(err))

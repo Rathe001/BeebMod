@@ -3770,6 +3770,10 @@ end
 print("")
 failures = failures + assert(loadfile("tests/upgrades.lua"))("from run.lua")
 
+-- the gold farming sum, and the data it runs on (tests/farm.lua)
+print("")
+failures = failures + assert(loadfile("tests/farm.lua"))("from run.lua")
+
 print("")
 if failures == 0 then
 	print("ALL TESTS PASSED")

@@ -14486,6 +14486,77 @@ if ok then
 			assert(mod.QuestMarkText("[22] Alchemical Hazards (Complete)") == nil and mod.QuestMarkText(nil) == nil,
 				"nor a row with no mark")
 		end },
+		{ "another addon's long row on a unit's tooltip takes more lines", function()
+			-- (Josh 2026-12-08, Questie's "Slay Magram centaur to increase your
+			-- reputation with the Gelkis Clan": "still doesnt seem to wrap")
+			local mod = BT.GetModule("tooltips")
+			local function wide(s) return #s * 6 end
+			local long = "   Slay Magram centaur to increase your reputation with the Gelkis Clan"
+			local out = mod.WrapText(long, mod.OTHER_WRAP, wide)
+			assert(out and out:find("\n   ", 1, true), "broken, the next line under the first's words: " .. tostring(out))
+			for part in out:gmatch("[^\n]+") do
+				assert(wide(part) <= mod.OTHER_WRAP, "no line too wide: " .. part)
+			end
+			assert(out:gsub("\n   ", " ") == long, "and no word lost")
+			assert(mod.WrapText(out, mod.OTHER_WRAP, wide) == nil, "once")
+			assert(mod.WrapText("   3/15 Centaur Ear [20%]", mod.OTHER_WRAP, wide) == nil, "a short row is left")
+			assert(mod.WrapText(("x"):rep(90), mod.OTHER_WRAP, wide) == nil and mod.WrapText(nil, 250, wide) == nil,
+				"one word can't be broken")
+			-- on a tooltip: only the lines under BeebMod's own
+			BT.SetEnabled("tooltips", true)
+			local keepLook = mod.TILES_LOOK
+			mod.TILES_LOOK = true
+			local tip = _G.CreateFrame("Frame")
+			local lines = { "Magram Windchaser", long, "[35] Strange Alliance", long }
+			tip.GetName = function() return "WrapOthersTip" end
+			tip.NumLines = function() return #lines end
+			local shown = 0
+			tip.Show = function() shown = shown + 1 end
+			for i = 1, 4 do
+				local fs = _G.CreateFrame("FontString")
+				fs:SetText(lines[i])
+				_G["WrapOthersTipTextLeft" .. i] = fs
+				_G["WrapOthersTipTextRight" .. i] = _G.CreateFrame("FontString")
+			end
+			assert(mod.WrapOthers(tip) == 0, "a tooltip BeebMod did not write is left")
+			mod.ownEnd[tip] = 2
+			local _, before = _G.WrapOthersTipTextLeft3:GetFont()
+			assert(mod.WrapOthers(tip) >= 1 and shown == 1, "the long row under BeebMod's lines is broken, and the tooltip measured again")
+			-- (Josh 2026-12-08: "It should match BeebMod quest text")
+			local _, title = _G.WrapOthersTipTextLeft3:GetFont()
+			local _, objective = _G.WrapOthersTipTextLeft4:GetFont()
+			assert(title == BT.Fonts.Size(mod.QUEST_TITLE_SIZE) and objective == BT.Fonts.Size(mod.QUEST_SIZE),
+				"a quest's name and its objective at the sizes of BeebMod's quest rows: " .. tostring(title) .. " " .. tostring(objective)
+				.. " (was " .. tostring(before) .. ")")
+			assert(_G.WrapOthersTipTextLeft4:GetText():find("\n", 1, true) and _G.WrapOthersTipTextLeft2:GetText() == long,
+				"BeebMod's own line above is not touched")
+			assert(mod.WrapOthers(tip) == 0, "once")
+			mod.ownEnd[tip] = nil
+			mod.TILES_LOOK = keepLook
+		end },
+		{ "at the minimap, the game's tooltip is hidden while Questie's path tooltip is up", function()
+			-- (Josh 2026-12-08: "conflicting tooltips for quests when questie is enabled")
+			local mod = BT.GetModule("tooltips")
+			BT.SetEnabled("tooltips", true)
+			local keep = { other = rawget(_G, "QuestieWaypointMinimapTooltip"), map = rawget(_G, "Minimap") }
+			local up, over, owner, hidden = true, true, _G.UIParent, 0
+			local tip = {
+				IsShown = function() return true end, GetOwner = function() return owner end,
+				Hide = function() hidden = hidden + 1 end,
+			}
+			_G.QuestieWaypointMinimapTooltip = nil
+			_G.Minimap = { IsMouseOver = function() return over end }
+			assert(mod.BlipUnderQuestie(tip) == false and hidden == 0, "without Questie's tooltip, the game's stays")
+			_G.QuestieWaypointMinimapTooltip = { IsShown = function() return up end }
+			assert(mod.BlipUnderQuestie(tip) == true and hidden == 1, "with it up, the game's is hidden")
+			up = false
+			assert(mod.BlipUnderQuestie(tip) == false, "not once Questie's is gone")
+			up, over = true, false
+			assert(mod.BlipUnderQuestie(tip) == false, "nor away from the minimap")
+			over, owner = true, {}
+			assert(mod.BlipUnderQuestie(tip) == false and hidden == 1, "nor a tooltip that is something else's")
+			_G.QuestieWaypointMinimapTooltip, _G.Minimap = keep.other, keep.map
+		end },
 		{ "a unit's long name is set smaller before its tooltip is made wider", function()
 			-- (Josh 2026-11-17: "Are we able to scale player/npc names similarly
 			-- to the items, so tooltips don't increase in width?")
@@ -17424,6 +17495,199 @@ if ok then
 			BT.SetEnabled("durability", true)
 			_G.GetInventoryItemDurability, _G.DurabilityFrame = nil, nil
 			mod.Update()
+		end },
+		{ "gold farming: the best drop here and in the world, two entries on the gold tooltip", function()
+			local mod = BT.GetModule("farm")
+			assert(mod and mod.part == "metrics", "the module is loaded, as a part of Metrics")
+			local keep = { level = _G.UnitLevel, map = _G.C_Map, auctionator = rawget(_G, "Auctionator"),
+				info = _G.GetItemInfo, item = rawget(_G, "C_Item") }
+			_G.C_Item, _G.GetItemInfo = nil, nil
+			_G.UnitLevel = function() return 20 end
+			-- a cave under Westfall: its own map, Westfall above it
+			_G.C_Map = {
+				GetBestMapForUnit = function() return 90001 end,
+				GetMapInfo = function(id) return id == 90001 and { parentMapID = 1436 } or { parentMapID = 0 } end,
+			}
+			_G.Auctionator = nil
+			for _, key in ipairs({ "metrics", "currency", "farm" }) do
+				BT.SetEnabled(key, true)
+			end
+			-- (Josh 2026-12-08, mockup A: no cell of its own)
+			assert(mod.chip == nil and mod.Build == nil, "it has no cell on the dock")
+			assert(mod.Zone() == 1436, "a cave's map leads up to its zone: " .. tostring(mod.Zone()))
+			local d = mod.Read()
+			assert(d.zoneName == "Westfall" and #d.here == 3 and #d.world == 3, "three of the zone and three of the world")
+			for _, x in ipairs(d.here) do
+				assert(x.zone == 1436 and x.hi <= 24 and x.sells == "vendor" and x.perHour > 0,
+					"the zone's drops are Westfall's, within 4 levels, at vendor prices: " .. x.name)
+			end
+			assert(d.world[1].perHour >= d.here[1].perHour, "the world's best is at least the zone's")
+
+			-- the gold cell's tooltip has the two lines
+			local gold = BT.GetModule("currency")
+			gold.Build()
+			if not gold.session then gold.Start(true, false) end
+			local function texts() return table.concat(BT.Tip.Texts(), " | ") end
+			local function says(part)
+				for _, s in ipairs(BT.Tip.Texts()) do
+					if tostring(s):find(part, 1, true) then return true end
+				end
+				return false
+			end
+			gold.Tip()
+			assert(not BT.Tip.lastError, "the hover builds: " .. tostring(BT.Tip.lastError))
+			assert(BT.Tip.Says("FARMING · GOLD PER HOUR"), "the gold tooltip has a Farming section: " .. texts())
+			assert(says(d.here[1].name) and says("Westfall"), "the best drop here, with its zone: " .. texts())
+			assert(says(d.world[1].name) and says(BT.FarmData.zones[d.world[1].zone]),
+				"and the best in the world, with its zone: " .. texts())
+			assert(not says(d.here[2].name) or d.here[2].name == d.world[1].name, "one drop each, not three: " .. texts())
+			-- (Josh 2026-12-08: "we need to also show what mob drops the item")
+			assert(says(d.here[1].enemy .. " · " .. BT.Farm.Percent(d.here[1].chance) .. " drop · vendor"),
+				"under it, the enemy, the drop rate and where it sells: " .. texts())
+			-- (Josh 2026-12-08: "a full width header for the zone name")
+			local same = d.here[1].item == d.world[1].item and d.here[1].npc == d.world[1].npc
+			assert(says(same and "Westfall · best here and in the world" or "Westfall · your zone"),
+				"a heading over the zone's drop: " .. texts())
+			assert(same or says("World · " .. BT.FarmData.zones[d.world[1].zone]), "and over the world's: " .. texts())
+			assert(BT.Tip.Says("Vendor prices only. Auction prices need Auctionator."),
+				"without Auctionator it says so: " .. texts())
+			BT.Tip.Hide()
+
+			-- Auctionator has Linen Cloth at 5 silver: it sells there now.
+			-- And junk at 99 silver, which must not count (Josh 2026-12-08).
+			local asked, dew
+			for id, row in pairs(BT.FarmData.items) do
+				if row[1] == "Empty Dew Gland" then dew = id end
+			end
+			local listed = 40
+			_G.Auctionator = {
+				API = { v1 = {
+					GetAuctionPriceByItemID = function(caller, item)
+						asked = caller
+						return (item == 2589 and 500) or (item == dew and 9900) or nil
+					end,
+				} },
+				Database = { GetPriceHistory = function(_, key)
+					return { { minSeen = key == "2589" and 500 or 9900, available = listed } }
+				end },
+			}
+			local w, s = mod.Price(dew, BT.FarmData.items[dew])
+			assert(s == "vendor" and w == BT.FarmData.items[dew][2], "junk goes by its vendor price: " .. tostring(w))
+			d = mod.Read()
+			local linen
+			for _, x in ipairs(d.here) do
+				if x.item == 2589 then linen = x end
+			end
+			assert(asked == "BeebMod" and linen and linen.sells == "auction" and linen.worth == 475,
+				"an auction price less the cut: " .. tostring(linen and linen.worth))
+			assert(d.priced > 0, "and it is counted as priced")
+			-- too few for sale, and the price is not a market's
+			listed = 3
+			w, s = mod.Price(2589, BT.FarmData.items[2589])
+			assert(s == "vendor", "under 5 for sale, the auction price is not used: " .. tostring(w))
+			listed = 40
+			gold.Tip()
+			-- (Josh 2026-12-08: "We still need to indicate if it is an AH or vendor")
+			assert(says(" drop · auction"), "a drop that sells at auction says so: " .. texts())
+			assert(not BT.Tip.Says("Vendor prices only. Auction prices need Auctionator."),
+				"with auction prices there is no note: " .. texts())
+			BT.Tip.Hide()
+
+			-- only as many sell at auction as were for sale (Josh 2026-12-08)
+			d = mod.Read()
+			for _, x in ipairs(d.here) do
+				if x.item == 2589 then
+					local rest = BT.FarmData.items[2589][2]
+					assert(x.perHour <= 40 * 475 + 120 * 4 * rest + 0.5, "40 for sale, so 40 at 475: " .. x.perHour)
+				end
+			end
+
+			-- Forever Drop Tables Data: its counts pull a rate their way
+			local keepCounts = rawget(_G, "DropTablesData")
+			assert(d.counts == false and not mod.HasCounts(), "without it, the data's rates")
+			local top = d.here[1]
+			_G.DropTablesData = { GetChance = function(npc, item)
+				if npc == top.npc and item == top.item then return 0, 2000 end
+				return nil
+			end }
+			local c, n = mod.Seen(top.npc, top.item)
+			assert(c == 0 and n == 2000 and mod.Seen(1, 1) == nil, "the chance from 0 to 1 and its corpses")
+			local d2 = mod.Read()
+			assert(d2.counts == true, "with it, it says so")
+			assert(not (d2.here[1].npc == top.npc and d2.here[1].item == top.item and d2.here[1].perHour >= top.perHour),
+				"2000 corpses with none: that drop from that enemy is no longer worth what it was")
+			_G.DropTablesData = { GetChance = function() error("broken") end }
+			assert(mod.Read().here[1].perHour == top.perHour, "a broken Drop Tables changes nothing")
+			_G.DropTablesData = keepCounts
+
+			-- A ZONE NEW TO WOW: FOREVER (Josh 2026-12-08, in Shen'dralas: "New
+			-- zones dont seem to show for the farming areas")
+			do
+				local keepMap = _G.C_Map
+				_G.C_Map = { GetBestMapForUnit = function() return 2652 end, GetMapInfo = function() return { parentMapID = 0 } end }
+				assert(mod.Zone() == 2652 and mod.ZoneName(2652) == "Shen'dralas", "a new zone is a zone")
+				local dn = mod.Read()
+				assert(dn.new == true and #dn.here == 0 and #dn.world == 3, "the data has nothing there; the world's list stands")
+				gold.Tip()
+				assert(BT.Tip.Says("Shen'dralas · your zone") and BT.Tip.Says("No drop rates for this zone. Forever Drop Tables has them."),
+					"without Drop Tables it says why: " .. texts())
+				BT.Tip.Hide()
+				local keepItem, keepInfo = rawget(_G, "C_Item"), _G.GetItemInfo
+				_G.C_Item = nil
+				_G.GetItemInfo = function(id)
+					if id == 990001 then return "Bone Dust", nil, 1, 1, 1, "", "", 20, "", 1, 250000, 7, 0, 0 end
+					if id == 990002 then return "Quest Bone", nil, 1, 1, 1, "", "", 1, "", 1, 990000, 12, 0, 4 end
+				end
+				_G.DropTablesData = { format = 1, GetChance = function() return nil end, mobs = {
+					[990100] = { name = "Bone Golem", minLevel = 44, maxLevel = 45, maps = { [2652] = 50 },
+						buckets = { [1] = { kills = 50, lootable = 50, opened = 25,
+							items = { [990001] = { drops = 10, qty = 10 }, [990002] = { drops = 25, qty = 25 },
+								[990003] = { drops = 20, qty = 20 } } } } },
+				} }
+				_G.UnitLevel = function() return 47 end
+				dn = mod.Read()
+				assert(#dn.here == 1 and dn.here[1].name == "Bone Dust" and dn.here[1].enemy == "Bone Golem"
+					and math.abs(dn.here[1].perHour - 0.4 * 120 * 250000) < 1, "from the counts: no quest item, nothing the game has not loaded: "
+					.. #dn.here .. " " .. tostring(dn.here[1] and dn.here[1].name))
+				assert(dn.world[1].name == "Bone Dust", "and it joins the world's list where it pays most")
+				gold.Tip()
+				assert(not BT.Tip.lastError and BT.Tip.Says("Shen'dralas · best here and in the world") and says("Bone Golem · 40% drop · vendor"),
+					"the zone's line: " .. tostring(BT.Tip.lastError) .. " " .. texts())
+				BT.Tip.Hide()
+				_G.DropTablesData.format = 2
+				assert(#mod.Read().here == 0, "a layout this was not written for is not read")
+				_G.DropTablesData = keepCounts
+				_G.C_Map, _G.C_Item, _G.GetItemInfo = keepMap, keepItem, keepInfo
+				_G.UnitLevel = function() return 20 end
+			end
+
+			-- the game's vendor price, when it has the item, over the data's
+			_G.GetItemInfo = function(id)
+				if id == 2589 then
+					return "Linen Cloth", nil, 1, 1, 1, "", "", 20, "", 1, 900
+				end
+			end
+			assert(mod.Vendor(2589, { "Linen Cloth", 13 }) == 900 and mod.Vendor(1, { "x", 7 }) == 7,
+				"the game's vendor price first, the data's when the game has none")
+			_G.GetItemInfo = nil
+
+			-- a map the data has no zone for: the world's line alone
+			_G.C_Map.GetBestMapForUnit = function() return 90002 end
+			_G.C_Map.GetMapInfo = function() return { parentMapID = 1415 } end
+			d = mod.Read()
+			assert(d.zone == nil and #d.here == 0 and #d.world == 3, "nothing here, the world still has its three")
+			gold.Tip()
+			assert(BT.Tip.Says("FARMING · GOLD PER HOUR") and says(d.world[1].name), "the world's line alone: " .. texts())
+			BT.Tip.Hide()
+
+			-- switched off, the section goes and the gold tooltip is as it was
+			BT.SetEnabled("farm", false)
+			gold.Tip()
+			assert(not BT.Tip.Says("FARMING · GOLD PER HOUR"), "switched off, no Farming section: " .. texts())
+			BT.Tip.Hide()
+			BT.SetEnabled("farm", true)
+			_G.UnitLevel, _G.C_Map, _G.Auctionator = keep.level, keep.map, keep.auctionator
+			_G.GetItemInfo, _G.C_Item = keep.info, keep.item
 		end },
 		{ "a clock: local or server time, a click to switch", function()
 			local mod = BT.GetModule("clock")
@@ -21216,7 +21480,7 @@ if ok then
 					parts[#parts + 1] = r.module
 				end
 			end
-			assert(table.concat(parts, ",") == "currency,bags,durability,itemlevel,pickpocket,foodwater,speed,performance",
+			assert(table.concat(parts, ",") == "currency,farm,bags,durability,itemlevel,pickpocket,foodwater,speed,performance",
 				"the readouts under Metrics, in the order the grid shows them: " .. table.concat(parts, ","))
 			_G.GetFramerate = function() return 60 end
 			local perf, dur = BT.GetModule("performance"), BT.GetModule("durability")

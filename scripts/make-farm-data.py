@@ -30,15 +30,19 @@
 # WHERE. The database has each spawn's coordinates and no zone. The client's
 # UiMapAssignment has each zone map's rectangle, and rectangles overlap. A
 # spawn inside one rectangle is in that zone. A spawn inside several takes the
-# zone of the nearest spawns whose zone is known: those of enemies a quest of
-# one zone sends you to kill or talk to (quest_template.ZoneOrSort). Checked
-# against Questie's zone for each enemy; the script prints nothing about that,
-# see the commit that added it.
+# zone of the nearest spawns whose zone is known: spawns inside one rectangle
+# only, and those of enemies a quest of one zone sends you to kill or talk to
+# (quest_template.ZoneOrSort). A few spawns of an enemy that land over a
+# border go back to the zone most of them are in. Before any of that, a zone
+# whose level range the enemy does not fit is ruled out when another fits.
+# Spot-checked by hand on 47 enemies near borders; not checked against a
+# second source.
 #
 # HOW FAST. A zone's spawns of an enemy, each coming back after its respawn
 # time, give the most kills an hour the zone allows. The addon caps that with
 # what one player can do.
 import csv
+import re
 import sqlite3
 import sys
 from collections import Counter, defaultdict
@@ -48,8 +52,29 @@ MIN_CHANCE = 0.01
 QUEST_CLASS = 12
 NORMAL, RARE = 0, 4
 BIND_ON_PICKUP, BIND_QUEST = 1, 4
+JUNK = 0
 NEIGHBOURS = 5
+NEW_AREAS = 10000
+STRAYS = 0.3
 OUT = "Modules/Farm/Data.lua"
+
+# DROP RATES KNOWN TO BE WRONG (Josh 2026-12-08, of Elemental Air at 100 gold
+# an hour: "That seems very high"). VMaNGOS and CMaNGOS both give these air
+# elementals 67% to 85% for an item every other enemy drops at 4% to 22%.
+# Players' loot in Classic says otherwise: the rates below are Wowhead
+# Classic's, read on 2026-12-08 from the drop table Questie ships
+# (QuestieDB/support/Forever/DropTables/classicItemDrops.lua). Forever Drop
+# Tables had 5 Elemental Air in 15 looted corpses of the Whirlwind enemies,
+# most kills leaving nothing to loot. (enemy, item): chance.
+# Add a row only with a source for it.
+CORRECTED = {
+    (11578, 7069): 0.1084,  # Whirlwind Shredder, Elemental Air
+    (11577, 7069): 0.1204,  # Whirlwind Stormwalker
+    (11576, 7069): 0.1243,  # Whirlwind Ripper
+    (9377, 7069): 0.1252,   # Swirling Vortex
+    (8667, 7081): 0.3359,   # Gusting Vortex, Breath of Wind
+    (9397, 7081): 0.2443,   # Living Storm
+}
 
 db = sqlite3.connect(sys.argv[1])
 wago = sys.argv[2].rstrip("/\\")
@@ -70,6 +95,10 @@ for r in table("UiMapAssignment"):
     m = maps.get(r["UiMapID"])
     if not m or m["Type"] != ZONE_TYPE or r["MapID"] not in ("0", "1") or r["AreaID"] == "0":
         continue
+    # a zone new to WoW: Forever: the database has no enemy in it, and its
+    # rectangle lies over Classic zones
+    if int(r["AreaID"]) >= NEW_AREAS:
+        continue
     zones.append((int(r["UiMapID"]), int(r["MapID"]), float(r["Region_0"]), float(r["Region_1"]),
                   float(r["Region_3"]), float(r["Region_4"]), int(r["AreaID"]), m["Name_lang"]))
 by_area = {z[6]: z[0] for z in zones}
@@ -81,8 +110,23 @@ for entry, zone_id in db.execute("select entry, zone_id from area_template"):
     area_zone[entry] = zone_id or entry
 
 
-def candidates(continent, x, y):
-    return [z[0] for z in zones if z[1] == continent and z[2] <= x <= z[4] and z[3] <= y <= z[5]]
+# A zone's map shows a strip of its neighbours round the edge. A point in that
+# strip of one map and well inside another belongs to the other.
+EDGE = 0.08
+
+
+def candidates(continent, x, y, fits=None):
+    inside = []
+    for z in zones:
+        if z[1] == continent and z[2] <= x <= z[4] and z[3] <= y <= z[5]:
+            depth = min((x - z[2]) / (z[4] - z[2]), (z[4] - x) / (z[4] - z[2]),
+                        (y - z[3]) / (z[5] - z[3]), (z[5] - y) / (z[5] - z[3]))
+            inside.append((depth, z[0]))
+    # the level first: a zone the enemy does not fit, when another fits
+    if fits and len(inside) > 1:
+        inside = [d for d in inside if fits(d[1])] or inside
+    deep = [z for depth, z in inside if depth >= EDGE]
+    return deep or [z for _, z in inside]
 
 
 # --------------------------------------------------------------------------
@@ -106,13 +150,16 @@ try:
 except sqlite3.Error:
     pass
 
-spawns = defaultdict(list)      # npc -> [(continent, x, y, respawn seconds)]
-for guid, npc, continent, x, y, tmin, tmax in db.execute(
-        "select guid, id, map, position_x, position_y, spawntimesecsmin, spawntimesecsmax "
-        "from creature where map in (0, 1) and patch_max = 10 and id2 = 0"):
-    if guid in seasonal or npc not in creatures:
+# A spawn can be one of several enemies (id2 to id5): each gets an equal share.
+spawns = defaultdict(list)      # npc -> [(continent, x, y, respawn seconds, share)]
+for guid, a, b, c, d, e, continent, x, y, tmin, tmax in db.execute(
+        "select guid, id, id2, id3, id4, id5, map, position_x, position_y, spawntimesecsmin, "
+        "spawntimesecsmax from creature where map in (0, 1) and patch_max = 10"):
+    if guid in seasonal:
         continue
-    spawns[npc].append((continent, x, y, max(1.0, (tmin + tmax) / 2)))
+    ids = [n for n in (a, b, c, d, e) if n and n in creatures]
+    for npc in ids:
+        spawns[npc].append((continent, x, y, max(1.0, (tmin + tmax) / 2), 1 / len(ids)))
 
 # spawns whose zone a quest tells
 quest_zone = {}
@@ -134,8 +181,14 @@ for rel in ("creature_questrelation", "creature_involvedrelation"):
             told[npc][quest_zone[q]] += 1
 
 known = defaultdict(list)       # continent -> [(x, y, zone)]
+# a spawn only one zone's map holds is in that zone
+for where in spawns.values():
+    for continent, x, y, _, _ in where:
+        inside = candidates(continent, x, y)
+        if len(inside) == 1:
+            known[continent].append((x, y, inside[0]))
 for npc, votes in told.items():
-    for continent, x, y, _ in spawns.get(npc, ()):
+    for continent, x, y, _, _ in spawns.get(npc, ()):
         inside = candidates(continent, x, y)
         # a quest names one zone; the spawn has to be inside that zone's map
         for zone, _ in votes.most_common():
@@ -150,8 +203,19 @@ for continent, pts in known.items():
         grid[(continent, int(x // CELL), int(y // CELL))].append((x, y, zone))
 
 
-def zone_of(continent, x, y):
-    inside = candidates(continent, x, y)
+# Each zone's level range, from Modules/XP/Zones.lua. Neighbours seldom share
+# one: Westfall is 10 to 20 and Stranglethorn Vale 30 to 45, so a level 34
+# enemy on both maps is Stranglethorn's.
+SLACK = 3
+ranges = {}
+with open("Modules/XP/Zones.lua", encoding="utf-8") as f:
+    for m in re.finditer(r'\[(\d+)\] = \{ "[^"]*", (\d+), (\d+)', f.read()):
+        ranges[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
+
+
+def zone_of(continent, x, y, level):
+    inside = candidates(continent, x, y, lambda z: z in ranges
+                        and ranges[z][0] - SLACK <= level <= ranges[z][1] + SLACK)
     if len(inside) <= 1:
         return inside[0] if inside else None
     near = []
@@ -239,7 +303,8 @@ for entry, name, cls, bonding, sell in db.execute(
     items[entry] = (name, cls, bonding, sell)
 client = {}
 for r in table("ItemSparse"):
-    client[int(r["ID"])] = (r["Display_lang"], int(r["Bonding"]), int(r["SellPrice"]))
+    client[int(r["ID"])] = (r["Display_lang"], int(r["Bonding"]), int(r["SellPrice"]),
+                            int(r["OverallQualityID"]))
 
 # --------------------------------------------------------------------------
 # Put together
@@ -251,6 +316,9 @@ for npc, where in spawns.items():
         continue
     drops = []
     for item, (chance, count) in expected(creature_loot.get(loot, ())).items():
+        fixed = CORRECTED.get((npc, item))
+        if fixed is not None and chance > 0:
+            chance, count = fixed, count * fixed / chance
         if chance < MIN_CHANCE or item not in items or item not in client:
             continue
         if items[item][1] == QUEST_CLASS or client[item][1] == BIND_QUEST:
@@ -258,11 +326,19 @@ for npc, where in spawns.items():
         drops.append((item, chance, count))
     if not drops:
         continue
+    placed = [(zone_of(c, x, y, (lo + hi) / 2), c, x, y, share * 3600 / respawn) for c, x, y, respawn, share in where]
+    count = Counter(z for z, *_ in placed if z)
+    if not count:
+        continue
+    home = count.most_common(1)[0][0]
     per_hour = defaultdict(float)
-    for continent, x, y, respawn in where:
-        zone = zone_of(continent, x, y)
-        if zone:
-            per_hour[zone] += 3600 / respawn
+    for zone, c, x, y, rate in placed:
+        if not zone:
+            continue
+        # a few strays over a border go back to where most of them live
+        if zone != home and count[zone] < STRAYS * sum(count.values()) and home in candidates(c, x, y):
+            zone = home
+        per_hour[zone] += rate
     if not per_hour:
         continue
     npcs[npc] = (name, lo, hi, sorted(per_hour.items()), sorted(drops))
@@ -282,7 +358,8 @@ out = [
     "-- What open-world enemies drop: from the VMaNGOS world database",
     "-- (https://github.com/vmangos/core), under the GPL 2.0 licence, with item",
     "-- names and vendor prices from the Forever client's own tables.",
-    "--   items[item id] = { name, vendor price in copper, true when it binds on pickup }",
+    "--   items[item id] = { name, vendor price in copper, true when it binds on pickup,",
+    "--     true when it is junk (grey) }",
     "--   zones[map id] = name",
     "--   npcs[npc id] = { name, lowest level, highest level,",
     "--     { map id, most kills an hour its spawns there allow, ... },",
@@ -293,10 +370,11 @@ out = [
     "\titems = {",
 ]
 for item in sorted(used):
-    name, bonding, sell = client[item]
+    name, bonding, sell, quality = client[item]
     name = name or items[item][0]
-    bop = ", true" if bonding == BIND_ON_PICKUP else ""
-    out.append(f"\t\t[{item}] = {{ {lua(name)}, {sell}{bop} }},")
+    bop = bonding == BIND_ON_PICKUP
+    flags = ", true, true" if quality == JUNK and bop else ", false, true" if quality == JUNK else ", true" if bop else ""
+    out.append(f"\t\t[{item}] = {{ {lua(name)}, {sell}{flags} }},")
 out += ["\t},", "\tzones = {"]
 seen_zones = sorted({z for n in npcs.values() for z, _ in n[3]})
 for z in seen_zones:
@@ -304,7 +382,7 @@ for z in seen_zones:
 out += ["\t},", "\tnpcs = {"]
 for npc in sorted(npcs):
     name, lo, hi, where, drops = npcs[npc]
-    w = ", ".join(f"{z}, {num(round(k, 1))}" for z, k in where)
+    w = ", ".join(f"{z}, {num(max(0.01, round(k, 2)))}" for z, k in where)
     d = ", ".join(f"{i}, {num(c)}, {num(n)}" for i, c, n in drops)
     out.append(f"\t\t[{npc}] = {{ {lua(name)}, {lo}, {hi}, {{ {w} }}, {{ {d} }} }},")
 out += ["\t},", "}"]

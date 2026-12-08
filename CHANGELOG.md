@@ -5,6 +5,33 @@ BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 
 ## Unreleased
 
+- **Gold farming.** The gold tooltip on the dock has a new Farming
+  section. It shows the best drop to farm in your zone and the best in the
+  world, each with its gold per hour, the enemy that drops it, the zone, the drop rate and whether it sells at auction or to a vendor. Prices are the auction price from your last Auctionator scan less
+  the 5% cut, or the vendor price if that is higher. Junk always counts at
+  its vendor price. An auction price counts only when at least 5 of the
+  item were for sale. A price far above the item's recent days counts as
+  the middle of those days instead. Only as many drops sell at the
+  auction price as were for sale in the scan. The rest count at the vendor
+  price. Without Auctionator,
+  only vendor prices count. Enemies more than 4 levels above you are left
+  out. Elites and dungeons are not covered.
+  Drop rates are Classic's, so treat the gold per hour as an estimate.
+  With Forever Drop Tables installed, the rates also follow what players
+  have looted in WoW: Forever. The more corpses counted for an enemy, the
+  more its rate follows them. The zones new to WoW: Forever (Mount
+  Hyjal, Zephras Isle, Riverglades, Shen'dralas) are listed only with
+  Forever Drop Tables, from its counts alone. An enemy there needs 10
+  looted corpses and an item 3 drops. You
+  can switch it off with "Gold farming" under Metrics on the Dock page.
+- **Questie's quest text wraps on tooltips.** A long quest line that
+  Questie writes on an enemy's tooltip now breaks between words. Before,
+  only BeebMod's own quest lines did, so a long objective made the tooltip
+  very wide. Questie's quest lines are also set in the size of BeebMod's
+  own quest lines.
+- **One tooltip at the minimap with Questie.** Pointing at an NPC's
+  patrol path on the minimap showed Questie's tooltip and the game's own
+  on top of each other. The game's is now hidden while Questie's is up.
 - **Quest items show only on enemies known to drop them.** An enemy's
   tooltip showed a quest item when a word of the item's name was in the
   enemy's name or family. A kodo showed Kodo Bone, which is picked up off

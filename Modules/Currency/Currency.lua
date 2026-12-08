@@ -349,6 +349,14 @@ function M.Tip()
 			end
 		end
 		M.TipPurses(t)
+		-- FARMING, LAST (Josh 2026-12-08, mockup A): the best drop here and
+		-- in the world, a line each (Modules/Farm/Farm.lua). It was between
+		-- the session and the characters; the same day: "Can you move the
+		-- farming section under the character totals?"
+		local farm = BT.GetModule and BT.GetModule("farm")
+		if farm and farm.Section then
+			farm.Section(t)
+		end
 		local foot = {}
 		if M.HasOthers() then
 			local _, mine = M.Pooled()

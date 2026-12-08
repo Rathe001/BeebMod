@@ -104,6 +104,9 @@ Modules\Buttons\Buttons.lua
 Modules\Metrics\Metrics.lua
 Modules\Performance\Performance.lua
 Modules\Currency\Currency.lua
+Modules\Farm\Data.lua
+Modules\Farm\Rank.lua
+Modules\Farm\Farm.lua
 Modules\Bags\Bags.lua
 Modules\Durability\Durability.lua
 Modules\ItemLevel\ItemLevel.lua
