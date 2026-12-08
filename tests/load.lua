@@ -3817,9 +3817,12 @@ if ok then
 		end },
 		{ "an item a quest wants shows on the enemies that drop it", function()
 			-- SMALL SPIDER LEG (Josh 2026-11-04): a reagent a quest asks for has
-			-- no quest line from the client. Josh chose both ways to tell: a word
-			-- of the item's name in the enemy's name or family, or the item
-			-- looted from that enemy before.
+			-- no quest line from the client. The row is written where the item
+			-- is known to drop: the database lists the enemy, or you have looted
+			-- it from that enemy. NEVER BY A WORD OF THE NAME (Josh 2026-12-08,
+			-- an Aged Kodo with a "Kodo Bone" row, the bones being on the
+			-- ground: "we only show the quest tooltip line if we're sure it
+			-- drops").
 			local mod = BT.GetModule("tooltips")
 			local was = { player = _G.UnitIsPlayer, family = _G.UnitCreatureFamily, name = _G.UnitName,
 				attack = _G.UnitCanAttack, guid = _G.UnitGUID, boards = _G.GetNumQuestLeaderBoards,
@@ -3868,8 +3871,11 @@ if ok then
 				end
 			end
 			local row = hover("Webwood Lurker", "Spider", 1998)
-			assert(row and rights[row] == "2/7", "a Spider wears the leg's row, its count on the right: " .. table.concat(lines, " | "))
-			assert(not hover("Mangy Nightsaber", "Cat", 2032), "a cat shares no word with it, and has none")
+			assert(row and rights[row] == "2/7", "an enemy the database lists wears the leg's row, its count on the right: " .. table.concat(lines, " | "))
+			assert(not hover("Mangy Nightsaber", "Cat", 2032), "a cat is not listed, and has none")
+			-- a spider by name and by family that the database does not list
+			-- for it: no row
+			assert(not hover("Giant Wood Spider", "Spider", 3001), "a word of the name is no reason for a row")
 			-- looted from the cat once: the cat wears it too
 			_G.GetNumLootItems = function() return 2 end
 			_G.GetLootSlotInfo = function(slot)
@@ -3880,62 +3886,10 @@ if ok then
 			assert(BT.settings.questDrops[2032]["Small Spider Leg"] and not BT.settings.questDrops[2032]["Ruined Pelt"],
 				"under the enemy it came from")
 			assert(hover("Mangy Nightsaber", "Cat", 2032), "and after that the cat wears the row")
-			-- A GUESS BY FAMILY GIVES WAY TO THE CORPSES (Josh 2026-11-17, a
-			-- Highland Scytheclaw with a "Thicket Raptor Hide" row: "I don't think
-			-- they drop the ticket raptor hides"). A Giant Wood Spider is a spider
-			-- by family and not by name: after six of its corpses with no leg on
-			-- them, its row goes. A Webwood Spider, one by name, keeps its row.
-			do
-				local hadMisses = BT.settings.questMisses
-				BT.settings.questMisses = nil
-				assert(hover("Giant Wood Lurker", "Spider", 3001), "a spider by family has the row to begin with")
-				_G.GetNumLootItems = function() return 1 end
-				_G.GetLootSlotInfo = function() return 1, "Ruined Pelt", 1 end
-				for corpse = 1, mod.MISSES do
-					_G.GetLootSourceInfo = function() return ("Creature-0-1-1-1-3001-00000000%02d"):format(corpse), 1 end
-					mod.LearnDrops()
-					mod.LearnDrops() -- the same corpse looted again is no second miss
-				end
-				assert(BT.settings.questMisses[3001]["Small Spider Leg"] == mod.MISSES, "one miss a corpse: "
-					.. tostring(BT.settings.questMisses[3001]["Small Spider Leg"]))
-				assert(not hover("Giant Wood Lurker", "Spider", 3001), "that many corpses without it: the row goes")
-				-- (review 2026-11-18) a picked pocket is no miss: the enemy is
-				-- your target, and alive
-				do
-					local wasGuid, wasDead = _G.UnitGUID, _G.UnitIsDead
-					_G.GetLootSourceInfo = function() return "Creature-0-1-1-1-3003-0000000001", 1 end
-					_G.UnitGUID = function() return "Creature-0-1-1-1-3003-0000000001" end
-					_G.UnitIsDead = function() return false end
-					mod.LearnDrops()
-					assert(BT.settings.questMisses[3003] == nil, "a window on a live target is not counted")
-					_G.UnitIsDead = function() return true end
-					mod.LearnDrops()
-					assert(BT.settings.questMisses[3003]["Small Spider Leg"] == 1, "its corpse is")
-					_G.UnitGUID, _G.UnitIsDead = wasGuid, wasDead
-				end
-				-- and the counts for an item no quest wants are dropped
-				do
-					local m = { [1] = { ["Small Spider Leg"] = 3, ["Old Thing"] = 9 }, [2] = { ["Old Thing"] = 4 } }
-					mod.PruneMisses(m, { ["Small Spider Leg"] = true })
-					assert(m[1]["Small Spider Leg"] == 3 and m[1]["Old Thing"] == nil and m[2] == nil,
-						"only what a quest still wants is kept")
-				end
-				for corpse = 1, mod.MISSES do
-					_G.GetLootSourceInfo = function() return ("Creature-0-1-1-1-3002-00000000%02d"):format(corpse), 1 end
-					mod.LearnDrops()
-				end
-				assert(hover("Webwood Spider", "Spider", 3002), "one that is a spider by name keeps its row")
-				-- and looting it there once brings the row back
-				_G.GetLootSlotInfo = function() return 1, "Small Spider Leg", 1 end
-				_G.GetLootSourceInfo = function() return "Creature-0-1-1-1-3001-0000000099", 1 end
-				mod.LearnDrops()
-				assert(hover("Giant Wood Lurker", "Spider", 3001), "looted there once, the row is back")
-				BT.settings.questMisses = hadMisses
-			end
-			-- A QUEST-ONLY ITEM IS THE CLIENT'S: the client would have said so if
-			-- a spider dropped it (an item made up here, so the list below
-			-- doesn't know it)
-			local hadItem = _G.C_Item
+			-- the corpses once counted against a guess are thrown out
+			BT.settings.questMisses = { [3001] = { ["Small Spider Leg"] = 4 } }
+			mod.LearnDrops()
+			assert(BT.settings.questMisses == nil and mod.Misses == nil and mod.MISSES == nil, "no count of misses is kept")
 			local function rowFor(item, name, family, npc)
 				hover(name, family, npc)
 				for _, text in ipairs(lines) do
@@ -3945,17 +3899,22 @@ if ok then
 				end
 				return false
 			end
-			_G.GetQuestLogLeaderBoard = function() return "Webwood Fang Shard: 0/1", "item", false end
+			-- AN ITEM THE DATABASE DOES NOT KNOW: on no enemy until it is looted
+			-- from one. Kodo Bones are picked up off the ground in Desolace.
+			_G.GetQuestLogLeaderBoard = function() return "Kodo Bone: 0/10", "item", false end
 			mod.ForgetQuests()
-			_G.C_Item = setmetatable({ GetItemInfoInstant = function() return nil end }, { __index = hadItem })
-			assert(rowFor("Webwood Fang Shard", "Webwood Lurker", "Spider", 1998), "an item the client has not seen is matched by name")
-			_G.C_Item = setmetatable({ GetItemInfoInstant = function() return 5167, "Quest", "Quest", "", 1, 12, 0 end },
-				{ __index = hadItem })
-			assert(not rowFor("Webwood Fang Shard", "Webwood Lurker", "Spider", 1998), "but not once the client says it is a quest item")
-			_G.C_Item = setmetatable({ GetItemInfoInstant = function() return nil end }, { __index = hadItem })
+			assert(mod.KnownDrops("Kodo Bone") == nil, "the database has no list for a Kodo Bone")
+			assert(not rowFor("Kodo Bone", "Aged Kodo", "Kodo", 4700), "an Aged Kodo has no Kodo Bone row")
+			assert(not rowFor("Kodo Bone", "Dying Kodo", "Kodo", 4701), "nor a Dying Kodo")
+			_G.GetNumLootItems = function() return 1 end
+			_G.GetLootSlotInfo = function() return 1, "Kodo Bone", 1 end
+			_G.GetLootSourceInfo = function() return "Creature-0-1-1-1-4700-0000ABCDEF", 1 end
+			mod.LearnDrops()
+			assert(rowFor("Kodo Bone", "Aged Kodo", "Kodo", 4700), "looted from one, that one has the row")
+			assert(not rowFor("Kodo Bone", "Dying Kodo", "Kodo", 4701), "and the other still has none")
 			-- WHO DROPS IT, FROM THE DATABASE (Josh 2026-11-09: "This quest is
 			-- showing all crabs dropping the quest item"): the Webwood Egg is
-			-- from a nest, so no spider has it, seen or not
+			-- from a nest, so no spider has it
 			_G.GetQuestLogLeaderBoard = function() return "Webwood Egg: 0/1", "item", false end
 			mod.ForgetQuests()
 			assert(not rowFor("Webwood Egg", "Webwood Lurker", "Spider", 1998), "a quest item no enemy drops is on none")
@@ -3964,7 +3923,6 @@ if ok then
 			assert(rowFor("Fine Crab Chunks", "Reef Crawler", "Crab", 2235), "Fine Crab Chunks on a Reef Crawler")
 			assert(rowFor("Fine Crab Chunks", "Encrusted Tide Crawler", "Crab", 2233), "and an Encrusted Tide Crawler")
 			assert(not rowFor("Fine Crab Chunks", "Pygmy Tide Crawler", "Crab", 2231), "but not on every crab")
-			_G.C_Item = hadItem
 			_G.GetQuestLogLeaderBoard = function() return "Small Spider Leg: 2/7", "item", false end
 			mod.ForgetQuests()
 			-- a friendly NPC, or one finished: none

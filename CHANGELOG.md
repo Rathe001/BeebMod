@@ -5,6 +5,11 @@ BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 
 ## Unreleased
 
+- **Quest items show only on enemies known to drop them.** An enemy's
+  tooltip showed a quest item when a word of the item's name was in the
+  enemy's name or family. A kodo showed Kodo Bone, which is picked up off
+  the ground. The line now shows only on an enemy the drop list names for
+  the item, or one you have looted it from.
 - **Bear and warrior threat on gear changes.** Maul counts the threat
   multiplier of 1.2 from the December 7 hotfixes. Maul, Swipe, Overpower
   and Thunder Clap had their multiplier on the first rank only. Every rank

@@ -15,7 +15,15 @@
 # drops it only while you have the quest. Its enemies are every creature whose
 # loot table holds it. A quest item no enemy drops is kept with no enemies,
 # so the tooltip never guesses for it: the Webwood Egg comes from a nest.
-# Common items a quest also asks for, such as cloth, are left out.
+#
+# AN ORDINARY ITEM A QUEST ASKS FOR IS KEPT TOO, WHEN FEW ENEMIES DROP IT
+# (Josh 2026-12-08, an Aged Kodo with a "Kodo Bone" row, where the bones are
+# picked up off the ground: "we only show the quest tooltip line if we're
+# sure it drops"). The tooltip no longer guesses by a word of the name, so
+# this list and what you have looted yourself are all it has. Small Spider
+# Leg is a reagent, not a quest item: its spiders are listed so they keep
+# their row. An item more than COMMON_MOST kinds of enemy drop, such as
+# cloth, is left out: it gets its row on an enemy once you loot it there.
 import sqlite3
 import sys
 from datetime import date
@@ -37,13 +45,20 @@ for entry, loot_id in db.execute("select entry, loot_id from creature_template o
     if loot_id:
         by_loot.setdefault(loot_id, set()).add(entry)
 
+COMMON_MOST = 40
 drops = {}
+common = {}
 for loot_id, item, chance, ref in db.execute(
         "select entry, item, ChanceOrQuestChance, mincountOrRef from creature_loot_template"):
     if ref < 0 or item not in wanted or item not in items:
         continue
     if chance < 0 or items[item][1] == QUEST_CLASS:
         drops.setdefault(item, set()).update(by_loot.get(loot_id, ()))
+    elif chance > 0:
+        common.setdefault(item, set()).update(by_loot.get(loot_id, ()))
+for item, npcs in common.items():
+    if item not in drops and 0 < len(npcs) <= COMMON_MOST:
+        drops[item] = npcs
 
 # by name, as the quest log writes the objective; two items of one name share
 by_name = {}

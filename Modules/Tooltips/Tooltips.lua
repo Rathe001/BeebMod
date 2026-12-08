@@ -1405,46 +1405,27 @@ local function npcOf(guid)
 end
 M.NpcOf = npcOf
 
--- the words worth matching: four letters or more, in lower case, without "'s"
-local function wordsOf(text, into)
-	into = into or {}
-	if type(text) ~= "string" then
-		return into
-	end
-	for word in text:lower():gmatch("[%a']+") do
-		word = word:gsub("'s$", ""):gsub("'", "")
-		if #word >= 4 then
-			into[word] = true
-		end
-	end
-	return into
-end
-
--- A QUEST-ONLY ITEM IS THE CLIENT'S TO TIE. The client writes a line for one
--- on every enemy that drops it, so one with no line there is not dropped by
--- it: the Webwood Egg comes from a nest, not a Webwood spider. The name is
--- not matched for such an item. Only an item the client has seen can be
--- asked about by name; one it has not is matched as any other.
-M.QUEST_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
-local function questOnly(name)
-	local instant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
-	if type(instant) == "function" then
-		local ok, id, _, _, _, _, class = pcall(instant, name)
-		if ok and id then
-			return class == M.QUEST_CLASS
-		end
-	end
-	return false
-end
-
+-- ONLY WHERE IT IS KNOWN TO DROP (Josh 2026-12-08, an Aged Kodo with a "Kodo
+-- Bone 0/10" row, where the bones lie on the ground to be picked up: "we
+-- only show the quest tooltip line if we're sure it drops"). An item
+-- objective used to be matched to an enemy by a word of its name ("kodo")
+-- or of its family ("raptor", "crab"), which was a guess and was wrong for
+-- the crabs on 2026-11-09, the raptors on 2026-11-17 and the kodos. The
+-- guess is gone, with the count of corpses that held nothing which was
+-- there to correct it. A row is written for an enemy when:
+--   the client writes the quest on its tooltip itself;
+--   the database lists the enemy for the item (M.KnownDrops); or
+--   you have looted the item from that enemy (M.Drops).
+-- Do not bring the match by name back.
 -- WHO DROPS IT, FROM THE DATABASE (Josh 2026-11-09: "This quest is showing
 -- all crabs dropping the quest item in the tooltip"). The word "crab" in
 -- Fine Crab Chunks matched every crab. QuestDropData.lua lists the enemies
 -- that drop each Classic quest item (scripts/make-quest-drops.py): Reef
 -- Crawlers and Encrusted Tide Crawlers. For an item it lists, only those
 -- enemies get the row, plus any you have looted it from yourself. An item
--- it doesn't list, such as one from a quest new to Forever, is still
--- matched by name. The lists become sets the first time each is asked for.
+-- it doesn't list, such as one from a quest new to Forever, has a row only
+-- where you have looted it. The lists become sets the first time each is
+-- asked for.
 local knownSets = {}
 function M.KnownDrops(name)
 	if type(name) ~= "string" or not BT.QuestDrops then
@@ -1476,69 +1457,10 @@ function M.Drops()
 	if type(s.questDrops) ~= "table" then
 		s.questDrops = {}
 	end
+	-- (the corpses counted against a guess, kept until 2026-12-08)
+	s.questMisses = nil
 	return s.questDrops
 end
-
--- A GUESS BY THE KIND OF ENEMY GIVES WAY TO WHAT ITS CORPSES HELD (Josh
--- 2026-11-17, a Highland Scytheclaw with a "Thicket Raptor Hide 0/4" row:
--- "Ive been killing these raptors for a while. I don't think they drop the
--- ticket raptor hides"). The item is new to this game, so the database has
--- no list for it and it was matched by name: "raptor" is in the item's
--- name, and a Scytheclaw is a raptor by family, so every raptor got the
--- row. The enemy's own name shares no word with the item.
---
--- So each corpse you loot is counted. For every enemy in the loot window
--- and every item a quest still wants, a corpse without the item is one
--- miss, kept by enemy and item (M.Misses). An item matched only by the
--- enemy's family, not by its name, loses its row on that enemy after
--- M.MISSES corpses without it. Looting it there once brings the row back
--- for good (M.Drops), and a match by the enemy's own name is kept whatever
--- the count: "Webwood Venom Sac" stays on a Webwood Lurker.
--- A corpse with nothing on it opens no loot window and is not counted.
--- (Review 2026-11-18. TEN, from six: an item that drops three times in ten
--- is missing from six corpses in a row one time in eight, and from ten one
--- time in thirty-five. A WINDOW ON AN ENEMY THAT IS ALIVE is a picked
--- pocket, where a quest item cannot be, and is no miss. THE COUNTS FOR AN
--- ITEM NO QUEST WANTS ANY MORE are dropped, where they were kept for good.)
-M.MISSES = 10
--- takes out the counts for every item not in `wanted` (a set of names)
-function M.PruneMisses(misses, wanted)
-	for npc, items in pairs(misses) do
-		if type(items) == "table" then
-			for name in pairs(items) do
-				if not wanted[name] then
-					items[name] = nil
-				end
-			end
-		end
-		if type(items) ~= "table" or next(items) == nil then
-			misses[npc] = nil
-		end
-	end
-end
--- whether `guid` is your target, and alive
-function M.AliveTarget(guid)
-	local ok, yes = pcall(function()
-		local target = UnitGUID("target")
-		if target == nil or (issecretvalue and issecretvalue(target)) or target ~= guid then
-			return false
-		end
-		return UnitIsDead("target") == false
-	end)
-	return ok and yes == true
-end
-function M.Misses()
-	local s = BT.settings
-	if not s then
-		return nil
-	end
-	if type(s.questMisses) ~= "table" then
-		s.questMisses = {}
-	end
-	return s.questMisses
-end
--- the corpses counted this session, so one looted twice is one miss
-local counted, countedN = {}, 0
 
 -- the loot window open: each item a quest still wants, under every enemy it
 -- came from. Nothing else is kept.
@@ -1555,9 +1477,6 @@ function M.LearnDrops()
 	for _, o in ipairs(objectives) do
 		wanted[o.text] = true
 	end
-	if M.Misses() then
-		M.PruneMisses(M.Misses(), wanted)
-	end
 	if #objectives == 0 then
 		return 0
 	end
@@ -1566,8 +1485,6 @@ function M.LearnDrops()
 		return 0
 	end
 	local n = 0
-	-- every corpse in the window, and which wanted items each held
-	local corpses = {}
 	local okN, count = pcall(GetNumLootItems)
 	for slot = 1, (okN and tonumber(count)) or 0 do
 		local okI, _, name = pcall(GetLootSlotInfo, slot)
@@ -1577,36 +1494,13 @@ function M.LearnDrops()
 		for i = 2, #r, 2 do
 			local guid = r[1] and r[i] or nil
 			local npc = guid and npcOf(guid)
-			if npc and not (issecretvalue and issecretvalue(guid)) then
-				corpses[guid] = corpses[guid] or { npc = npc, held = {} }
-				if plain and wanted[name] then
-					corpses[guid].held[name] = true
-					drops[npc] = drops[npc] or {}
-					if not drops[npc][name] then
-						drops[npc][name] = true
-						n = n + 1
-					end
+			if npc and not (issecretvalue and issecretvalue(guid)) and plain and wanted[name] then
+				drops[npc] = drops[npc] or {}
+				if not drops[npc][name] then
+					drops[npc][name] = true
+					n = n + 1
 				end
 			end
-		end
-	end
-	-- a corpse without a wanted item is a miss for it, once a corpse
-	local misses = M.Misses()
-	if misses then
-		for guid, corpse in pairs(corpses) do
-			if not counted[guid] and not M.AliveTarget(guid) then
-				counted[guid] = true
-				countedN = countedN + 1
-				for name in pairs(wanted) do
-					if not corpse.held[name] and not (drops[corpse.npc] and drops[corpse.npc][name]) then
-						misses[corpse.npc] = misses[corpse.npc] or {}
-						misses[corpse.npc][name] = math.min(99, (misses[corpse.npc][name] or 0) + 1)
-					end
-				end
-			end
-		end
-		if countedN > 500 then
-			counted, countedN = {}, 0
 		end
 	end
 	return n
@@ -1645,29 +1539,11 @@ function M.WithItemQuests(unit, quests)
 	end
 	local npc = npcOf(plainText(UnitGUID, unit))
 	local learnt = npc and M.Drops() and M.Drops()[npc] or nil
-	-- its own name's words, and its family's: a match by the name is kept,
-	-- one by the family alone gives way to the corpses' count (M.MISSES)
-	local named = wordsOf(plainText(UnitName, unit))
-	local family = wordsOf(plainText(UnitCreatureFamily, unit))
-	local missed = npc and M.Misses() and M.Misses()[npc] or nil
 	for _, o in ipairs(itemObjectives) do
 		local match = learnt and learnt[o.text]
-		local known = M.KnownDrops(o.text)
-		if not match and known then
-			match = npc ~= nil and known[npc] or false
-		elseif not match and not questOnly(o.text) then
-			local byFamily = false
-			for word in pairs(wordsOf(o.text)) do
-				if named[word] then
-					match = true
-					break
-				elseif family[word] then
-					byFamily = true
-				end
-			end
-			if not match and byFamily then
-				match = not (missed and (missed[o.text] or 0) >= M.MISSES)
-			end
+		if not match and npc then
+			local known = M.KnownDrops(o.text)
+			match = known and known[npc] or false
 		end
 		if match and not said[o.text] then
 			said[o.text] = true
