@@ -393,6 +393,10 @@ if len(sys.argv) > 2:
     import sqlite3
     for entry, amount, mult in sqlite3.connect(sys.argv[2]).execute("select entry, threat, multiplier from spell_threat"):
         threat[entry] = (amount, mult)
+# Forever's own, where Blizzard has said them. Hotfix notes of 2026-12-07:
+# "Maul threat generated is now on a multiplier of 1.2 (was 1.75)". The 1.75
+# is the list's, which is how the list is known to hold for Forever's Maul.
+THREAT_NOW = {"Maul": 1.2}
 
 class_lines = {}
 line_names = {int(r["ID"]): r["DisplayName_lang"] for r in rows("SkillLine") if r["CategoryID"] == "7"}
@@ -476,6 +480,24 @@ for cls, model in MODEL.items():
     ids, planned = set(), set()
     for line in class_lines.get(CLASS_MASK[cls], ()):
         ids |= by_line.get(line, set())
+    # A ROW ON ONE RANK ALONE IS EVERY RANK'S. The list gives Maul, Swipe,
+    # Overpower and Thunder Clap a multiplier on their first rank and nothing
+    # on the rest, and the server it is from reads a first rank's row for the
+    # ranks after it. Left as it was, a bear past Maul's first rank was
+    # priced with no multiplier at all.
+    rows_of = {}
+    for spell in ids:
+        if spell in threat and names.get(spell) in model:
+            rows_of.setdefault(names[spell], []).append(spell)
+    class_threat = {}
+    for spell in ids:
+        name = names.get(spell)
+        if spell in threat:
+            class_threat[spell] = threat[spell]
+        elif len(rows_of.get(name, ())) == 1 and threat[rows_of[name][0]][0] == 0:
+            class_threat[spell] = threat[rows_of[name][0]]
+        if spell in class_threat and name in THREAT_NOW:
+            class_threat[spell] = (class_threat[spell][0], THREAT_NOW[name])
     for spell in sorted(ids, key=lambda i: (names.get(i, ""), i)):
         entry = model.get(names.get(spell))
         if not entry:
@@ -533,8 +555,8 @@ for cls, model in MODEL.items():
             if rules.get("dot") or ((rules.get("lasts") or rules.get("bleed")) and not rules.get("magic")):
                 m = misc.get(spell)
                 bits.append("secs = %g" % (durations.get(int(m["DurationIndex"]), 0) / 1000 if m else 0))
-            if spell in threat and not rules.get("magic"):
-                bits.append("threat = %g, tmult = %g" % threat[spell])
+            if spell in class_threat and not rules.get("magic"):
+                bits.append("threat = %g, tmult = %g" % class_threat[spell])
             if rules.get("magic"):
                 bits += magic_bits(spell, rules)
             for k, v in sorted(rules.items()):

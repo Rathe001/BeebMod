@@ -1,4 +1,4 @@
--- Made by scripts/make-upgrade-spells.py on 2026-12-07 from the game's tables
+-- Made by scripts/make-upgrade-spells.py on 2026-12-08 from the game's tables
 -- (wago.tools, product wowf). Do not edit by hand: run the script again.
 local _, BT = ...
 BT.Upgrades = BT.Upgrades or {}
@@ -113,9 +113,9 @@ BT.Upgrades.SpellData = {
 			[21552] = { is = "ability", lvl = 54, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
 			[21553] = { is = "ability", lvl = 60, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
 			[7384] = { is = "ability", lvl = 12, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
-			[7887] = { is = "ability", lvl = 28, key = "overpower", cost = 5, cd = 5, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
-			[11584] = { is = "ability", lvl = 44, key = "overpower", cost = 5, cd = 5, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
-			[11585] = { is = "ability", lvl = 60, key = "overpower", cost = 5, cd = 5, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
+			[7887] = { is = "ability", lvl = 28, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
+			[11584] = { is = "ability", lvl = 44, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
+			[11585] = { is = "ability", lvl = 60, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
 			[772] = { is = "ability", lvl = 4, key = "rend", cost = 10, secs = 9, dot = true, read = "dot -" }, -- Rend
 			[6546] = { is = "ability", lvl = 10, key = "rend", cost = 10, secs = 12, dot = true, read = "dot -" }, -- Rend
 			[6547] = { is = "ability", lvl = 20, key = "rend", cost = 10, secs = 15, dot = true, read = "dot -" }, -- Rend
@@ -144,11 +144,11 @@ BT.Upgrades.SpellData = {
 			[11596] = { is = "ability", lvl = 46, key = "sunderarmor", cost = 15, threat = 207, tmult = 1, tank = true, read = "- - -" }, -- Sunder Armor
 			[11597] = { is = "ability", lvl = 58, key = "sunderarmor", cost = 15, threat = 261, tmult = 1, tank = true, read = "- - -" }, -- Sunder Armor
 			[6343] = { is = "ability", lvl = 6, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
-			[8198] = { is = "ability", lvl = 18, key = "thunderclap", cost = 20, cd = 6, aoe = true, read = "- - hit cap" }, -- Thunder Clap
-			[8204] = { is = "ability", lvl = 28, key = "thunderclap", cost = 20, cd = 6, aoe = true, read = "- - hit cap" }, -- Thunder Clap
-			[8205] = { is = "ability", lvl = 38, key = "thunderclap", cost = 20, cd = 6, aoe = true, read = "- - hit cap" }, -- Thunder Clap
-			[11580] = { is = "ability", lvl = 48, key = "thunderclap", cost = 20, cd = 6, aoe = true, read = "- - hit cap" }, -- Thunder Clap
-			[11581] = { is = "ability", lvl = 58, key = "thunderclap", cost = 20, cd = 6, aoe = true, read = "- - hit cap" }, -- Thunder Clap
+			[8198] = { is = "ability", lvl = 18, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
+			[8204] = { is = "ability", lvl = 28, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
+			[8205] = { is = "ability", lvl = 38, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
+			[11580] = { is = "ability", lvl = 48, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
+			[11581] = { is = "ability", lvl = 58, key = "thunderclap", cost = 20, cd = 6, threat = 0, tmult = 2.5, aoe = true, read = "- - hit cap" }, -- Thunder Clap
 			[1680] = { is = "ability", lvl = 36, key = "whirlwind", cost = 25, cd = 10, aoe = true, weapon = "norm", read = "cap -" }, -- Whirlwind
 		},
 		MAGE = {
@@ -575,13 +575,13 @@ BT.Upgrades.SpellData = {
 			[24975] = { is = "ability", lvl = 40, key = "insectswarm", cost = 100, spell = 4, dshare = 0.948, secs = 12, lasts = true, spec = "caster", read = "- dot -" }, -- Insect Swarm
 			[24976] = { is = "ability", lvl = 50, key = "insectswarm", cost = 140, spell = 4, dshare = 0.948, secs = 12, lasts = true, spec = "caster", read = "- dot -" }, -- Insect Swarm
 			[24977] = { is = "ability", lvl = 60, key = "insectswarm", cost = 160, spell = 4, dshare = 0.948, secs = 12, lasts = true, spec = "caster", read = "- dot -" }, -- Insect Swarm
-			[6807] = { is = "ability", lvl = 10, key = "maul", cost = 15, threat = 0, tmult = 1.75, spec = "bear", swing = true, read = "add" }, -- Maul
-			[6808] = { is = "ability", lvl = 18, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
-			[6809] = { is = "ability", lvl = 26, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
-			[8972] = { is = "ability", lvl = 34, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
-			[9745] = { is = "ability", lvl = 42, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
-			[9880] = { is = "ability", lvl = 50, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
-			[9881] = { is = "ability", lvl = 58, key = "maul", cost = 15, spec = "bear", swing = true, read = "add" }, -- Maul
+			[6807] = { is = "ability", lvl = 10, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[6808] = { is = "ability", lvl = 18, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[6809] = { is = "ability", lvl = 26, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[8972] = { is = "ability", lvl = 34, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[9745] = { is = "ability", lvl = 42, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[9880] = { is = "ability", lvl = 50, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
+			[9881] = { is = "ability", lvl = 58, key = "maul", cost = 15, threat = 0, tmult = 1.2, spec = "bear", swing = true, read = "add" }, -- Maul
 			[8921] = { is = "ability", lvl = 4, key = "moonfire", cost = 25, spell = 7, share = 0.15, dshare = 0.39, secs = 9, lasts = true, spec = "caster", read = "hit hit dot -" }, -- Moonfire
 			[8924] = { is = "ability", lvl = 10, key = "moonfire", cost = 50, spell = 7, share = 0.15, dshare = 0.52, secs = 12, lasts = true, spec = "caster", read = "hit hit dot -" }, -- Moonfire
 			[8925] = { is = "ability", lvl = 16, key = "moonfire", cost = 75, spell = 7, share = 0.15, dshare = 0.52, secs = 12, lasts = true, spec = "caster", read = "hit hit dot -" }, -- Moonfire
@@ -623,11 +623,11 @@ BT.Upgrades.SpellData = {
 			[9875] = { is = "ability", lvl = 50, key = "starfire", cost = 275, spell = 7, share = 1.0, spec = "caster", read = "hit hit" }, -- Starfire
 			[9876] = { is = "ability", lvl = 58, key = "starfire", cost = 315, spell = 7, share = 1.0, spec = "caster", read = "hit hit" }, -- Starfire
 			[25298] = { is = "ability", lvl = 60, key = "starfire", cost = 340, spell = 7, share = 1.0, spec = "caster", read = "hit hit" }, -- Starfire
-			[769] = { is = "ability", lvl = 34, key = "swipe", cost = 20, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
+			[769] = { is = "ability", lvl = 34, key = "swipe", cost = 20, threat = 0, tmult = 1.75, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
 			[779] = { is = "ability", lvl = 16, key = "swipe", cost = 20, threat = 0, tmult = 1.75, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
-			[780] = { is = "ability", lvl = 24, key = "swipe", cost = 20, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
-			[9754] = { is = "ability", lvl = 44, key = "swipe", cost = 20, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
-			[9908] = { is = "ability", lvl = 54, key = "swipe", cost = 20, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
+			[780] = { is = "ability", lvl = 24, key = "swipe", cost = 20, threat = 0, tmult = 1.75, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
+			[9754] = { is = "ability", lvl = 44, key = "swipe", cost = 20, threat = 0, tmult = 1.75, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
+			[9908] = { is = "ability", lvl = 54, key = "swipe", cost = 20, threat = 0, tmult = 1.75, aoe = true, spec = "bear", read = "cap hit" }, -- Swipe
 			[5176] = { is = "ability", lvl = 1, key = "wrath", cost = 10, spell = 4, share = 0.429, spec = "caster", read = "hit hit" }, -- Wrath
 			[5177] = { is = "ability", lvl = 6, key = "wrath", cost = 20, spell = 4, share = 0.486, spec = "caster", read = "hit hit" }, -- Wrath
 			[5178] = { is = "ability", lvl = 14, key = "wrath", cost = 40, spell = 4, share = 0.571, spec = "caster", read = "hit hit" }, -- Wrath

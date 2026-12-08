@@ -3,6 +3,13 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Bear and warrior threat on gear changes.** Maul counts the threat
+  multiplier of 1.2 from the December 7 hotfixes. Maul, Swipe, Overpower
+  and Thunder Clap had their multiplier on the first rank only. Every rank
+  has it now.
+
 ## 1.28.1
 
 - **Long quest objectives wrap on tooltips.** A long objective on an
