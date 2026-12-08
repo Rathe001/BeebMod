@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.29.0
 
 - **Gold farming.** The gold tooltip on the dock has a new Farming
   section. It shows the best drop to farm in your zone and the best in the
