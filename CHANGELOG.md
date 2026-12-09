@@ -3,6 +3,13 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **The health line stays while a tooltip fades.** The health line on an
+  enemy's tooltip emptied as soon as the pointer left the enemy. The
+  tooltip itself stays up a moment longer. The line now keeps its last
+  health until the tooltip is gone.
+
 ## 1.29.0
 
 - **Gold farming.** The gold tooltip on the dock has a new Farming

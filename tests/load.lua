@@ -14179,6 +14179,21 @@ if ok then
 			local bar = mod.HealthFrame()
 			assert(bar and bar:IsShown() and bar._value == 40 and bar._max == 100,
 				"its health as a line along the bottom")
+			-- THE POINTER GONE, THE LINE STAYS (Josh 2026-12-08): the tooltip
+			-- fades after the pointer leaves, and the unit is nobody by then
+			do
+				local hadExists, hadHealth = _G.UnitExists, _G.UnitHealth
+				_G.UnitExists = function() return false end
+				_G.UnitHealth = function() return 0 end
+				bar:GetScript("OnUpdate")(bar, 1)
+				assert(bar:IsShown() and bar._value == 40, "the unit gone, the line keeps its health: " .. tostring(bar._value))
+				_G.UnitExists = function() return true end
+				_G.UnitHealth = function() return 25 end
+				bar:GetScript("OnUpdate")(bar, 1)
+				assert(bar._value == 25, "and still there, it follows the health: " .. tostring(bar._value))
+				_G.UnitExists, _G.UnitHealth = hadExists, hadHealth
+				bar:GetScript("OnUpdate")(bar, 1)
+			end
 			-- IN THE FOOT'S STRIP (Josh 2026-11-17, the units in the item card's
 			-- look): four pixels, with room at each end; it was two on the edge
 			assert(bar._points.BOTTOMLEFT and bar._height == mod.UNIT.BAR_H, "a bar in the foot's strip")

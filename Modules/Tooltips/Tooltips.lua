@@ -1713,6 +1713,18 @@ local function paintHealth(bar)
 	if not unit then
 		return
 	end
+	-- THE POINTER GONE, THE LINE STAYS AS IT WAS (Josh 2026-12-08: "Health
+	-- bars on tooltips only show while the mouse is actually hovering over
+	-- the player/npc, and aren't in sync with when the tooltip itself goes
+	-- away"). The tooltip fades for a moment after the pointer leaves, and
+	-- "mouseover" is nobody by then: its health reads 0, so the line emptied
+	-- while the tooltip was still up.
+	if type(UnitExists) == "function" then
+		local ok, there = pcall(UnitExists, unit)
+		if ok and not (issecretvalue and issecretvalue(there)) and not there then
+			return
+		end
+	end
 	if type(UnitHealthMax) == "function" then
 		local ok, most = pcall(UnitHealthMax, unit)
 		if ok then
