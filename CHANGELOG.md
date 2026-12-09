@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.29.1
 
 - **The health line stays while a tooltip fades.** The health line on an
   enemy's tooltip emptied as soon as the pointer left the enemy. The
