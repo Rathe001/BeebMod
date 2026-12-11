@@ -579,7 +579,7 @@ function Q.Clear()
 	end
 end
 
--- the tag for an item tooltip over a marked slot (Tooltips.lua, M.ItemTags)
+-- the tag for an item tooltip over a marked slot (Tooltips/Items.lua, M.ItemTags)
 function Q.TagFor(tip)
 	local ok, owner = pcall(function() return tip and tip.GetOwner and tip:GetOwner() end)
 	local how = ok and type(owner) == "table" and Q.loose[owner] or nil

@@ -12,7 +12,7 @@
 # a check is run, and take both out after it.
 #
 # Only the ids are kept. The game has each spell's name and description, and
-# the Testing page's Record asks it for them (Modules/Tooltips/Tooltips.lua,
+# the Testing page's Record asks it for them (Modules/Tooltips/Spells.lua,
 # M.ClassesRead), so what the spell card reads from each can be checked for
 # every class from one character (Josh 2026-11-16: "Was this only paladin?
 # What about all the other classes?").
@@ -41,7 +41,7 @@ for r in rows("SkillLineAbility"):
 
 out = ["-- Made by scripts/make-class-spells.py on %s. Do not edit by hand." % date.today().isoformat(),
        "-- Every class's spells, by skill line: ids only. For the Testing page's",
-       "-- Record (Modules/Tooltips/Tooltips.lua, M.ClassesRead).",
+       "-- Record (Modules/Tooltips/Spells.lua, M.ClassesRead).",
        "local _, BT = ...", "BT.ClassSpells = {"]
 total = 0
 for line in sorted(spells, key=lambda k: (CLASSES.get(masks.get(k, -1), "~"), lines[k], k)):

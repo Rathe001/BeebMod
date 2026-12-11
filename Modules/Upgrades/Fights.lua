@@ -12,7 +12,8 @@
 -- numbers as the fight began. Set beside what Roles.lua would have said for
 -- the same fight, the guesses show.
 --
--- It only records, into the module's saved table, as `fights` (the last 80). Nothing
+-- It only records, and only with the Testing page's switch on (UP.Recording),
+-- into the module's saved table, as `fights` (the last 80). Nothing
 -- reads it in game yet.
 local _, BT = ...
 BT.Upgrades = BT.Upgrades or {}
@@ -127,7 +128,8 @@ frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 frame:SetScript("OnEvent", function(_, event, _, _, spellID)
 	if event == "PLAYER_REGEN_DISABLED" then
 		-- (any class the model has spells for)
-		if not UP.On() or not (UP.Covers and UP.Covers()) then
+		-- (and not with Resurrection Sickness: a quarter of your damage)
+		if not UP.On() or not UP.Recording() or not (UP.Covers and UP.Covers()) or (Rd.Sick and Rd.Sick()) then
 			return
 		end
 		local ok, s = pcall(Rd.State)

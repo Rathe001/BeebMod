@@ -113,6 +113,9 @@ for _, f in ipairs({ "Core/Init.lua", "Core/Rename.lua", "Core/Cpu.lua", "Core/U
 	-- say in the tooltip, and two of them do that as they load
 	"Core/Tooltip.lua",
 	"Modules/Ledger/Ledger.lua", "Modules/Census/Census.lua", "Modules/Tooltips/Tooltips.lua",
+	-- the rest of the tooltips, in the TOC's order (M.shared, Tooltips.lua)
+	"Modules/Tooltips/Quests.lua", "Modules/Tooltips/Unit.lua", "Modules/Tooltips/Items.lua",
+	"Modules/Tooltips/ItemCard.lua", "Modules/Tooltips/Spells.lua", "Modules/Tooltips/Others.lua",
 	"Modules/Tracker/Quests.lua", "Modules/Tracker/Tracker.lua",
 	-- the Expedition's book and its kill rules: no frames in either
 	"Modules/Expedition/Journal.lua", "Modules/Expedition/Kills.lua" }) do

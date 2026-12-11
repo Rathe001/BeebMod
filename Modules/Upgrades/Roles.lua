@@ -164,6 +164,8 @@ R.SHARE = {
 	righteousnessJudge = 0.429,
 	furyHit = 0.10,
 	furyJudge = 0.429,
+	-- (the table's, on the spells that do its damage: 25912 and its ranks)
+	holyShock = 0.429,
 	-- GUESS: classic's share over the whole 8 seconds. The table has none on
 	-- the spell, and 5 spell power moved its description by 2.
 	consecration = 0.33,
@@ -190,6 +192,11 @@ end
 -- The share is of what the enemy does before anything is taken off. Armor
 -- and avoidance take most of the physical part, so 5% of the whole is about
 -- an eighth of what a tank ends up taking.
+-- MEASURED 2026-12-09, when Josh said casters hit his paladin hardest: in
+-- 116 recorded solo fights (levels 28 to 48, in plate) 12.1% of the damage
+-- that landed on him was a spell or a poison. That is the eighth above, so
+-- the share stays. One caster's fight is far over it and one fighter's far
+-- under; the number is for all of them together.
 R.MAGIC_SHARE = 0.05
 R.RESIST_MOST = 0.75
 function R.Resisted(resist, level)
@@ -207,7 +214,9 @@ end
 --     2026-11-16: "I want to make sure we collect all the subtle
 --     interactions"). Counted when you know the seal: a tank is taken to
 --     have it up.
-function R.Survival(s, kit)
+-- (`taking`: what an enemy's damage does to you, each part by itself, for
+-- R.Survival and for the tiles that show one part of it)
+local function taking(s, kit)
 	-- (a tank's way that is fought in a form: as you would be in it)
 	local _, tank = R.TankSpec(kit)
 	if tank and tank.form then
@@ -221,8 +230,6 @@ function R.Survival(s, kit)
 	local defense = math.max(0, s.defense or 0) * R.PER_DEFENSE
 	local avoided = clamp((s.dodge + s.parry + R.ENEMY_MISS + defense) / 100, 0, 0.9)
 	local crits = 1 + clamp(R.ENEMY_CRIT - defense, 0, R.ENEMY_CRIT) / 100
-	-- the share of an enemy's physical damage that costs you health
-	local physical = (1 - cut) * (1 - avoided) * crits
 	local landed = R.EnemyHit(s.level) * (1 - cut)
 	local taken = landed * (1 - avoided) * crits / R.ENEMY_SWING
 	-- HEALTH PER 5 SECONDS FROM GEAR (Josh 2026-11-16, of Sustaining Ring:
@@ -230,29 +237,62 @@ function R.Survival(s, kit)
 	-- comes back all through a fight, so it is counted as the share of the
 	-- damage taken that it gives back. No shield needed.
 	local back = clamp((s.healthPer5 or 0) / 5 / taken, 0, 0.5)
-	physical = physical * (1 - back)
 	-- and of its magic, by school (see MAGIC IN WHAT A TANK TAKES)
 	local magic = 0
 	for school = 2, 6 do
 		magic = magic + (1 - R.Resisted(s.resist and s.resist[school], s.level)) / 5
 	end
-	local function life(share)
-		return s.health / ((1 - R.MAGIC_SHARE) * share + R.MAGIC_SHARE * magic)
+	local blocked, absorbed = 0, 0
+	if s.shield then
+		blocked = clamp((s.block or 0) / 100, 0, 1) * clamp((s.blockValue or 0) / landed, 0, 1)
+		local fury = kit and kit.seals and kit.seals.fury
+		if fury then
+			local hit = 1 - math.max(0, 5 - s.hit) / 100
+			local swings = hit * (1 + s.haste / 100) / s.weaponSpeed
+			local each = fury.hit + R.SHARE.furyHit * (s.spellDamage[2] - kit.at.spell)
+			local share = fury.absorb and fury.absorb / 100 or R.FURY_ABSORB
+			absorbed = clamp(swings * each * share / taken, 0, 0.5)
+		end
 	end
-	if not s.shield then
-		return life(physical)
-	end
-	local blocked = clamp((s.block or 0) / 100, 0, 1) * clamp((s.blockValue or 0) / landed, 0, 1)
-	local absorbed = 0
-	local fury = kit and kit.seals and kit.seals.fury
-	if fury then
-		local hit = 1 - math.max(0, 5 - s.hit) / 100
-		local swings = hit * (1 + s.haste / 100) / s.weaponSpeed
-		local each = fury.hit + R.SHARE.furyHit * (s.spellDamage[2] - kit.at.spell)
-		local share = fury.absorb and fury.absorb / 100 or R.FURY_ABSORB
-		absorbed = clamp(swings * each * share / taken, 0, 0.5)
-	end
-	return life(physical * (1 - blocked) * (1 - absorbed))
+	return { health = s.health, cut = cut, avoided = avoided, crits = crits, back = back, magic = magic,
+		blocked = blocked, absorbed = absorbed }
+end
+-- the damage it takes to kill you, where `physical` of an enemy's swings
+-- costs you health
+local function life(p, physical)
+	return p.health / ((1 - R.MAGIC_SHARE) * physical + R.MAGIC_SHARE * p.magic)
+end
+function R.Survival(s, kit)
+	local p = taking(s, kit)
+	-- the share of an enemy's physical damage that costs you health
+	-- (block and Seal of Fury's absorb are nothing without a shield)
+	return life(p, (1 - p.cut) * (1 - p.avoided) * p.crits * (1 - p.back) * (1 - p.blocked) * (1 - p.absorbed))
+end
+
+-- THE TANK'S NUMBER IN TWO (Josh 2026-12-11: "Tanks might see effective
+-- health, avoidance, and threat for example", built as tiles of their own
+-- and then, the same day: "I liked the original tiles... we show them when
+-- holding shift"). R.Survival is one number with everything in it. These
+-- two are its halves. With Shift held they are named under the Tank tile
+-- (Tiles.lua), so a tank sees which one a piece moves.
+--   EFFECTIVE HEALTH: the damage it takes to kill you when every swing
+--     lands. Health, armor and resistances are in it, and what comes back
+--     in a fight whatever lands: health per 5 seconds and Seal of Fury's
+--     absorb. Dodge, parry, block and Defense are not.
+--   AVOIDANCE: the percent of an enemy's swing damage that never reaches
+--     you. A miss, a dodge and a parry take a whole swing. A block takes the
+--     part of one your block value covers. Defense takes from the enemy's
+--     crits. It is a share already, so its change is said in points:
+--     15.1 to 15.9 is "+0.8".
+-- Survival is, but for the magic an enemy does, effective health over the
+-- share avoidance leaves.
+function R.EffectiveHealth(s, kit)
+	local p = taking(s, kit)
+	return life(p, (1 - p.cut) * (1 - p.back) * (1 - p.absorbed))
+end
+function R.Avoidance(s, kit)
+	local p = taking(s, kit)
+	return 100 * (1 - (1 - p.avoided) * (1 - p.blocked) * p.crits / (1 + R.ENEMY_CRIT / 100))
 end
 
 -- A HEAL'S CRITS, WITH TALENTS (Josh 2026-11-18: "Let's finish the paladin
@@ -291,7 +331,10 @@ end
 -- and spirit's share for the part of the fight you are not casting.
 -- GUESS: a fifth of the fight is spent not casting.
 R.NOT_CASTING = 0.2
-function R.Sustain(s, kit)
+-- (`R.HealingPerMana`: what a point of mana buys with the heal that gives the
+-- most for it, crits and the mana a crit gives back counted. Named under the
+-- Healer tile with Shift held, since 2026-12-11.)
+function R.HealingPerMana(s, kit)
 	local more = s.healing - kit.at.healing
 	local best = 0
 	for _, h in ipairs(kit.heals or {}) do
@@ -301,7 +344,17 @@ function R.Sustain(s, kit)
 			best = math.max(best, per)
 		end
 	end
-	local mana = s.mana + R.FIGHT_SECONDS * (s.manaPer5 / 5 + R.NOT_CASTING * (s.spiritRegen or 0))
+	return best
+end
+-- A FIGHT'S MANA: your pool, what comes back while casting, and spirit's
+-- share for the part of the fight you are not casting. Named under the
+-- Healer tile with Shift held too.
+function R.FightMana(s)
+	return s.mana + R.FIGHT_SECONDS * (s.manaPer5 / 5 + R.NOT_CASTING * (s.spiritRegen or 0))
+end
+function R.Sustain(s, kit)
+	local best = R.HealingPerMana(s, kit)
+	local mana = R.FightMana(s)
 	-- and no more than there is time to cast
 	local time = R.Healing(s, kit) * R.FIGHT_SECONDS * (1 - R.NOT_CASTING)
 	return math.min(best * mana, time)
@@ -321,7 +374,7 @@ end
 function R.FightHealing(s, kit)
 	local more = s.healing - kit.at.healing
 	local time = R.FIGHT_SECONDS * (1 - R.NOT_CASTING)
-	local mana = s.mana + R.FIGHT_SECONDS * (s.manaPer5 / 5 + R.NOT_CASTING * (s.spiritRegen or 0))
+	local mana = R.FightMana(s)
 	local heals = {}
 	for _, h in ipairs(kit.heals or {}) do
 		local by, chance = healCrits(s, h)
@@ -978,6 +1031,16 @@ local function damage(s, kit, how, crusader, seconds)
 		spells[#spells + 1] = { dps = amount / k.cooldown, mana = k.cost / k.cooldown }
 	end
 
+	-- HOLY SHOCK (Josh 2026-12-09, a shockadin: it was an eighth of his
+	-- damage in a recorded fight and counted for nothing here). A spell on a
+	-- cooldown: its damage with its share of your spell power, when the mana
+	-- is there for it. It can crit, as Judgement can.
+	if kit.holyShock then
+		local k = kit.holyShock
+		local amount = (k.holy + R.SHARE.holyShock * more) * (1 + R.SPELL_CRIT * spellCrit) * spellHit * lifted
+		spells[#spells + 1] = { dps = amount / k.cooldown, mana = k.cost / k.cooldown }
+	end
+
 	local function judge(seal, share)
 		local j = kit.judgement
 		if not (j and seal.judge) then
@@ -1185,6 +1248,7 @@ end
 --           of your heals for the time and the mana there is. No weight is
 --           needed. Without it, sustain, then healing per second.
 R.MIX = { tank = 0.3, dps = 0.25 }
+R.LEAST = 0.0001
 local function mix(a, b, share)
 	if a == nil and b == nil then
 		return nil
@@ -1192,7 +1256,16 @@ local function mix(a, b, share)
 	if b == nil then
 		return a
 	end
-	return (a or 0) * (1 - share) + b * share
+	-- THE SAME STEP BOTH WAYS (Josh 2026-12-11: a sword and shield for a
+	-- two-hander read TANK +88.0%, and the two-hander back read -37.6%, which
+	-- is the way back from +60%). The two changes were added as percents, and
+	-- +127% with -6% does not undo -56% with +6%. So they are multiplied, each
+	-- to its share: going there and coming back are then one step, read from
+	-- each end.
+	-- (a part lost whole would make the product nothing whatever the other
+	-- part did, so it is held a hair above nothing)
+	local x, y = math.max(R.LEAST, 1 + (a or 0) / 100), math.max(R.LEAST, 1 + b / 100)
+	return (x ^ (1 - share) * y ^ share - 1) * 100
 end
 function R.Combine(change)
 	return {

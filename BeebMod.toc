@@ -80,6 +80,12 @@ Modules\Census\Book.lua
 Modules\Census\Demo.lua
 Modules\Tooltips\QuestDropData.lua
 Modules\Tooltips\Tooltips.lua
+Modules\Tooltips\Quests.lua
+Modules\Tooltips\Unit.lua
+Modules\Tooltips\Items.lua
+Modules\Tooltips\ItemCard.lua
+Modules\Tooltips\Spells.lua
+Modules\Tooltips\Others.lua
 Modules\Tracker\Quests.lua
 Modules\Tracker\Tracker.lua
 Modules\Encounter\Data.lua

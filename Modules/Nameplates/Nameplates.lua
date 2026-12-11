@@ -1254,7 +1254,7 @@ function M.PaintTitle(f, src, full)
 	-- dont want the nameplates getting too cluttered"). The insignia is
 	-- gone. A title that is a rank's name ("Corporal", as a battleground
 	-- gives it) is left off too. The rank is a tag on their tooltip
-	-- (Modules/Tooltips/Tooltips.lua, M.RankTag).
+	-- (Modules/Tooltips/Unit.lua, M.RankTag).
 	local pvp = BT.GetModule and BT.GetModule("pvp")
 	if title and pvp and pvp.RankOfTitle and pvp.RankOfTitle(title) then
 		title = nil

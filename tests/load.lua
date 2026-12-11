@@ -14980,6 +14980,79 @@ if ok then
 				for _, msg in ipairs(BT.moduleErrors or {}) do
 					assert(not tostring(msg):find("WriteItemB", 1, true), "the new card wrote without a fault: " .. tostring(msg))
 				end
+				-- WHAT A TILE IS MADE OF, UNDER IT WITH SHIFT HELD (Josh
+				-- 2026-12-11: "I liked the original tiles... make sure all the
+				-- proper variables are being used on the tank/healer/dps tiles?
+				-- And we show them when holding shift")
+				do
+					local UT = BT.Upgrades.Tiles
+					local one = { swap = { slot = 16 }, all = { tank = -40.3, healer = 0, dps = 9.1 },
+						change = { tank = -55, threat = 6.1, effective = -56.2, avoidance = -1.8,
+							healer = 0, perMana = 0, mana = -2.4, dps = 9.3, aoe = 8.4 } }
+					local plain = UT.TilesFor({ one })
+					assert(#plain == 1 and plain[1].head == nil and #plain[1] == 3 and plain[1][1].label == "tank"
+						and plain[1][1].value == "-40.3%" and plain[1][2].label == "healer" and plain[1][2].value == "0.0%"
+						and plain[1][3].label == "DPS" and plain[1][3].value == "+9.1%" and plain[1][1].parts == nil,
+						"Tank, Healer and DPS, one number each, and nothing under them")
+					local held = UT.TilesFor({ one }, true)
+					local function parts(tile)
+						local out = {}
+						for _, p in ipairs(tile.parts) do
+							out[#out + 1] = p[1] .. " " .. p[2]
+						end
+						return table.concat(out, " · ")
+					end
+					assert(parts(held[1][1]) == "effective health -56.2% · avoidance -1.8 · threat +6.1%",
+						"with Shift, the tank's three, avoidance in points: " .. parts(held[1][1]))
+					assert(parts(held[1][2]) == "healing 0.0% · per mana 0.0% · mana -2.4%", "the healer's three: " .. parts(held[1][2]))
+					assert(parts(held[1][3]) == "single +9.3% · AoE +8.4%", "and the two DPS has: " .. parts(held[1][3]))
+					assert(held[1][1].parts[1][3][1] > held[1][1].parts[1][3][2] and held[1][1].parts[3][3][2] > held[1][1].parts[3][3][1],
+						"a loss in red, a gain in green")
+					-- RESURRECTION SICKNESS IS SEEN (Josh 2026-12-11: the tiles
+					-- are worked out on the sheet put back to healthy)
+					do
+						local Rd = BT.Upgrades.Read
+						local hadAuras, hadLock = _G.C_UnitAuras, _G.InCombatLockdown
+						_G.C_UnitAuras = { GetAuraDataByIndex = function(_, i, filter)
+							if filter == "HARMFUL" and i == 1 then return { spellId = 99 } end
+							if filter == "HARMFUL" and i == 2 then return { spellId = 15007, expirationTime = 1e9 } end
+						end }
+						local sick = Rd.Sick()
+						assert(sick and sick.stats == 0.25 and sick.damage == 0.25 and sick.armor == 0.25, "the sickness on you is found")
+						_G.InCombatLockdown = function() return true end
+						_G.C_UnitAuras = { GetAuraDataByIndex = function() error("refused in a fight") end }
+						assert(Rd.Sick() == sick, "in a fight it is remembered, and no aura is asked for")
+						_G.InCombatLockdown = hadLock
+						_G.C_UnitAuras = { GetAuraDataByIndex = function() return nil end }
+						assert(Rd.Sick() == nil, "and gone once it is off you")
+						_G.C_UnitAuras = hadAuras
+					end
+					-- on the card: each part on a line under its own tile, and the
+					-- card wide enough for the longest
+					local keepMore = T.MoreItemCells
+					T.MoreItemCells = function()
+						return { tiles = held }
+					end
+					mod.ComposeItem(tipB, reaper())
+					local words = {}
+					for _, fs in ipairs(mod.ItemBits(tipB).bFs or {}) do
+						if fs._shown ~= false then
+							words[#words + 1] = tostring(fs._text)
+						end
+					end
+					words = table.concat(words, " | ")
+					assert(words:find("-40.3% | TANK", 1, true) and words:find("+9.1% | DPS", 1, true), "the three tiles: " .. words)
+					assert(words:find("effective health ", 1, true) and words:find("avoidance ", 1, true) and words:find("mana ", 1, true)
+						and words:find("AoE ", 1, true), "their parts under them: " .. words)
+					local long = T.Measure("effective health -56.2%", mod.ITEM.FOOT, "text")
+					assert(tipB._minWidth >= math.min(mod.B.CAP, long * 3 + mod.B.TILE_GAP * 2 + mod.ITEM.INSET) - 1,
+						"the card wide enough for the longest line under a tile: " .. tostring(tipB._minWidth))
+					T.MoreItemCells = keepMore
+					mod.ComposeItem(tipB, reaper())
+					for _, msg in ipairs(BT.moduleErrors or {}) do
+						assert(not tostring(msg):find("WriteItemB", 1, true), "the card with tiles wrote without a fault: " .. tostring(msg))
+					end
+				end
 			end
 			mod.TILES_LOOK = false
 			local tip, t = makeTip("RebuiltTip")
@@ -16762,6 +16835,8 @@ if ok then
 				"UI/Dock.lua", "Modules/Ledger/Find.lua",
 				"Modules/Ledger/Tooltip.lua", "Modules/Ledger/Ledger.lua",
 				"Modules/Census/Census.lua", "Modules/Tooltips/Tooltips.lua",
+				"Modules/Tooltips/Quests.lua", "Modules/Tooltips/Unit.lua", "Modules/Tooltips/Items.lua",
+				"Modules/Tooltips/ItemCard.lua", "Modules/Tooltips/Spells.lua", "Modules/Tooltips/Others.lua",
 				"Modules/Tracker/Tracker.lua", "Modules/Bars/Bars.lua",
 				"Modules/Micro/Micro.lua",
 				"Modules/Chat/Chat.lua",

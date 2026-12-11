@@ -273,13 +273,84 @@ function M.Swap(now, rates, worn, new, weapons)
 		local restMax = was and (now.damageMax / lift - was.max - share) or 0
 		local newShare = after.attackPower / M.AP_PER_DPS * will.speed
 		local new = weapons.lift or lift
+		-- LESS THAN THE WEAPON AND ATTACK POWER GIVE (Josh 2026-12-11, with
+		-- Resurrection Sickness: a two-hander for a sword and shield read
+		-- DPS -73.2%). The sickness takes 75% off your damage, so the sheet
+		-- said about 39 to 53 a hit where the axe and attack power give 156
+		-- to 212. The 117 missing was kept as an amount and taken off the
+		-- sword's 56 to 76, which left a swing of less than nothing. Nothing
+		-- takes a set amount off a swing. What is missing is a share, so the
+		-- new weapon loses the same share.
+		local scale = 1
+		-- (not in a druid's form: the swing on the sheet is the paws', which
+		-- has nothing to do with the weapon worn)
+		if was and not now.form and restMin + restMax < 0 then
+			local whole = was.min + was.max + 2 * share
+			scale = whole > 0 and math.max(0, (now.damageMin + now.damageMax) / lift / whole) or 1
+			restMin, restMax = 0, 0
+		end
 		after.weaponSpeed = will.speed
 		-- and its chance on hit, if it has one, in place of the worn one's
 		after.proc = will.proc
-		after.damageMin = (will.min + newShare + restMin) * new
-		after.damageMax = (will.max + newShare + restMax) * new
+		after.damageMin = (will.min + newShare + restMin) * new * scale
+		after.damageMax = (will.max + newShare + restMax) * new * scale
 		after.weaponLift = new
 	end
 
 	return after, d
+end
+
+-- RESURRECTION SICKNESS, UNDONE (Josh 2026-12-11: "What if we just use a 75%
+-- reduction on the comparison if player has res sickness?"). The sickness
+-- takes 75% off your five stats, your damage, your armor and resistances. It
+-- takes nothing off a piece's spell power, crit or health. So the tiles cannot
+-- be made right by one percent at the end. The sheet is put back to what it
+-- is without the sickness, and the comparison is made on that:
+--   the swing, armor and resistances, each over what is left of it;
+--   the stats, by the three quarters missing, through the same sums a piece's
+--   stats go through (attack power, crit, health, mana, dodge, the swing).
+-- `cut`: what is left of each, { stats, damage, armor } (0.25 for 75% off).
+-- `damageCut` on the answer: Read.lua puts the damage in spell descriptions
+-- back by it (Rd.Uncut).
+M.FIRST_POINTS = 20
+function M.Healthy(now, rates, cut)
+	local s = copy(now)
+	local stats, damage, armor = cut.stats or 1, cut.damage or 1, cut.armor or 1
+	if stats <= 0 or damage <= 0 or armor <= 0 then
+		return now
+	end
+	for _, key in ipairs({ "damageMin", "damageMax", "offMin", "offMax", "rangedMin", "rangedMax" }) do
+		if s[key] then
+			s[key] = s[key] / damage
+		end
+	end
+	s.armor = s.armor / armor
+	for school, v in pairs(s.resist or {}) do
+		s.resist[school] = v / armor
+	end
+	local back = {}
+	for key, stat in pairs(PRIMARY) do
+		back[key] = (now[stat] or 0) * (1 / stats - 1)
+	end
+	-- (your talents' percents are in the stats already)
+	local plain = {}
+	for k, v in pairs(rates) do
+		plain[k] = v
+	end
+	plain.multiplier = nil
+	local after = M.Swap(s, plain, nil, back)
+	-- THE FIRST 20 POINTS of stamina and of intellect give 1 health and 1
+	-- mana each (GUESS: the original game's rule), and the sums above count
+	-- every point at the full rate. Where the sickness took a stat under 20,
+	-- the points from there up to 20 are put back at 1.
+	local function firsts(stat, rate)
+		local low, high = now[stat] or 0, math.min(after[stat] or 0, M.FIRST_POINTS)
+		return high > low and rate and rate > 1 and (high - low) * (rate - 1) or 0
+	end
+	after.health = after.health - firsts("stamina", rates.healthPerStamina)
+	after.mana = after.mana - firsts("intellect", rates.manaPerIntellect)
+	-- LEFT AS THE SICK SHEET HAS IT: mana per 5 while casting, where a talent
+	-- gives a share of spirit's (the game does not say the share).
+	after.damageCut = damage
+	return after
 end

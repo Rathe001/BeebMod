@@ -3,6 +3,31 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Shift names what is in each gear tile.** Hold Shift on a piece of gear
+  to see the parts of each number. Tank shows effective health, avoidance
+  and threat. Healer shows healing, healing per mana and mana. DPS shows
+  single and AoE. Avoidance is in points, the rest in percent. The card
+  widens to fit the lines.
+- **A swap and its reverse now agree.** A sword and shield in place of a
+  two-hander could read Tank +88%, and the two-hander back read -38%,
+  which is the way back from +60%. A tile's two parts are now multiplied
+  instead of added, so both directions describe the same step. Small
+  changes barely move.
+- **Gear tiles with Resurrection Sickness.** The sickness takes 75% off
+  your stats, damage, armor and resistances, and the tiles were worked
+  out on those. A two-hander could read DPS +46% where it is worth +8%.
+  The tiles are now worked out as if you were well.
+- **Holy Shock counts in the DPS tile** for a paladin who knows it.
+- **Enchants on a piece count.** Armor, stats and spell power from an
+  enchant are part of what the piece is worth, on the worn piece and on
+  the one you point at.
+- **Gear tiles follow a talent change** without a reload.
+- **Upgrades records are off unless you turn them on.** Fights and gear
+  changes are saved only with "Upgrades records" on, on the Testing page.
+  With it off, they are dropped when you log out.
+
 ## 1.29.1
 
 - **The health line stays while a tooltip fades.** The health line on an

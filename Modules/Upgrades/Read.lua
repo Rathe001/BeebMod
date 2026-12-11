@@ -26,6 +26,24 @@ function UP.DB()
 	return BeebModDB.upgrades
 end
 
+-- WHAT IS WRITTEN DOWN FOR CHECKING THE MATH, AND ONLY WHEN ASKED (Josh
+-- 2026-12-10). Your fights (Fights.lua), each gear change set against what
+-- the math expected, and each item that got no numbers (Tiles.lua) were saved
+-- for every player, and only read from Josh's own file. No number on a
+-- tooltip comes from them: two players with the same character see the same.
+-- They are kept now only with the Testing page's switch on. With it off,
+-- what was kept is dropped when you log out.
+function UP.Recording()
+	return UP.DB().record == true
+end
+function UP.SetRecording(on)
+	UP.DB().record = on and true or nil
+end
+function UP.DropRecords()
+	local db = UP.DB()
+	db.fights, db.checks, db.missed = nil, nil, nil
+end
+
 local Rd = {}
 UP.Read = Rd
 
@@ -93,9 +111,15 @@ end
 -- are next seen out of one and back in.
 -- (the game's form numbers: cat 1, bear 5, dire bear 8)
 Rd.FORMS = { [1] = "cat", [5] = "bear", [8] = "bear" }
-function Rd.Forms(s, db)
+-- NOTHING IS KEPT WITH RESURRECTION SICKNESS (`sick`, 2026-12-11). The sheet
+-- is a quarter of itself then, and a form kept from it would stay wrong
+-- after the sickness ends. What was kept while well is used.
+function Rd.Forms(s, db, sick)
 	db.forms = type(db.forms) == "table" and db.forms.level == s.level and db.forms or { level = s.level, seen = {} }
 	local kept = db.forms
+	if sick then
+		return kept.seen
+	end
 	if not s.form then
 		kept.base = { ap = s.attackPower, crit = s.crit, armor = s.armor, health = s.health }
 	-- (health asked for on both sides: Josh's error of 2026-12-02, a bear at
@@ -166,6 +190,13 @@ function Rd.State()
 		if not s[name] then
 			return nil
 		end
+	end
+	-- NOTHING READ YET (Josh's gear changes, 2026-12-10 18:29, leaving a
+	-- battleground: the "before" had no strength, no health and no gear, and
+	-- fifteen pieces were then "put on"). While a loading screen is up the
+	-- game answers every total with 0. No character has 0 stamina.
+	if s.stamina <= 0 then
+		return nil
 	end
 	local base, up, down = UnitAttackPower("player")
 	local _, armor = UnitArmor("player")
@@ -273,7 +304,7 @@ function Rd.State()
 	-- (health is read before the forms, which keep it: see Rd.Forms)
 	s.health = num(UnitHealthMax("player"))
 	-- a druid's forms, kept from when each was last seen (Rd.Forms)
-	s.forms = Rd.Forms(s, UP.DB())
+	s.forms = Rd.Forms(s, UP.DB(), Rd.Sick and Rd.Sick())
 	-- A RANGED WEAPON, as the game shows it: its speed with a quiver's haste
 	-- in, its damage with attack power and ammunition in. And the weapon's
 	-- own speed from its tooltip, which is what attack power is counted by.
@@ -613,6 +644,14 @@ local ROLES = {
 				share = entry.share }
 		end
 	end,
+	-- "Blasts the target with Holy energy, causing 204 to 220 Holy damage to
+	-- an enemy, or 204 to 220 healing to an ally."
+	holyShock = function(kit, id, v)
+		local seconds = cooldown(id)
+		if v.holy and seconds then
+			kit.holyShock = { holy = v.holy, cost = cost(id), cooldown = seconds }
+		end
+	end,
 	judgement = function(kit, id)
 		local seconds = cooldown(id)
 		if seconds then
@@ -931,6 +970,62 @@ Rd.GEAR_TALENTS = {
 	[16253] = { block = 2 }, [16298] = { block = 2 }, [16299] = { block = 2 }, [16300] = { block = 2 }, [16301] = { block = 2 },
 	[12163] = { hands = "twoHand" }, [20111] = { hands = "twoHand", holy = true }, [20196] = { hands = "oneHand" },
 }
+-- RESURRECTION SICKNESS (Josh 2026-12-11; Math.lua, M.Healthy). The game's
+-- table for spell 15007: all attributes, all damage caused, armor and
+-- resistance, each less 75%. `Rd.SICK` is what is left of each.
+-- Auras cannot be read in a fight, so when it ends is kept from the last
+-- time it was seen.
+Rd.SICKNESS = 15007
+Rd.SICK = { stats = 0.25, damage = 0.25, armor = 0.25 }
+local sickUntil = nil
+function Rd.Sick()
+	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	if not get then
+		return nil
+	end
+	local t = GetTime and GetTime() or 0
+	if InCombatLockdown and InCombatLockdown() then
+		return sickUntil and t < sickUntil and Rd.SICK or nil
+	end
+	sickUntil = nil
+	for i = 1, 40 do
+		local ok, aura = pcall(get, "player", i, "HARMFUL")
+		if not ok or type(aura) ~= "table" then
+			break
+		end
+		local id = aura.spellId
+		if type(id) == "number" and not secret(id) and id == Rd.SICKNESS then
+			local ends = aura.expirationTime
+			sickUntil = type(ends) == "number" and not secret(ends) and ends > t and ends or t + 600
+			return Rd.SICK
+		end
+	end
+	return nil
+end
+-- THE DAMAGE A DESCRIPTION SAYS IS CUT TOO (his saved Holy Strike, read with
+-- the sickness: "plus 11.5" at level 49, where level 28 said 19.5). The
+-- numbers that are damage are put back; a percent, a cost, seconds and a heal
+-- are left. `v`: Rd.Planned's; `is`: what the spell is to the model.
+-- (The words, checked against every class's list in the generator, review
+-- 2026-12-11: hit, add, dot, tick, and a finisher's p and r are damage for
+-- each class that has them. `holy` is damage for two spells and a percent
+-- or a debuff's amount for the others. Seen in game for the paladin only.)
+local DAMAGE_WORDS = { hit = true, dot = true, tick = true, add = true, judge = true, low = true, high = true,
+	first = true, second = true, p1 = true, p2 = true, p3 = true, p4 = true, p5 = true,
+	r1 = true, r2 = true, r3 = true, r4 = true, r5 = true }
+local HOLY_IS_DAMAGE = { holyStrike = true, holyShock = true }
+function Rd.Uncut(v, is, left)
+	if not (v and left and left > 0 and left ~= 1) then
+		return v
+	end
+	for word, amount in pairs(v) do
+		if DAMAGE_WORDS[word] or (word == "holy" and HOLY_IS_DAMAGE[is]) then
+			v[word] = amount / left
+		end
+	end
+	return v
+end
+
 -- Returns { armor = percent, block = percent, twoHand = { pct, holy },
 -- oneHand = { pct } }, each only where you have the talent.
 -- `known(id)`, `describe(id)`: the game's calls, handed in.
@@ -1105,6 +1200,8 @@ function Rd.Kit(s)
 			return
 		end
 		local v = Rd.Planned(entry.read, words(id))
+		-- (with Resurrection Sickness: Rd.Uncut)
+		Rd.Uncut(v, entry.is, s.damageCut)
 		if not v then
 			kit.unread = kit.unread or {}
 			kit.unread[#kit.unread + 1] = id
@@ -1174,6 +1271,16 @@ local function shape(key, fallback)
 end
 Rd.Shape = shape
 
+-- what the enchantment on a piece gives, as stats (see Rd.ItemStats)
+function Rd.EnchantStats(link, data)
+	if type(link) ~= "string" or secret(link) then
+		return {}
+	end
+	local enchant = tonumber(link:match("item:%d+:(%d+)"))
+	local gives = enchant and type(data) == "table" and type(data.enchantStats) == "table" and data.enchantStats[enchant]
+	return type(gives) == "table" and gives or {}
+end
+
 function Rd.ItemStats(link)
 	local stats = link and C_Item and C_Item.GetItemStats and C_Item.GetItemStats(link)
 	if type(stats) ~= "table" then
@@ -1184,6 +1291,16 @@ function Rd.ItemStats(link)
 		if type(k) == "string" and num(v) then
 			out[k] = v
 		end
+	end
+	-- AN ENCHANTMENT ON THE PIECE is not among its stats either (Josh's gear
+	-- changes, 2026-12-07: leggings with "Spell Power +4 and Armor +24" on
+	-- them came off, and the game took 4 spell power and 24 armor more than
+	-- was expected). So a piece you had enchanted was priced as if it were
+	-- bare, and a new one without the enchantment looked better beside it
+	-- than it is. The enchantment's id is the second number in the link.
+	-- What each one gives is in SpellData.enchantStats, from the game's table.
+	for k, v in pairs(Rd.EnchantStats(link, UP.SpellData)) do
+		out[k] = (out[k] or 0) + v
 	end
 	-- A SHIELD'S BLOCK is not among its stats (probe, 2026-11-16: a shield
 	-- whose tooltip says "11 Block" listed armor, stamina and intellect

@@ -11,6 +11,14 @@
 -- A RING OR TRINKET has two pieces it could replace, and gets a row of cells
 -- for each.
 --
+-- WHAT IS IN A TILE, WITH SHIFT HELD (Josh 2026-12-11, after a day with a
+-- paladin's tiles as three for the spec, "effective health, avoidance, and
+-- threat" for a tank: "I liked the original tiles. Maybe instead of separate
+-- tiles, we should just make sure all the proper variables are being used on
+-- the tank/healer/dps tiles? And we show them when holding shift"). The
+-- three tiles are Tank, Healer and DPS for every class again. With Shift
+-- held, what each is made of is named under it (PARTS, below).
+--
 -- AND IT CHECKS ITSELF. Every time you really change a piece, the totals the
 -- math expected are compared with what the game then reports, and a miss is
 -- kept in the module's saved table, as `checks`. Nothing is said in chat.
@@ -84,28 +92,46 @@ local function now()
 	if not s then
 		return nil
 	end
-	seen = { state = s, rates = Rd.Rates(s), kit = Rd.Kit(s) }
+	local rates = Rd.Rates(s)
+	-- (with Resurrection Sickness the sheet is put back first: M.Healthy)
+	local sick = Rd.Sick()
+	if sick then
+		s = M.Healthy(s, rates, sick)
+	end
+	seen = { state = s, rates = rates, kit = Rd.Kit(s) }
 	seenAt = t
 	return seen
 end
 
--- each role's first profile under its own name, its second under SECOND's
-local SECOND = { tank = "threat", healer = "sustain", dps = "aoe" }
-local SECOND_WORDS = { threat = "threat", sustain = "sustain", aoe = "AoE" }
--- and what the first is called beside it, with Shift held
-local FIRST_WORDS = { tank = "survival", healer = "output", dps = "single" }
+-- WHAT EACH TILE IS MADE OF, named under it with Shift held: { words, the
+-- sum's key in `price` }. `points`: the sum is a percent already, and its
+-- change is said in points.
+--   Tank:   effective health and avoidance are the two halves of survival
+--           (Roles.lua, THE TANK'S NUMBER IN TWO), and threat.
+--   Healer: healing a second, what a point of mana buys, and a fight's mana.
+--   DPS:    one enemy, and four.
+local PARTS = {
+	tank = { { "effective health", "effective" }, { "avoidance", "avoidance", points = true }, { "threat", "threat" } },
+	healer = { { "healing", "healer" }, { "per mana", "perMana" }, { "mana", "mana" } },
+	dps = { { "single", "dps" }, { "AoE", "aoe" } },
+}
+local POINTS = { avoidance = true }
 
 local function price(s, kit)
 	return {
 		tank = R.Survival(s, kit), healer = R.Healing(s, kit), dps = R.Damage(s, kit),
 		threat = R.Threat(s, kit), sustain = R.Sustain(s, kit), fight = R.FightHealing(s, kit),
 		aoe = R.Damage(s, kit, { enemies = R.AoeEnemies(kit) }),
+		-- (what Shift names under the tiles, and no tile's own number)
+		effective = R.EffectiveHealth(s, kit), avoidance = R.Avoidance(s, kit),
+		perMana = R.HealingPerMana(s, kit), mana = R.FightMana(s),
 	}
 end
 
 -- THE CHANGE PER ROLE FOR THIS ITEM, in percent, for each piece it could
 -- replace: one for most slots, two for a ring or a trinket. Each is
--- { swap, change = { tank, healer, dps, threat, sustain, aoe }, seal }.
+-- { swap, change = { tank, healer, dps, threat, sustain, aoe, and Shift's
+-- parts }, seal }. Avoidance's change is in points (POINTS).
 function T.Compare(link)
 	local n = now()
 	if not n then
@@ -152,7 +178,11 @@ function T.Compare(link)
 		local worth = price(after, n.kit)
 		local change = {}
 		for key, was in pairs(before) do
-			change[key] = R.Change(was, worth[key])
+			if POINTS[key] then
+				change[key] = worth[key] and worth[key] - was or nil
+			else
+				change[key] = R.Change(was, worth[key])
+			end
 		end
 		-- `all` is the one number a role (R.Combine); `change` its parts
 		-- WHAT THE NUMBERS LEAVE OUT, SAID OVER THE TILES (Josh 2026-11-17:
@@ -213,16 +243,17 @@ end
 -- option B"): the same numbers as tiles, and the Shift breakdown as a grid
 -- whose three columns are the three roles.
 local UP_INK, DOWN_INK, FLAT_INK = { 0.44, 0.86, 0.55 }, { 1, 0.54, 0.40 }, { 0.60, 0.65, 0.63 }
-local function figure(v)
+-- (`points`: a change said in points, with no percent sign)
+local function figure(v, points)
 	if not v or math.abs(v) < 0.05 then
-		return "0.0%", FLAT_INK
+		return points and "0.0" or "0.0%", FLAT_INK
 	end
-	return ("%+.1f%%"):format(v), v < 0 and DOWN_INK or UP_INK
+	return (points and "%+.1f" or "%+.1f%%"):format(v), v < 0 and DOWN_INK or UP_INK
 end
 
 -- A row of three tiles for each piece the item could replace, headed by
 -- that piece's name where there are two. A tile is the role's one number
--- (R.Combine). With Shift held its two parts are named under it.
+-- (R.Combine). With Shift held what it is made of is named under it (PARTS).
 function T.TilesFor(found, shift)
 	local groups = {}
 	for _, one in ipairs(found) do
@@ -241,14 +272,14 @@ function T.TilesFor(found, shift)
 			group.head = group.head and (group.head .. " · " .. one.note) or one.note
 		end
 		for _, role in ipairs(ROLES) do
-			local first, second = role[1], SECOND[role[1]]
-			local value, rgb = figure((one.all or R.Combine(one.change))[first])
+			local value, rgb = figure((one.all or R.Combine(one.change))[role[1]])
 			local tile = { value = value, rgb = rgb, label = role[2] }
 			if shift then
 				tile.parts = {}
-				for _, part in ipairs({ { FIRST_WORDS[first], one.change[first] }, { SECOND_WORDS[second], one.change[second] } }) do
-					if part[2] then
-						local text, ink = figure(part[2])
+				for _, part in ipairs(PARTS[role[1]]) do
+					local v = one.change[part[2]]
+					if v then
+						local text, ink = figure(v, part.points)
 						tile.parts[#tile.parts + 1] = { part[1], text, ink }
 					end
 				end
@@ -283,13 +314,20 @@ local changed = true
 local stale = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "UNIT_AURA", "UNIT_STATS",
 	"UNIT_ATTACK_POWER", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS",
-	"SPELLS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD" }) do
+	"SPELLS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE" }) do
 	pcall(stale.RegisterEvent, stale, event)
 end
 stale:SetScript("OnEvent", function(_, _, unit)
 	if unit == nil or unit == "player" or type(unit) ~= "string" then
 		kept = {}
 		changed = true
+		-- RESURRECTION SICKNESS IS READ AS IT COMES (review 2026-12-11). An
+		-- aura cannot be read in a fight, so Rd.Sick answers there from when
+		-- it last saw the sickness. Attacked before anything had asked, it
+		-- had seen nothing, and the tiles stood on the sick sheet.
+		if not (InCombatLockdown and InCombatLockdown()) then
+			pcall(Rd.Sick)
+		end
 	end
 end)
 
@@ -304,8 +342,29 @@ local function missed(l, why)
 	local ok, held = pcall(Rd.Held)
 	T.missed = { link = l, why = why, held = ok and held or "?", at = date and date("%H:%M:%S") or "?",
 		fight = InCombatLockdown and InCombatLockdown() and true or false }
+	-- KEPT IN THE SAVED FILE TOO (Josh 2026-12-10, a shield in a battleground
+	-- again: "Comparison isnt always showing"). What loaded has only the last
+	-- one and loses it at a reload. The last T.MISSES are saved, each once: the
+	-- game writes a tooltip several times a second.
+	local okD, db = pcall(UP.DB)
+	if okD and type(db) == "table" and db.record == true then
+		db.missed = type(db.missed) == "table" and db.missed or {}
+		local last = db.missed[#db.missed]
+		if not (last and last.link == l and last.why == why) then
+			local okP, partner, hand = pcall(Rd.Partner, l)
+			local okI, _, kind = pcall(GetInstanceInfo)
+			table.insert(db.missed, { link = l, why = why, held = T.missed.held, fight = T.missed.fight,
+				at = date and date("%Y-%m-%d %H:%M:%S") or "?", partner = okP and partner or nil, hand = okP and hand or nil,
+				main = GetInventoryItemLink("player", 16), off = GetInventoryItemLink("player", 17),
+				dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false, instance = okI and kind or nil })
+			while #db.missed > T.MISSES do
+				table.remove(db.missed, 1)
+			end
+		end
+	end
 	return nil
 end
+T.MISSES = 20
 
 function Mod.Status()
 	local m = T.missed
@@ -391,7 +450,7 @@ function T.Cells(tip, data, shopping)
 	local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
 	-- NO TABLE OF STATS UNDER THE TILES (Josh 2026-11-16: "The "where it comes
 	-- from" section on shift is confusing to me... I think we could probably
-	-- just remove that?"). Shift names each tile's two parts and no more.
+	-- just remove that?"). Shift names each tile's parts and no more.
 	cells.tiles = T.TilesFor(found, shift)
 	return cells
 end
@@ -581,8 +640,11 @@ local function links()
 end
 
 local function remember()
-	-- (only where the tiles show: on, and a class the model covers)
-	if not UP.On() or not covered() then
+	-- (only where the tiles show: on, and a class the model covers; and
+	-- only while the check is kept, UP.Recording)
+	-- (nor with Resurrection Sickness: the sheet is a quarter of itself, and
+	-- a gear change read across its end is a miss of four times)
+	if not UP.On() or not UP.Recording() or not covered() or Rd.Sick() then
 		last = nil
 		return
 	end
@@ -592,13 +654,20 @@ end
 
 local function check()
 	seen = nil
-	if not UP.On() then
+	if not UP.On() or not UP.Recording() then
 		last = nil
 		return
 	end
 	local was = last
 	remember()
 	if not (was and last) then
+		return
+	end
+	-- A NEW LEVEL IS NOT A SWAP (Josh's gear changes, 2026-12-04 20:38: at
+	-- level 20 eleven pieces "changed" and health was 315 out). A link has
+	-- your level in it, so every link is another at a new level, and the
+	-- level's own stats were set down to the gear.
+	if was.state.level ~= last.state.level then
 		return
 	end
 	local expected, changed = was.state, {}
@@ -650,8 +719,14 @@ local waiting = false
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+f:RegisterEvent("PLAYER_LOGOUT")
 f:SetScript("OnEvent", function(_, event)
-	if event == "PLAYER_LOGIN" then
+	if event == "PLAYER_LOGOUT" then
+		-- (not kept unless asked for: UP.Recording, Read.lua)
+		if not UP.Recording() then
+			UP.DropRecords()
+		end
+	elseif event == "PLAYER_LOGIN" then
 		C_Timer.After(4, remember)
 		-- the probe's records, from before the math was written: dropped
 		UP.DB().probe = nil
@@ -666,7 +741,7 @@ f:SetScript("OnEvent", function(_, event)
 		-- events that empty the kept answers (`stale`) are the same ones
 		-- that can move a total, so the read waits for one of them.
 		C_Timer.NewTicker(1, function()
-			if waiting or not changed or not UP.On() then
+			if waiting or not changed or not UP.On() or not UP.Recording() then
 				return
 			end
 			if not last then

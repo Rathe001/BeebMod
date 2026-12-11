@@ -67,6 +67,9 @@ MODEL = {
     "PALADIN": {
         "Holy Strike": ("holyStrike", ["percent", "holy"]),
         "Judgement": ("judgement", []),
+        # ("...causing 204 to 220 Holy damage to an enemy, or 204 to 220
+        # healing to an ally": Josh's shockadin, 2026-12-09)
+        "Holy Shock": ("holyShock", ["holy", "heal"]),
         # ("The first 4 enemies who enter the area will take an additional...")
         "Consecration": ("consecration", ["first", "cap", "second"]),
         "Righteous Fury": ("righteousFury", ["all", "holy"]),
@@ -525,7 +528,9 @@ for cls, model in MODEL.items():
         # with the highest, whatever order the spellbook lists them in
         if spell in levels:
             bits.append("lvl = %d" % int(levels[spell]["SpellLevel"]))
-        if share(spell) > 0 and entry[0] not in ("ability", "rage", "mana", "tap"):
+        # (Holy Shock's own row has 1.0 on an effect that does nothing; its
+        # damage is another spell's, 25912, at 0.429, which Roles.lua has)
+        if share(spell) > 0 and entry[0] not in ("ability", "rage", "mana", "tap", "holyShock"):
             bits.append("share = %s" % share(spell))
         # a heal's own amount before any healing power, and the levels it
         # grows over: what is left of its description's amount is healing
@@ -949,6 +954,51 @@ ids = sorted(partly)
 for i in range(0, len(ids), 12):
     out.append("\t\t" + " ".join("[%d]=1," % x for x in ids[i:i + 12]))
 out.append("\t},")
+
+# ------------------------------------------- an enchantment put on a piece
+# (2026-12-10, from Josh's gear changes: leggings with "Spell Power +4 and
+# Armor +24" on them came off, and the game took 4 spell power and 24 armor
+# more than the math expected. C_Item.GetItemStats leaves an enchantment
+# out.) An enchantment's row has up to three effects:
+#   4  armor or a resistance to magic: the school, the amount
+#   5  a stat: the game's number for it, the amount
+#   3  a spell worn while the piece is: priced where it is plainly a stat
+# Anything else (a chance on hit, a "Use:", more weapon damage) is left out,
+# and so is a weapon's temporary enchantment, which is in `enchants` above.
+ENCHANT_STAT = {3: "ITEM_MOD_AGILITY_SHORT", 4: "ITEM_MOD_STRENGTH_SHORT", 5: "ITEM_MOD_INTELLECT_SHORT",
+                6: "ITEM_MOD_SPIRIT_SHORT", 7: "ITEM_MOD_STAMINA_SHORT", 12: "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT",
+                13: "ITEM_MOD_DODGE_RATING_SHORT", 15: "ITEM_MOD_BLOCK_RATING_SHORT", 31: "ITEM_MOD_HIT_RATING_SHORT",
+                32: "ITEM_MOD_CRIT_RATING_SHORT", 36: "ITEM_MOD_HASTE_RATING_SHORT", 38: "ITEM_MOD_ATTACK_POWER_SHORT",
+                41: "ITEM_MOD_SPELL_HEALING_DONE_SHORT", 42: "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT",
+                43: "ITEM_MOD_MANA_REGENERATION_SHORT", 45: "ITEM_MOD_SPELL_POWER_SHORT",
+                51: "RESISTANCE2_NAME", 84: "ITEM_MOD_HOLY_DAMAGE_DONE_SHORT", 85: "ITEM_MOD_FIRE_DAMAGE_DONE_SHORT",
+                86: "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT", 87: "ITEM_MOD_FROST_DAMAGE_DONE_SHORT",
+                88: "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT", 89: "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT"}
+out += ["\t-- an enchantment put on a piece -> what it gives, as stats (the id is the second number in the item's link)",
+        "\tenchantStats = {"]
+enchant_stats = 0
+for r in sorted(rows("SpellItemEnchantment"), key=lambda r: int(r["ID"])):
+    # (a temporary one runs out: Duration is its seconds)
+    if float(r["Duration"]) > 0:
+        continue
+    found = {}
+    for i in range(3):
+        effect, amount, arg = r["Effect_%d" % i], float(r["EffectPointsMin_%d" % i]), int(r["EffectArg_%d" % i])
+        if effect == "4" and amount > 0 and arg in (0, 2, 3, 4, 5, 6):
+            key = "RESISTANCE%d_NAME" % arg
+            found[key] = found.get(key, 0) + amount
+        elif effect == "5" and amount > 0 and arg in ENCHANT_STAT:
+            found[ENCHANT_STAT[arg]] = found.get(ENCHANT_STAT[arg], 0) + amount
+        elif effect == "3" and arg in effects:
+            stats, whole = as_stats(arg)
+            if whole:
+                for k, v in stats.items():
+                    found[k] = found.get(k, 0) + v
+    if found:
+        enchant_stats += 1
+        out.append("\t\t[%s] = %s, -- %s" % (r["ID"], lua_stats(found), r["Name_lang"]))
+out.append("\t},")
+print(enchant_stats, "enchantments priced")
 
 # ------------------------------------------------------------------- sets
 bonuses = {}

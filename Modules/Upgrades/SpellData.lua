@@ -1,4 +1,4 @@
--- Made by scripts/make-upgrade-spells.py on 2026-12-08 from the game's tables
+-- Made by scripts/make-upgrade-spells.py on 2026-12-10 from the game's tables
 -- (wago.tools, product wowf). Do not edit by hand: run the script again.
 local _, BT = ...
 BT.Upgrades = BT.Upgrades or {}
@@ -42,6 +42,10 @@ BT.Upgrades.SpellData = {
 			[1313350] = { is = "heal:holyLight", lvl = 46, share = 0.714, base = 1, per = 0, from = 46, to = 51, read = "amount" }, -- Holy Light
 			[1313351] = { is = "heal:holyLight", lvl = 54, share = 0.714, base = 1, per = 0, from = 54, to = 59, read = "amount" }, -- Holy Light
 			[1313352] = { is = "heal:holyLight", lvl = 50, share = 0.714, base = 1, per = 0, from = 60, to = 65, read = "amount" }, -- Holy Light
+			[20473] = { is = "holyShock", lvl = 40, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
+			[20929] = { is = "holyShock", lvl = 48, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
+			[20930] = { is = "holyShock", lvl = 56, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
+			[1311606] = { is = "holyShock", lvl = 30, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
 			[678] = { is = "holyStrike", lvl = 12, share = 0.429, read = "percent holy holy" }, -- Holy Strike
 			[679] = { is = "holyStrike", lvl = 6, share = 0.429, read = "percent holy holy" }, -- Holy Strike
 			[680] = { is = "holyStrike", lvl = 28, share = 0.429, read = "percent holy holy" }, -- Holy Strike
@@ -347,9 +351,9 @@ BT.Upgrades.SpellData = {
 			[1310687] = { is = "ability", lvl = 40, key = "snipershot", cost = 365, cd = 15, ranged = true, weapon = "plain", read = "add - - -" }, -- Sniper Shot
 			[1310785] = { is = "ability", lvl = 48, key = "snipershot", cost = 365, cd = 15, ranged = true, weapon = "plain", read = "add - - -" }, -- Sniper Shot
 			[1310786] = { is = "ability", lvl = 58, key = "snipershot", cost = 365, cd = 15, ranged = true, weapon = "plain", read = "add - - -" }, -- Sniper Shot
-			[1510] = { is = "ability", lvl = 40, key = "volley", cost = 350, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
-			[14294] = { is = "ability", lvl = 50, key = "volley", cost = 420, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
-			[14295] = { is = "ability", lvl = 58, key = "volley", cost = 490, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
+			[1510] = { is = "ability", lvl = 40, key = "volley", cost = 350, cd = 30, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
+			[14294] = { is = "ability", lvl = 50, key = "volley", cost = 420, cd = 30, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
+			[14295] = { is = "ability", lvl = 58, key = "volley", cost = 490, cd = 30, spell = 7, secs = 6, aoe = true, channel = true, ranged = true, read = "tick - - -" }, -- Volley
 		},
 		WARLOCK = {
 			[980] = { is = "ability", lvl = 8, key = "baneofagony", cost = 25, spell = 6, dshare = 1.596, secs = 24, lasts = true, pet = true, read = "dot -" }, -- Bane of Agony
@@ -706,29 +710,29 @@ BT.Upgrades.SpellData = {
 		[3] = { kind = "flame", low = 8.3, high = 28.64 }, -- Flametongue 3
 		[4] = { kind = "flame", low = 5.22, high = 19.16 }, -- Flametongue 2
 		[5] = { kind = "flame", low = 3.23, high = 13.04 }, -- Flametongue 1
-		[7] = { kind = "dot", chance = 30, tick = 6, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison
-		[8] = { kind = "dot", chance = 30, tick = 9, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison II
+		[7] = { kind = "dot", chance = 30, tick = 8, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison
+		[8] = { kind = "dot", chance = 30, tick = 12, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison II
 		[25] = { kind = "hit", chance = 15, hit = 52 }, -- Shadow Oil
 		[26] = { kind = "hit", chance = 10, hit = 33 }, -- Frost Oil
 		[36] = { kind = "hit", chance = 15, hit = 11 }, -- Enchant: Fiery Blaze
 		[42] = { kind = "hit", chance = 10, hit = 25 }, -- Poison (Instant 20)
 		[283] = { kind = "windfury", chance = 20, attacks = 2, ap = 46 }, -- Windfury 1
 		[284] = { kind = "windfury", chance = 20, attacks = 2, ap = 46 }, -- Windfury 2
-		[323] = { kind = "hit", chance = 20, hit = 15 }, -- Instant Poison
-		[324] = { kind = "hit", chance = 20, hit = 23 }, -- Instant Poison II
-		[325] = { kind = "hit", chance = 20, hit = 33 }, -- Instant Poison III
+		[323] = { kind = "hit", chance = 20, hit = 18 }, -- Instant Poison
+		[324] = { kind = "hit", chance = 20, hit = 28 }, -- Instant Poison II
+		[325] = { kind = "hit", chance = 20, hit = 40 }, -- Instant Poison III
 		[523] = { kind = "flame", low = 13.86, high = 45.76 }, -- Flametongue 4
 		[525] = { kind = "windfury", chance = 20, attacks = 2, ap = 119 }, -- Windfury 3
-		[623] = { kind = "hit", chance = 20, hit = 51 }, -- Instant Poison IV
-		[624] = { kind = "hit", chance = 20, hit = 71 }, -- Instant Poison V
-		[625] = { kind = "hit", chance = 20, hit = 88 }, -- Instant Poison VI
-		[626] = { kind = "dot", chance = 30, tick = 14, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison III
-		[627] = { kind = "dot", chance = 30, tick = 18, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison IV
+		[623] = { kind = "hit", chance = 20, hit = 61 }, -- Instant Poison IV
+		[624] = { kind = "hit", chance = 20, hit = 85 }, -- Instant Poison V
+		[625] = { kind = "hit", chance = 20, hit = 106 }, -- Instant Poison VI
+		[626] = { kind = "dot", chance = 30, tick = 19, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison III
+		[627] = { kind = "dot", chance = 30, tick = 24, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison IV
 		[1003] = { kind = "dot", chance = 20, tick = 15, period = 3, secs = 12, stacks = 3 }, -- Venomhide Poison
 		[1665] = { kind = "flame", low = 23.36, high = 75.04 }, -- Flametongue 5
 		[1666] = { kind = "flame", low = 31.44, high = 99.92 }, -- Flametongue 6
 		[1669] = { kind = "windfury", chance = 20, attacks = 2, ap = 249 }, -- Windfury 4
-		[2630] = { kind = "dot", chance = 30, tick = 23, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison V
+		[2630] = { kind = "dot", chance = 30, tick = 31, period = 3, secs = 12, stacks = 5 }, -- Deadly Poison V
 		[7542] = { kind = "dot", chance = 30, tick = 27, period = 3, secs = 12, stacks = 5 }, -- Occult Poison I
 		[7567] = { kind = "flame", low = 31.44, high = 99.92 }, -- Flametongue 6
 		[7569] = { kind = "windfury", chance = 20, attacks = 2, ap = 249 }, -- Windfury 4
@@ -1137,6 +1141,1217 @@ BT.Upgrades.SpellData = {
 		[275833]=1, [276274]=1, [276337]=1, [276782]=1, [276895]=1, [277518]=1, [277844]=1, [277910]=1, [277950]=1, [279247]=1, [279248]=1, [279249]=1,
 		[279250]=1, [279251]=1, [280310]=1, [280311]=1, [280312]=1, [280313]=1, [280604]=1, [280605]=1, [280607]=1, [280766]=1, [281060]=1, [282080]=1,
 		[285275]=1, [285276]=1, [285277]=1, [285278]=1, [285280]=1, [285281]=1, [288900]=1, [289295]=1, [289296]=1, [289297]=1,
+	},
+	-- an enchantment put on a piece -> what it gives, as stats (the id is the second number in the item's link)
+	enchantStats = {
+		[15] = { ITEM_MOD_STAMINA_SHORT = 1, RESISTANCE0_NAME = 8 }, -- Stamina +$k2 and Armor +$k1
+		[16] = { RESISTANCE0_NAME = 16 }, -- Armor +$k1
+		[17] = { RESISTANCE0_NAME = 24 }, -- Armor +$k1
+		[18] = { RESISTANCE0_NAME = 32 }, -- Armor +$k1
+		[24] = { ITEM_MOD_INTELLECT_SHORT = 2 }, -- Intellect +2
+		[41] = { ITEM_MOD_STAMINA_SHORT = 2 }, -- Stamina +2
+		[65] = { RESISTANCE2_NAME = 2, RESISTANCE3_NAME = 2, RESISTANCE4_NAME = 2, RESISTANCE5_NAME = 2, RESISTANCE6_NAME = 2 }, -- +2 All Resistances
+		[66] = { ITEM_MOD_STAMINA_SHORT = 3 }, -- Stamina +3
+		[68] = { ITEM_MOD_STRENGTH_SHORT = 1 }, -- +1 Strength
+		[69] = { ITEM_MOD_STRENGTH_SHORT = 2 }, -- +2 Strength
+		[70] = { ITEM_MOD_STRENGTH_SHORT = 3 }, -- +3 Strength
+		[71] = { ITEM_MOD_STAMINA_SHORT = 1 }, -- +1 Stamina
+		[72] = { ITEM_MOD_STAMINA_SHORT = 2 }, -- +2 Stamina
+		[73] = { ITEM_MOD_STAMINA_SHORT = 3 }, -- +3 Stamina
+		[74] = { ITEM_MOD_AGILITY_SHORT = 1 }, -- +1 Agility
+		[75] = { ITEM_MOD_AGILITY_SHORT = 2 }, -- +2 Agility
+		[76] = { ITEM_MOD_AGILITY_SHORT = 3 }, -- +3 Agility
+		[79] = { ITEM_MOD_INTELLECT_SHORT = 1 }, -- +1 Intellect
+		[80] = { ITEM_MOD_INTELLECT_SHORT = 2 }, -- +2 Intellect
+		[81] = { ITEM_MOD_INTELLECT_SHORT = 3 }, -- +3 Intellect
+		[82] = { ITEM_MOD_SPIRIT_SHORT = 1 }, -- +1 Spirit
+		[83] = { ITEM_MOD_SPIRIT_SHORT = 2 }, -- +2 Spirit
+		[84] = { ITEM_MOD_SPIRIT_SHORT = 3 }, -- +3 Spirit
+		[85] = { RESISTANCE0_NAME = 3 }, -- +3 Armor
+		[86] = { RESISTANCE0_NAME = 8 }, -- +8 Armor
+		[87] = { RESISTANCE0_NAME = 12 }, -- +12 Armor
+		[89] = { RESISTANCE0_NAME = 16 }, -- +16 Armor
+		[90] = { ITEM_MOD_AGILITY_SHORT = 4 }, -- +4 Agility
+		[91] = { ITEM_MOD_AGILITY_SHORT = 5 }, -- +5 Agility
+		[92] = { ITEM_MOD_AGILITY_SHORT = 6 }, -- +6 Agility
+		[93] = { ITEM_MOD_AGILITY_SHORT = 7 }, -- +7 Agility
+		[94] = { ITEM_MOD_INTELLECT_SHORT = 4 }, -- +4 Intellect
+		[95] = { ITEM_MOD_INTELLECT_SHORT = 5 }, -- +5 Intellect
+		[96] = { ITEM_MOD_INTELLECT_SHORT = 6 }, -- +6 Intellect
+		[97] = { ITEM_MOD_INTELLECT_SHORT = 7 }, -- +7 Intellect
+		[98] = { ITEM_MOD_SPIRIT_SHORT = 4 }, -- +4 Spirit
+		[99] = { ITEM_MOD_SPIRIT_SHORT = 5 }, -- +5 Spirit
+		[100] = { ITEM_MOD_SPIRIT_SHORT = 6 }, -- +6 Spirit
+		[101] = { ITEM_MOD_SPIRIT_SHORT = 7 }, -- +7 Spirit
+		[102] = { ITEM_MOD_STAMINA_SHORT = 4 }, -- +4 Stamina
+		[103] = { ITEM_MOD_STAMINA_SHORT = 5 }, -- +5 Stamina
+		[104] = { ITEM_MOD_STAMINA_SHORT = 6 }, -- +6 Stamina
+		[105] = { ITEM_MOD_STAMINA_SHORT = 7 }, -- +7 Stamina
+		[106] = { ITEM_MOD_STRENGTH_SHORT = 4 }, -- +4 Strength
+		[107] = { ITEM_MOD_STRENGTH_SHORT = 5 }, -- +5 Strength
+		[108] = { ITEM_MOD_STRENGTH_SHORT = 6 }, -- +6 Strength
+		[109] = { ITEM_MOD_STRENGTH_SHORT = 7 }, -- +7 Strength
+		[110] = { UPGRADES_DEFENSE = 1 }, -- +1 Defense
+		[111] = { UPGRADES_DEFENSE = 1 }, -- +1 Defense
+		[112] = { UPGRADES_DEFENSE = 2 }, -- +2 Defense
+		[113] = { UPGRADES_DEFENSE = 3 }, -- +3 Defense
+		[114] = { UPGRADES_DEFENSE = 3 }, -- +3 Defense
+		[115] = { UPGRADES_DEFENSE = 4 }, -- +4 Defense
+		[116] = { UPGRADES_DEFENSE = 5 }, -- +5 Defense
+		[121] = { RESISTANCE0_NAME = 20 }, -- +20 Armor
+		[122] = { RESISTANCE0_NAME = 24 }, -- +24 Armor
+		[123] = { RESISTANCE0_NAME = 28 }, -- +28 Armor
+		[195] = { ITEM_MOD_CRIT_RATING_SHORT = 14 }, -- Critical Hit +1%
+		[196] = { ITEM_MOD_CRIT_RATING_SHORT = 28 }, -- Critical Hit +2%
+		[197] = { ITEM_MOD_CRIT_RATING_SHORT = 42 }, -- Critical Hit +3%
+		[198] = { ITEM_MOD_CRIT_RATING_SHORT = 56 }, -- Critical Hit +4%
+		[206] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 2 }, -- Increases Healing +2
+		[207] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 4 }, -- Increases Healing +4
+		[208] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 7 }, -- Increases Healing +7
+		[209] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9 }, -- Increases Healing +9
+		[210] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 11 }, -- Increases Healing +11
+		[211] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 13 }, -- Increases Healing +13
+		[212] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 15 }, -- Increases Healing +15
+		[213] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 1 }, -- Increase Fire Effects +1
+		[214] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 3 }, -- Increases Fire Effects +3
+		[215] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 4 }, -- Increases Fire Effects +4
+		[216] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 6 }, -- Increases Fire Effects +6
+		[217] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 7 }, -- Increases Fire Effects +7
+		[218] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 9 }, -- Increases Fire Damage +9
+		[219] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 10 }, -- Increases Fire Damage +10
+		[220] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 1 }, -- Increases Nature Effects +1
+		[221] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 3 }, -- Increases Nature Effects +3
+		[222] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 4 }, -- Increases Nature Effects +4
+		[223] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 6 }, -- Increases Nature Effects +6
+		[224] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 7 }, -- Increases Nature Effects +7
+		[225] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 9 }, -- Increases Nature Effects +9
+		[226] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 10 }, -- Increases Nature Effects +10
+		[227] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 1 }, -- Increases Frost Effects +1
+		[228] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 3 }, -- Increases Frost Effects +3
+		[229] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 4 }, -- Increases Frost Effects +4
+		[230] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 6 }, -- Increases Frost Effects +6
+		[231] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 7 }, -- Increases Frost Effects +7
+		[232] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 9 }, -- Increases Frost Effects +9
+		[233] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 10 }, -- Increases Frost Effects +10
+		[234] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 1 }, -- Increases Shadow Effects +1
+		[235] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 3 }, -- Increases Shadow Effects +3
+		[236] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 4 }, -- Increases Shadow Effects +4
+		[237] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 6 }, -- Increases Shadow Effects +6
+		[238] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 7 }, -- Increases Shadow Effects +7
+		[239] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 9 }, -- Increases Shadow Effects +9
+		[240] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 10 }, -- Increases Shadow Effects +10
+		[242] = { ITEM_MOD_STAMINA_SHORT = 3 }, -- Stamina +3
+		[243] = { ITEM_MOD_SPIRIT_SHORT = 3 }, -- Spirit +3
+		[246] = { ITEM_MOD_INTELLECT_SHORT = 3 }, -- Intellect +3
+		[247] = { ITEM_MOD_AGILITY_SHORT = 3 }, -- Agility +3
+		[248] = { ITEM_MOD_STRENGTH_SHORT = 3 }, -- Strength +3
+		[251] = { ITEM_MOD_INTELLECT_SHORT = 1 }, -- Intellect +1
+		[254] = { ITEM_MOD_STAMINA_SHORT = 4 }, -- Stamina +4
+		[255] = { ITEM_MOD_SPIRIT_SHORT = 3 }, -- Spirit +3
+		[256] = { RESISTANCE2_NAME = 10 }, -- +10 Fire Resistance
+		[343] = { ITEM_MOD_AGILITY_SHORT = 8 }, -- +8 Agility
+		[344] = { RESISTANCE0_NAME = 32 }, -- +32 Armor
+		[345] = { RESISTANCE0_NAME = 40 }, -- +40 Armor
+		[346] = { RESISTANCE0_NAME = 36 }, -- +36 Armor
+		[347] = { RESISTANCE0_NAME = 44 }, -- +44 Armor
+		[348] = { RESISTANCE0_NAME = 48 }, -- +48 Armor
+		[349] = { ITEM_MOD_AGILITY_SHORT = 9 }, -- +9 Agility
+		[350] = { ITEM_MOD_INTELLECT_SHORT = 8 }, -- +8 Intellect
+		[351] = { ITEM_MOD_SPIRIT_SHORT = 8 }, -- +8 Spirit
+		[352] = { ITEM_MOD_STRENGTH_SHORT = 8 }, -- +8 Strength
+		[353] = { ITEM_MOD_STAMINA_SHORT = 8 }, -- +8 Stamina
+		[354] = { ITEM_MOD_INTELLECT_SHORT = 9 }, -- +9 Intellect
+		[355] = { ITEM_MOD_SPIRIT_SHORT = 9 }, -- +9 Spirit
+		[356] = { ITEM_MOD_STAMINA_SHORT = 9 }, -- +9 Stamina
+		[357] = { ITEM_MOD_STRENGTH_SHORT = 9 }, -- +9 Strength
+		[358] = { ITEM_MOD_AGILITY_SHORT = 10 }, -- +10 Agility
+		[359] = { ITEM_MOD_INTELLECT_SHORT = 10 }, -- +10 Intellect
+		[360] = { ITEM_MOD_SPIRIT_SHORT = 10 }, -- +10 Spirit
+		[361] = { ITEM_MOD_STAMINA_SHORT = 10 }, -- +10 Stamina
+		[362] = { ITEM_MOD_STRENGTH_SHORT = 10 }, -- +10 Strength
+		[363] = { ITEM_MOD_AGILITY_SHORT = 11 }, -- +11 Agility
+		[364] = { ITEM_MOD_INTELLECT_SHORT = 11 }, -- +11 Intellect
+		[365] = { ITEM_MOD_SPIRIT_SHORT = 11 }, -- +11 Spirit
+		[366] = { ITEM_MOD_STAMINA_SHORT = 11 }, -- +11 Stamina
+		[367] = { ITEM_MOD_STRENGTH_SHORT = 11 }, -- +11 Strength
+		[368] = { ITEM_MOD_AGILITY_SHORT = 12 }, -- +12 Agility
+		[369] = { ITEM_MOD_INTELLECT_SHORT = 12 }, -- +12 Intellect
+		[370] = { ITEM_MOD_SPIRIT_SHORT = 12 }, -- +12 Spirit
+		[371] = { ITEM_MOD_STAMINA_SHORT = 12 }, -- +12 Stamina
+		[372] = { ITEM_MOD_STRENGTH_SHORT = 12 }, -- +12 Strength
+		[383] = { RESISTANCE0_NAME = 52 }, -- +52 Armor
+		[384] = { RESISTANCE0_NAME = 56 }, -- +56 Armor
+		[385] = { RESISTANCE0_NAME = 60 }, -- +60 Armor
+		[386] = { RESISTANCE0_NAME = 79 }, -- +16 Armor
+		[387] = { RESISTANCE0_NAME = 81 }, -- +17 Armor
+		[388] = { RESISTANCE0_NAME = 84 }, -- +18 Armor
+		[389] = { RESISTANCE0_NAME = 87 }, -- +19 Armor
+		[403] = { ITEM_MOD_AGILITY_SHORT = 13 }, -- +13 Agility
+		[404] = { ITEM_MOD_AGILITY_SHORT = 14 }, -- +14 Agility
+		[405] = { ITEM_MOD_INTELLECT_SHORT = 13 }, -- +13 Intellect
+		[406] = { ITEM_MOD_INTELLECT_SHORT = 14 }, -- +14 Intellect
+		[407] = { ITEM_MOD_SPIRIT_SHORT = 13 }, -- +13 Spirit
+		[408] = { ITEM_MOD_SPIRIT_SHORT = 14 }, -- +14 Spirit
+		[409] = { ITEM_MOD_STAMINA_SHORT = 13 }, -- +13 Stamina
+		[410] = { ITEM_MOD_STRENGTH_SHORT = 13 }, -- +13 Strength
+		[411] = { ITEM_MOD_STAMINA_SHORT = 14 }, -- +14 Stamina
+		[412] = { ITEM_MOD_STRENGTH_SHORT = 14 }, -- +14 Strength
+		[423] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 1, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 1 }, -- Increase Spell Damage +1
+		[424] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 2, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 2 }, -- Increase Spell Damage +2
+		[425] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 4, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 4 }, -- Increase Spell Damage +4
+		[426] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 5, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 5 }, -- Increase Spell Damage +5
+		[427] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 6, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 6 }, -- Increase Spell Damage +6
+		[428] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 7, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 7 }, -- Increase Spell Damage +7
+		[429] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 8, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 8 }, -- Increase Spell Damage +8
+		[430] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9 }, -- Increase Spell Damage +9
+		[431] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 11, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 11 }, -- Increase Spell Damage +11
+		[432] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12 }, -- Increase Spell Damage +12
+		[433] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 11 }, -- Increase Fire Damage +11
+		[434] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 13 }, -- Increase Fire Damage +13
+		[435] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 14 }, -- Increases Fire Damage +14
+		[436] = { ITEM_MOD_CRIT_RATING_SHORT = 70 }, -- Critical Hit +5%
+		[437] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 11 }, -- Increases Frost Effects +11
+		[438] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 13 }, -- Increases Frost Effects +13
+		[439] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 14 }, -- Increases Frost Effects +14
+		[440] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- Increases Healing +12
+		[441] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 20 }, -- Increases Healing +20
+		[442] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22 }, -- Increases Healing +22
+		[443] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 11 }, -- Increases Nature Effects +11
+		[444] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 9 }, -- Increases Nature Effects +13
+		[445] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 14 }, -- Increases Nature Effects +14
+		[446] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 11 }, -- Increases Shadow Effects +11
+		[447] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 13 }, -- Increases Shadow Effects +13
+		[448] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 14 }, -- Increases Shadow Effects +14
+		[583] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_SPIRIT_SHORT = 1 }, -- +1 Agility / +1 Spirit
+		[584] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_INTELLECT_SHORT = 1 }, -- +1 Agility / +1 Intellect
+		[585] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1 }, -- +1 Agility / +1 Stamina
+		[586] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 1 }, -- +1 Agility / +1 Strength
+		[587] = { ITEM_MOD_INTELLECT_SHORT = 1, ITEM_MOD_SPIRIT_SHORT = 1 }, -- +1 Intellect / +1 Spirit
+		[588] = { ITEM_MOD_INTELLECT_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1 }, -- +1 Intellect / +1 Stamina
+		[589] = { ITEM_MOD_INTELLECT_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 1 }, -- +1 Intellect / +1 Strength
+		[590] = { ITEM_MOD_SPIRIT_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1 }, -- +1 Spirit / +1 Stamina
+		[591] = { ITEM_MOD_SPIRIT_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 1 }, -- +1 Spirit / +1 Strength
+		[592] = { ITEM_MOD_STAMINA_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 1 }, -- +1 Stamina / +1 Strength
+		[684] = { ITEM_MOD_STRENGTH_SHORT = 15 }, -- +15 Strength
+		[723] = { ITEM_MOD_INTELLECT_SHORT = 5 }, -- Intellect +$k1
+		[724] = { ITEM_MOD_STAMINA_SHORT = 3 }, -- Stamina +3
+		[744] = { RESISTANCE0_NAME = 20 }, -- Armor +$k1
+		[763] = { ITEM_MOD_BLOCK_RATING_SHORT = 5 }, -- Block +1%
+		[783] = { RESISTANCE0_NAME = 10 }, -- Armor +$k1
+		[804] = { RESISTANCE5_NAME = 10 }, -- +10 Shadow Resistance
+		[823] = { ITEM_MOD_STRENGTH_SHORT = 4 }, -- Strength +$k1
+		[843] = { ITEM_MOD_INTELLECT_SHORT = 4 }, -- Intellect +4
+		[847] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_INTELLECT_SHORT = 1, ITEM_MOD_SPIRIT_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 1 }, -- All Stats +1
+		[848] = { RESISTANCE0_NAME = 30 }, -- Armor +$k1
+		[849] = { ITEM_MOD_AGILITY_SHORT = 3 }, -- Agility +3
+		[850] = { ITEM_MOD_STAMINA_SHORT = 6 }, -- Stamina +6
+		[851] = { ITEM_MOD_SPIRIT_SHORT = 5 }, -- Spirit +5
+		[852] = { ITEM_MOD_STAMINA_SHORT = 5 }, -- Stamina +5
+		[855] = { RESISTANCE2_NAME = 5 }, -- +5 Fire Resistance
+		[856] = { ITEM_MOD_STRENGTH_SHORT = 5 }, -- Strength +5
+		[857] = { ITEM_MOD_INTELLECT_SHORT = 6 }, -- Intellect +6
+		[863] = { ITEM_MOD_BLOCK_RATING_SHORT = 10 }, -- Blocking +2%
+		[866] = { ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_INTELLECT_SHORT = 2, ITEM_MOD_SPIRIT_SHORT = 2, ITEM_MOD_STAMINA_SHORT = 2, ITEM_MOD_STRENGTH_SHORT = 2 }, -- All Stats +2
+		[883] = { ITEM_MOD_AGILITY_SHORT = 15 }, -- +15 Agility
+		[884] = { RESISTANCE0_NAME = 60 }, -- Armor +$k1
+		[903] = { RESISTANCE2_NAME = 3, RESISTANCE3_NAME = 3, RESISTANCE4_NAME = 3, RESISTANCE5_NAME = 3, RESISTANCE6_NAME = 3 }, -- +3 All Resistances
+		[904] = { ITEM_MOD_AGILITY_SHORT = 5 }, -- Agility +5
+		[905] = { ITEM_MOD_INTELLECT_SHORT = 5 }, -- Intellect +5
+		[907] = { ITEM_MOD_SPIRIT_SHORT = 7 }, -- Spirit +7
+		[908] = { ITEM_MOD_STAMINA_SHORT = 8 }, -- Stamina +8
+		[913] = { ITEM_MOD_INTELLECT_SHORT = 8 }, -- Intellect +8
+		[923] = { UPGRADES_DEFENSE = 7 }, -- Defense +7
+		[924] = { UPGRADES_DEFENSE = 3 }, -- Defense +3
+		[925] = { UPGRADES_DEFENSE = 2 }, -- Defense +5
+		[926] = { RESISTANCE4_NAME = 8 }, -- +8 Frost Resistance
+		[927] = { ITEM_MOD_STRENGTH_SHORT = 7 }, -- Strength +7
+		[928] = { ITEM_MOD_AGILITY_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 3, ITEM_MOD_SPIRIT_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 3, ITEM_MOD_STRENGTH_SHORT = 3 }, -- All Stats +3
+		[929] = { ITEM_MOD_STAMINA_SHORT = 7 }, -- Stamina +7
+		[983] = { ITEM_MOD_AGILITY_SHORT = 16 }, -- +16 Agility
+		[1043] = { ITEM_MOD_STRENGTH_SHORT = 16 }, -- +16 Strength
+		[1044] = { ITEM_MOD_STRENGTH_SHORT = 17 }, -- +17 Strength
+		[1045] = { ITEM_MOD_STRENGTH_SHORT = 18 }, -- +18 Strength
+		[1046] = { ITEM_MOD_STRENGTH_SHORT = 19 }, -- +19 Strength
+		[1047] = { ITEM_MOD_STRENGTH_SHORT = 20 }, -- +20 Strength
+		[1048] = { ITEM_MOD_STRENGTH_SHORT = 21 }, -- +21 Strength
+		[1049] = { ITEM_MOD_STRENGTH_SHORT = 22 }, -- +22 Strength
+		[1050] = { ITEM_MOD_STRENGTH_SHORT = 23 }, -- +23 Strength
+		[1051] = { ITEM_MOD_STRENGTH_SHORT = 24 }, -- +24 Strength
+		[1052] = { ITEM_MOD_STRENGTH_SHORT = 25 }, -- +25 Strength
+		[1053] = { ITEM_MOD_STRENGTH_SHORT = 26 }, -- +26 Strength
+		[1054] = { ITEM_MOD_STRENGTH_SHORT = 27 }, -- +27 Strength
+		[1055] = { ITEM_MOD_STRENGTH_SHORT = 28 }, -- +28 Strength
+		[1056] = { ITEM_MOD_STRENGTH_SHORT = 29 }, -- +29 Strength
+		[1057] = { ITEM_MOD_STRENGTH_SHORT = 30 }, -- +30 Strength
+		[1058] = { ITEM_MOD_STRENGTH_SHORT = 31 }, -- +31 Strength
+		[1059] = { ITEM_MOD_STRENGTH_SHORT = 32 }, -- +32 Strength
+		[1060] = { ITEM_MOD_STRENGTH_SHORT = 33 }, -- +33 Strength
+		[1061] = { ITEM_MOD_STRENGTH_SHORT = 34 }, -- +34 Strength
+		[1062] = { ITEM_MOD_STRENGTH_SHORT = 35 }, -- +35 Strength
+		[1063] = { ITEM_MOD_STRENGTH_SHORT = 36 }, -- +36 Strength
+		[1064] = { ITEM_MOD_STRENGTH_SHORT = 37 }, -- +37 Strength
+		[1065] = { ITEM_MOD_STRENGTH_SHORT = 38 }, -- +38 Strength
+		[1066] = { ITEM_MOD_STRENGTH_SHORT = 39 }, -- +39 Strength
+		[1067] = { ITEM_MOD_STRENGTH_SHORT = 40 }, -- +40 Strength
+		[1068] = { ITEM_MOD_STAMINA_SHORT = 15 }, -- +15 Stamina
+		[1069] = { ITEM_MOD_STAMINA_SHORT = 16 }, -- +16 Stamina
+		[1070] = { ITEM_MOD_STAMINA_SHORT = 17 }, -- +17 Stamina
+		[1071] = { ITEM_MOD_STAMINA_SHORT = 18 }, -- +18 Stamina
+		[1072] = { ITEM_MOD_STAMINA_SHORT = 19 }, -- +19 Stamina
+		[1073] = { ITEM_MOD_STAMINA_SHORT = 20 }, -- +20 Stamina
+		[1074] = { ITEM_MOD_STAMINA_SHORT = 21 }, -- +21 Stamina
+		[1075] = { ITEM_MOD_STAMINA_SHORT = 22 }, -- +22 Stamina
+		[1076] = { ITEM_MOD_STAMINA_SHORT = 23 }, -- +23 Stamina
+		[1077] = { ITEM_MOD_STAMINA_SHORT = 24 }, -- +24 Stamina
+		[1078] = { ITEM_MOD_STAMINA_SHORT = 25 }, -- +25 Stamina
+		[1079] = { ITEM_MOD_STAMINA_SHORT = 26 }, -- +26 Stamina
+		[1080] = { ITEM_MOD_STAMINA_SHORT = 27 }, -- +27 Stamina
+		[1081] = { ITEM_MOD_STAMINA_SHORT = 28 }, -- +28 Stamina
+		[1082] = { ITEM_MOD_STAMINA_SHORT = 29 }, -- +29 Stamina
+		[1083] = { ITEM_MOD_STAMINA_SHORT = 30 }, -- +30 Stamina
+		[1084] = { ITEM_MOD_STAMINA_SHORT = 31 }, -- +31 Stamina
+		[1085] = { ITEM_MOD_STAMINA_SHORT = 32 }, -- +32 Stamina
+		[1086] = { ITEM_MOD_STAMINA_SHORT = 33 }, -- +33 Stamina
+		[1087] = { ITEM_MOD_STAMINA_SHORT = 34 }, -- +34 Stamina
+		[1088] = { ITEM_MOD_STAMINA_SHORT = 35 }, -- +35 Stamina
+		[1089] = { ITEM_MOD_STAMINA_SHORT = 36 }, -- +36 Stamina
+		[1090] = { ITEM_MOD_STAMINA_SHORT = 37 }, -- +37 Stamina
+		[1091] = { ITEM_MOD_STAMINA_SHORT = 38 }, -- +38 Stamina
+		[1092] = { ITEM_MOD_STAMINA_SHORT = 39 }, -- +39 Stamina
+		[1093] = { ITEM_MOD_STAMINA_SHORT = 40 }, -- +40 Stamina
+		[1094] = { ITEM_MOD_AGILITY_SHORT = 17 }, -- +17 Agility
+		[1095] = { ITEM_MOD_AGILITY_SHORT = 18 }, -- +18 Agility
+		[1096] = { ITEM_MOD_AGILITY_SHORT = 19 }, -- +19 Agility
+		[1097] = { ITEM_MOD_AGILITY_SHORT = 20 }, -- +20 Agility
+		[1098] = { ITEM_MOD_AGILITY_SHORT = 21 }, -- +21 Agility
+		[1099] = { ITEM_MOD_AGILITY_SHORT = 22 }, -- +22 Agility
+		[1100] = { ITEM_MOD_AGILITY_SHORT = 23 }, -- +23 Agility
+		[1101] = { ITEM_MOD_AGILITY_SHORT = 24 }, -- +24 Agility
+		[1102] = { ITEM_MOD_AGILITY_SHORT = 25 }, -- +25 Agility
+		[1103] = { ITEM_MOD_AGILITY_SHORT = 26 }, -- +26 Agility
+		[1104] = { ITEM_MOD_AGILITY_SHORT = 27 }, -- +27 Agility
+		[1105] = { ITEM_MOD_AGILITY_SHORT = 28 }, -- +28 Agility
+		[1106] = { ITEM_MOD_AGILITY_SHORT = 29 }, -- +29 Agility
+		[1107] = { ITEM_MOD_AGILITY_SHORT = 30 }, -- +30 Agility
+		[1108] = { ITEM_MOD_AGILITY_SHORT = 31 }, -- +31 Agility
+		[1109] = { ITEM_MOD_AGILITY_SHORT = 32 }, -- +32 Agility
+		[1110] = { ITEM_MOD_AGILITY_SHORT = 33 }, -- +33 Agility
+		[1111] = { ITEM_MOD_AGILITY_SHORT = 34 }, -- +34 Agility
+		[1112] = { ITEM_MOD_AGILITY_SHORT = 35 }, -- +35 Agility
+		[1113] = { ITEM_MOD_AGILITY_SHORT = 36 }, -- +36 Agility
+		[1114] = { ITEM_MOD_AGILITY_SHORT = 37 }, -- +37 Agility
+		[1115] = { ITEM_MOD_AGILITY_SHORT = 38 }, -- +38 Agility
+		[1116] = { ITEM_MOD_AGILITY_SHORT = 39 }, -- +39 Agility
+		[1117] = { ITEM_MOD_AGILITY_SHORT = 40 }, -- +40 Agility
+		[1118] = { ITEM_MOD_INTELLECT_SHORT = 15 }, -- +15 Intellect
+		[1119] = { ITEM_MOD_INTELLECT_SHORT = 16 }, -- +16 Intellect
+		[1120] = { ITEM_MOD_INTELLECT_SHORT = 17 }, -- +17 Intellect
+		[1121] = { ITEM_MOD_INTELLECT_SHORT = 18 }, -- +18 Intellect
+		[1122] = { ITEM_MOD_INTELLECT_SHORT = 19 }, -- +19 Intellect
+		[1123] = { ITEM_MOD_INTELLECT_SHORT = 20 }, -- +20 Intellect
+		[1124] = { ITEM_MOD_INTELLECT_SHORT = 21 }, -- +21 Intellect
+		[1125] = { ITEM_MOD_INTELLECT_SHORT = 22 }, -- +22 Intellect
+		[1126] = { ITEM_MOD_INTELLECT_SHORT = 23 }, -- +23 Intellect
+		[1127] = { ITEM_MOD_INTELLECT_SHORT = 24 }, -- +24 Intellect
+		[1128] = { ITEM_MOD_INTELLECT_SHORT = 25 }, -- +25 Intellect
+		[1129] = { ITEM_MOD_INTELLECT_SHORT = 26 }, -- +26 Intellect
+		[1130] = { ITEM_MOD_INTELLECT_SHORT = 27 }, -- +27 Intellect
+		[1131] = { ITEM_MOD_INTELLECT_SHORT = 28 }, -- +28 Intellect
+		[1132] = { ITEM_MOD_INTELLECT_SHORT = 29 }, -- +29 Intellect
+		[1133] = { ITEM_MOD_INTELLECT_SHORT = 30 }, -- +30 Intellect
+		[1134] = { ITEM_MOD_INTELLECT_SHORT = 31 }, -- +31 Intellect
+		[1135] = { ITEM_MOD_INTELLECT_SHORT = 32 }, -- +32 Intellect
+		[1136] = { ITEM_MOD_INTELLECT_SHORT = 33 }, -- +33 Intellect
+		[1137] = { ITEM_MOD_INTELLECT_SHORT = 34 }, -- +34 Intellect
+		[1138] = { ITEM_MOD_INTELLECT_SHORT = 35 }, -- +35 Intellect
+		[1139] = { ITEM_MOD_INTELLECT_SHORT = 36 }, -- +36 Intellect
+		[1140] = { ITEM_MOD_INTELLECT_SHORT = 37 }, -- +37 Intellect
+		[1141] = { ITEM_MOD_INTELLECT_SHORT = 38 }, -- +38 Intellect
+		[1142] = { ITEM_MOD_INTELLECT_SHORT = 39 }, -- +39 Intellect
+		[1143] = { ITEM_MOD_INTELLECT_SHORT = 40 }, -- +40 Intellect
+		[1144] = { ITEM_MOD_SPIRIT_SHORT = 15 }, -- +15 Spirit
+		[1145] = { ITEM_MOD_SPIRIT_SHORT = 16 }, -- +16 Spirit
+		[1146] = { ITEM_MOD_SPIRIT_SHORT = 17 }, -- +17 Spirit
+		[1147] = { ITEM_MOD_SPIRIT_SHORT = 18 }, -- +18 Spirit
+		[1148] = { ITEM_MOD_SPIRIT_SHORT = 19 }, -- +19 Spirit
+		[1149] = { ITEM_MOD_SPIRIT_SHORT = 20 }, -- +20 Spirit
+		[1150] = { ITEM_MOD_SPIRIT_SHORT = 21 }, -- +21 Spirit
+		[1151] = { ITEM_MOD_SPIRIT_SHORT = 22 }, -- +22 Spirit
+		[1152] = { ITEM_MOD_SPIRIT_SHORT = 23 }, -- +23 Spirit
+		[1153] = { ITEM_MOD_SPIRIT_SHORT = 24 }, -- +24 Spirit
+		[1154] = { ITEM_MOD_SPIRIT_SHORT = 25 }, -- +25 Spirit
+		[1155] = { ITEM_MOD_SPIRIT_SHORT = 26 }, -- +26 Spirit
+		[1156] = { ITEM_MOD_SPIRIT_SHORT = 27 }, -- +27 Spirit
+		[1157] = { ITEM_MOD_SPIRIT_SHORT = 28 }, -- +28 Spirit
+		[1158] = { ITEM_MOD_SPIRIT_SHORT = 29 }, -- +29 Spirit
+		[1159] = { ITEM_MOD_SPIRIT_SHORT = 30 }, -- +30 Spirit
+		[1160] = { ITEM_MOD_SPIRIT_SHORT = 31 }, -- +31 Spirit
+		[1161] = { ITEM_MOD_SPIRIT_SHORT = 32 }, -- +32 Spirit
+		[1162] = { ITEM_MOD_SPIRIT_SHORT = 33 }, -- +33 Spirit
+		[1163] = { ITEM_MOD_SPIRIT_SHORT = 34 }, -- +34 Spirit
+		[1164] = { ITEM_MOD_SPIRIT_SHORT = 36 }, -- +36 Spirit
+		[1165] = { ITEM_MOD_SPIRIT_SHORT = 37 }, -- +37 Spirit
+		[1166] = { ITEM_MOD_SPIRIT_SHORT = 38 }, -- +38 Spirit
+		[1167] = { ITEM_MOD_SPIRIT_SHORT = 39 }, -- +39 Spirit
+		[1168] = { ITEM_MOD_SPIRIT_SHORT = 40 }, -- +40 Spirit
+		[1183] = { ITEM_MOD_SPIRIT_SHORT = 35 }, -- +35 Spirit
+		[1203] = { ITEM_MOD_STRENGTH_SHORT = 41 }, -- +41 Strength
+		[1204] = { ITEM_MOD_STRENGTH_SHORT = 42 }, -- +42 Strength
+		[1205] = { ITEM_MOD_STRENGTH_SHORT = 43 }, -- +43 Strength
+		[1206] = { ITEM_MOD_STRENGTH_SHORT = 44 }, -- +44 Strength
+		[1207] = { ITEM_MOD_STRENGTH_SHORT = 45 }, -- +45 Strength
+		[1208] = { ITEM_MOD_STRENGTH_SHORT = 46 }, -- +46 Strength
+		[1209] = { ITEM_MOD_STAMINA_SHORT = 41 }, -- +41 Stamina
+		[1210] = { ITEM_MOD_STAMINA_SHORT = 42 }, -- +42 Stamina
+		[1211] = { ITEM_MOD_STAMINA_SHORT = 43 }, -- +43 Stamina
+		[1212] = { ITEM_MOD_STAMINA_SHORT = 44 }, -- +44 Stamina
+		[1213] = { ITEM_MOD_STAMINA_SHORT = 45 }, -- +45 Stamina
+		[1214] = { ITEM_MOD_STAMINA_SHORT = 46 }, -- +46 Stamina
+		[1215] = { ITEM_MOD_AGILITY_SHORT = 41 }, -- +41 Agility
+		[1216] = { ITEM_MOD_AGILITY_SHORT = 42 }, -- +42 Agility
+		[1217] = { ITEM_MOD_AGILITY_SHORT = 43 }, -- +43 Agility
+		[1218] = { ITEM_MOD_AGILITY_SHORT = 44 }, -- +44 Agility
+		[1219] = { ITEM_MOD_AGILITY_SHORT = 45 }, -- +45 Agility
+		[1220] = { ITEM_MOD_AGILITY_SHORT = 46 }, -- +46 Agility
+		[1221] = { ITEM_MOD_INTELLECT_SHORT = 41 }, -- +41 Intellect
+		[1222] = { ITEM_MOD_INTELLECT_SHORT = 42 }, -- +42 Intellect
+		[1223] = { ITEM_MOD_INTELLECT_SHORT = 43 }, -- +43 Intellect
+		[1224] = { ITEM_MOD_INTELLECT_SHORT = 44 }, -- +44 Intellect
+		[1225] = { ITEM_MOD_INTELLECT_SHORT = 45 }, -- +45 Intellect
+		[1226] = { ITEM_MOD_INTELLECT_SHORT = 46 }, -- +46 Intellect
+		[1227] = { ITEM_MOD_SPIRIT_SHORT = 41 }, -- +41 Spirit
+		[1228] = { ITEM_MOD_SPIRIT_SHORT = 42 }, -- +42 Spirit
+		[1229] = { ITEM_MOD_SPIRIT_SHORT = 43 }, -- +43 Spirit
+		[1230] = { ITEM_MOD_SPIRIT_SHORT = 44 }, -- +44 Spirit
+		[1231] = { ITEM_MOD_SPIRIT_SHORT = 45 }, -- +45 Spirit
+		[1232] = { ITEM_MOD_SPIRIT_SHORT = 46 }, -- +46 Spirit
+		[1243] = { RESISTANCE6_NAME = 1 }, -- +1 Arcane Resistance
+		[1244] = { RESISTANCE6_NAME = 2 }, -- +2 Arcane Resistance
+		[1245] = { RESISTANCE6_NAME = 3 }, -- +3 Arcane Resistance
+		[1246] = { RESISTANCE6_NAME = 4 }, -- +4 Arcane Resistance
+		[1247] = { RESISTANCE6_NAME = 5 }, -- +5 Arcane Resistance
+		[1248] = { RESISTANCE6_NAME = 6 }, -- +6 Arcane Resistance
+		[1249] = { RESISTANCE6_NAME = 7 }, -- +7 Arcane Resistance
+		[1250] = { RESISTANCE6_NAME = 8 }, -- +8 Arcane Resistance
+		[1251] = { RESISTANCE6_NAME = 9 }, -- +9 Arcane Resistance
+		[1252] = { RESISTANCE6_NAME = 10 }, -- +10 Arcane Resistance
+		[1253] = { RESISTANCE6_NAME = 11 }, -- +11 Arcane Resistance
+		[1254] = { RESISTANCE6_NAME = 12 }, -- +12 Arcane Resistance
+		[1255] = { RESISTANCE6_NAME = 13 }, -- +13 Arcane Resistance
+		[1256] = { RESISTANCE6_NAME = 14 }, -- +14 Arcane Resistance
+		[1257] = { RESISTANCE6_NAME = 15 }, -- +15 Arcane Resistance
+		[1258] = { RESISTANCE6_NAME = 16 }, -- +16 Arcane Resistance
+		[1259] = { RESISTANCE6_NAME = 17 }, -- +17 Arcane Resistance
+		[1260] = { RESISTANCE6_NAME = 18 }, -- +18 Arcane Resistance
+		[1261] = { RESISTANCE6_NAME = 19 }, -- +19 Arcane Resistance
+		[1262] = { RESISTANCE6_NAME = 20 }, -- +20 Arcane Resistance
+		[1263] = { RESISTANCE6_NAME = 21 }, -- +21 Arcane Resistance
+		[1264] = { RESISTANCE6_NAME = 22 }, -- +22 Arcane Resistance
+		[1265] = { RESISTANCE6_NAME = 23 }, -- +23 Arcane Resistance
+		[1266] = { RESISTANCE6_NAME = 24 }, -- +24 Arcane Resistance
+		[1267] = { RESISTANCE6_NAME = 25 }, -- +25 Arcane Resistance
+		[1268] = { RESISTANCE6_NAME = 26 }, -- +26 Arcane Resistance
+		[1269] = { RESISTANCE6_NAME = 27 }, -- +27 Arcane Resistance
+		[1270] = { RESISTANCE6_NAME = 28 }, -- +28 Arcane Resistance
+		[1271] = { RESISTANCE6_NAME = 29 }, -- +29 Arcane Resistance
+		[1272] = { RESISTANCE6_NAME = 30 }, -- +30 Arcane Resistance
+		[1273] = { RESISTANCE6_NAME = 31 }, -- +31 Arcane Resistance
+		[1274] = { RESISTANCE6_NAME = 32 }, -- +32 Arcane Resistance
+		[1275] = { RESISTANCE6_NAME = 33 }, -- +33 Arcane Resistance
+		[1276] = { RESISTANCE6_NAME = 34 }, -- +34 Arcane Resistance
+		[1277] = { RESISTANCE6_NAME = 35 }, -- +35 Arcane Resistance
+		[1278] = { RESISTANCE6_NAME = 36 }, -- +36 Arcane Resistance
+		[1279] = { RESISTANCE6_NAME = 37 }, -- +37 Arcane Resistance
+		[1280] = { RESISTANCE6_NAME = 38 }, -- +38 Arcane Resistance
+		[1281] = { RESISTANCE6_NAME = 39 }, -- +39 Arcane Resistance
+		[1282] = { RESISTANCE6_NAME = 40 }, -- +40 Arcane Resistance
+		[1283] = { RESISTANCE6_NAME = 41 }, -- +41 Arcane Resistance
+		[1284] = { RESISTANCE6_NAME = 42 }, -- +42 Arcane Resistance
+		[1285] = { RESISTANCE6_NAME = 43 }, -- +43 Arcane Resistance
+		[1286] = { RESISTANCE6_NAME = 44 }, -- +44 Arcane Resistance
+		[1287] = { RESISTANCE6_NAME = 45 }, -- +45 Arcane Resistance
+		[1288] = { RESISTANCE6_NAME = 46 }, -- +46 Arcane Resistance
+		[1289] = { RESISTANCE4_NAME = 1 }, -- +1 Frost Resistance
+		[1290] = { RESISTANCE4_NAME = 2 }, -- +2 Frost Resistance
+		[1291] = { RESISTANCE4_NAME = 3 }, -- +3 Frost Resistance
+		[1292] = { RESISTANCE4_NAME = 4 }, -- +4 Frost Resistance
+		[1293] = { RESISTANCE4_NAME = 5 }, -- +5 Frost Resistance
+		[1294] = { RESISTANCE4_NAME = 6 }, -- +6 Frost Resistance
+		[1295] = { RESISTANCE4_NAME = 7 }, -- +7 Frost Resistance
+		[1296] = { RESISTANCE4_NAME = 8 }, -- +8 Frost Resistance
+		[1297] = { RESISTANCE4_NAME = 9 }, -- +9 Frost Resistance
+		[1298] = { RESISTANCE4_NAME = 10 }, -- +10 Frost Resistance
+		[1299] = { RESISTANCE4_NAME = 11 }, -- +11 Frost Resistance
+		[1300] = { RESISTANCE4_NAME = 12 }, -- +12 Frost Resistance
+		[1301] = { RESISTANCE4_NAME = 13 }, -- +13 Frost Resistance
+		[1302] = { RESISTANCE4_NAME = 14 }, -- +14 Frost Resistance
+		[1303] = { RESISTANCE4_NAME = 15 }, -- +15 Frost Resistance
+		[1304] = { RESISTANCE4_NAME = 16 }, -- +16 Frost Resistance
+		[1305] = { RESISTANCE4_NAME = 17 }, -- +17 Frost Resistance
+		[1306] = { RESISTANCE4_NAME = 18 }, -- +18 Frost Resistance
+		[1307] = { RESISTANCE4_NAME = 19 }, -- +19 Frost Resistance
+		[1308] = { RESISTANCE4_NAME = 20 }, -- +20 Frost Resistance
+		[1309] = { RESISTANCE4_NAME = 21 }, -- +21 Frost Resistance
+		[1310] = { RESISTANCE4_NAME = 22 }, -- +22 Frost Resistance
+		[1311] = { RESISTANCE4_NAME = 23 }, -- +23 Frost Resistance
+		[1312] = { RESISTANCE4_NAME = 24 }, -- +24 Frost Resistance
+		[1313] = { RESISTANCE4_NAME = 25 }, -- +25 Frost Resistance
+		[1314] = { RESISTANCE4_NAME = 26 }, -- +26 Frost Resistance
+		[1315] = { RESISTANCE4_NAME = 27 }, -- +27 Frost Resistance
+		[1316] = { RESISTANCE4_NAME = 28 }, -- +28 Frost Resistance
+		[1317] = { RESISTANCE4_NAME = 29 }, -- +29 Frost Resistance
+		[1318] = { RESISTANCE4_NAME = 30 }, -- +30 Frost Resistance
+		[1319] = { RESISTANCE4_NAME = 31 }, -- +31 Frost Resistance
+		[1320] = { RESISTANCE4_NAME = 32 }, -- +32 Frost Resistance
+		[1321] = { RESISTANCE4_NAME = 33 }, -- +33 Frost Resistance
+		[1322] = { RESISTANCE4_NAME = 34 }, -- +34 Frost Resistance
+		[1323] = { RESISTANCE4_NAME = 35 }, -- +35 Frost Resistance
+		[1324] = { RESISTANCE4_NAME = 36 }, -- +36 Frost Resistance
+		[1325] = { RESISTANCE4_NAME = 37 }, -- +37 Frost Resistance
+		[1326] = { RESISTANCE4_NAME = 38 }, -- +38 Frost Resistance
+		[1327] = { RESISTANCE4_NAME = 39 }, -- +39 Frost Resistance
+		[1328] = { RESISTANCE4_NAME = 40 }, -- +40 Frost Resistance
+		[1329] = { RESISTANCE4_NAME = 41 }, -- +41 Frost Resistance
+		[1330] = { RESISTANCE4_NAME = 42 }, -- +42 Frost Resistance
+		[1331] = { RESISTANCE4_NAME = 43 }, -- +43 Frost Resistance
+		[1332] = { RESISTANCE4_NAME = 44 }, -- +44 Frost Resistance
+		[1333] = { RESISTANCE4_NAME = 45 }, -- +45 Frost Resistance
+		[1334] = { RESISTANCE4_NAME = 46 }, -- +46 Frost Resistance
+		[1335] = { RESISTANCE2_NAME = 1 }, -- +1 Fire Resistance
+		[1336] = { RESISTANCE2_NAME = 2 }, -- +2 Fire Resistance
+		[1337] = { RESISTANCE2_NAME = 3 }, -- +3 Fire Resistance
+		[1338] = { RESISTANCE2_NAME = 4 }, -- +4 Fire Resistance
+		[1339] = { RESISTANCE2_NAME = 5 }, -- +5 Fire Resistance
+		[1340] = { RESISTANCE2_NAME = 6 }, -- +6 Fire Resistance
+		[1341] = { RESISTANCE2_NAME = 7 }, -- +7 Fire Resistance
+		[1342] = { RESISTANCE2_NAME = 8 }, -- +8 Fire Resistance
+		[1343] = { RESISTANCE2_NAME = 9 }, -- +9 Fire Resistance
+		[1344] = { RESISTANCE2_NAME = 10 }, -- +10 Fire Resistance
+		[1345] = { RESISTANCE2_NAME = 11 }, -- +11 Fire Resistance
+		[1346] = { RESISTANCE2_NAME = 12 }, -- +12 Fire Resistance
+		[1347] = { RESISTANCE2_NAME = 13 }, -- +13 Fire Resistance
+		[1348] = { RESISTANCE2_NAME = 14 }, -- +14 Fire Resistance
+		[1349] = { RESISTANCE2_NAME = 15 }, -- +15 Fire Resistance
+		[1350] = { RESISTANCE2_NAME = 16 }, -- +16 Fire Resistance
+		[1351] = { RESISTANCE2_NAME = 17 }, -- +17 Fire Resistance
+		[1352] = { RESISTANCE2_NAME = 18 }, -- +18 Fire Resistance
+		[1353] = { RESISTANCE2_NAME = 19 }, -- +19 Fire Resistance
+		[1354] = { RESISTANCE2_NAME = 20 }, -- +20 Fire Resistance
+		[1355] = { RESISTANCE2_NAME = 21 }, -- +21 Fire Resistance
+		[1356] = { RESISTANCE2_NAME = 22 }, -- +22 Fire Resistance
+		[1357] = { RESISTANCE2_NAME = 23 }, -- +23 Fire Resistance
+		[1358] = { RESISTANCE2_NAME = 24 }, -- +24 Fire Resistance
+		[1359] = { RESISTANCE2_NAME = 25 }, -- +25 Fire Resistance
+		[1360] = { RESISTANCE2_NAME = 26 }, -- +26 Fire Resistance
+		[1361] = { RESISTANCE2_NAME = 27 }, -- +27 Fire Resistance
+		[1362] = { RESISTANCE2_NAME = 28 }, -- +28 Fire Resistance
+		[1363] = { RESISTANCE2_NAME = 29 }, -- +29 Fire Resistance
+		[1364] = { RESISTANCE2_NAME = 30 }, -- +30 Fire Resistance
+		[1365] = { RESISTANCE2_NAME = 31 }, -- +31 Fire Resistance
+		[1366] = { RESISTANCE2_NAME = 32 }, -- +32 Fire Resistance
+		[1367] = { RESISTANCE2_NAME = 33 }, -- +33 Fire Resistance
+		[1368] = { RESISTANCE2_NAME = 34 }, -- +34 Fire Resistance
+		[1369] = { RESISTANCE2_NAME = 35 }, -- +35 Fire Resistance
+		[1370] = { RESISTANCE2_NAME = 36 }, -- +36 Fire Resistance
+		[1371] = { RESISTANCE2_NAME = 37 }, -- +37 Fire Resistance
+		[1372] = { RESISTANCE2_NAME = 38 }, -- +38 Fire Resistance
+		[1373] = { RESISTANCE2_NAME = 39 }, -- +39 Fire Resistance
+		[1374] = { RESISTANCE2_NAME = 40 }, -- +40 Fire Resistance
+		[1375] = { RESISTANCE2_NAME = 41 }, -- +41 Fire Resistance
+		[1376] = { RESISTANCE2_NAME = 42 }, -- +42 Fire Resistance
+		[1377] = { RESISTANCE2_NAME = 43 }, -- +43 Fire Resistance
+		[1378] = { RESISTANCE2_NAME = 44 }, -- +44 Fire Resistance
+		[1379] = { RESISTANCE2_NAME = 45 }, -- +45 Fire Resistance
+		[1380] = { RESISTANCE2_NAME = 46 }, -- +46 Fire Resistance
+		[1381] = { RESISTANCE3_NAME = 1 }, -- +1 Nature Resistance
+		[1382] = { RESISTANCE3_NAME = 2 }, -- +2 Nature Resistance
+		[1383] = { RESISTANCE3_NAME = 3 }, -- +3 Nature Resistance
+		[1384] = { RESISTANCE3_NAME = 4 }, -- +4 Nature Resistance
+		[1385] = { RESISTANCE3_NAME = 5 }, -- +5 Nature Resistance
+		[1386] = { RESISTANCE3_NAME = 6 }, -- +6 Nature Resistance
+		[1387] = { RESISTANCE3_NAME = 7 }, -- +7 Nature Resistance
+		[1388] = { RESISTANCE3_NAME = 8 }, -- +8 Nature Resistance
+		[1389] = { RESISTANCE3_NAME = 9 }, -- +9 Nature Resistance
+		[1390] = { RESISTANCE3_NAME = 10 }, -- +10 Nature Resistance
+		[1391] = { RESISTANCE3_NAME = 11 }, -- +11 Nature Resistance
+		[1392] = { RESISTANCE3_NAME = 12 }, -- +12 Nature Resistance
+		[1393] = { RESISTANCE3_NAME = 13 }, -- +13 Nature Resistance
+		[1394] = { RESISTANCE3_NAME = 14 }, -- +14 Nature Resistance
+		[1395] = { RESISTANCE3_NAME = 15 }, -- +15 Nature Resistance
+		[1396] = { RESISTANCE3_NAME = 16 }, -- +16 Nature Resistance
+		[1397] = { RESISTANCE3_NAME = 17 }, -- +17 Nature Resistance
+		[1398] = { RESISTANCE3_NAME = 18 }, -- +18 Nature Resistance
+		[1399] = { RESISTANCE3_NAME = 19 }, -- +19 Nature Resistance
+		[1400] = { RESISTANCE3_NAME = 20 }, -- +20 Nature Resistance
+		[1401] = { RESISTANCE3_NAME = 21 }, -- +21 Nature Resistance
+		[1402] = { RESISTANCE3_NAME = 22 }, -- +22 Nature Resistance
+		[1403] = { RESISTANCE3_NAME = 23 }, -- +23 Nature Resistance
+		[1404] = { RESISTANCE3_NAME = 24 }, -- +24 Nature Resistance
+		[1405] = { RESISTANCE3_NAME = 25 }, -- +25 Nature Resistance
+		[1406] = { RESISTANCE3_NAME = 26 }, -- +26 Nature Resistance
+		[1407] = { RESISTANCE3_NAME = 27 }, -- +27 Nature Resistance
+		[1408] = { RESISTANCE3_NAME = 28 }, -- +28 Nature Resistance
+		[1409] = { RESISTANCE3_NAME = 29 }, -- +29 Nature Resistance
+		[1410] = { RESISTANCE3_NAME = 30 }, -- +30 Nature Resistance
+		[1411] = { RESISTANCE3_NAME = 31 }, -- +31 Nature Resistance
+		[1412] = { RESISTANCE3_NAME = 32 }, -- +32 Nature Resistance
+		[1413] = { RESISTANCE3_NAME = 33 }, -- +33 Nature Resistance
+		[1414] = { RESISTANCE3_NAME = 34 }, -- +34 Nature Resistance
+		[1415] = { RESISTANCE3_NAME = 35 }, -- +35 Nature Resistance
+		[1416] = { RESISTANCE3_NAME = 36 }, -- +36 Nature Resistance
+		[1417] = { RESISTANCE3_NAME = 37 }, -- +37 Nature Resistance
+		[1418] = { RESISTANCE3_NAME = 38 }, -- +38 Nature Resistance
+		[1419] = { RESISTANCE3_NAME = 39 }, -- +39 Nature Resistance
+		[1420] = { RESISTANCE3_NAME = 40 }, -- +40 Nature Resistance
+		[1421] = { RESISTANCE3_NAME = 41 }, -- +41 Nature Resistance
+		[1422] = { RESISTANCE3_NAME = 42 }, -- +42 Nature Resistance
+		[1423] = { RESISTANCE3_NAME = 43 }, -- +43 Nature Resistance
+		[1424] = { RESISTANCE3_NAME = 44 }, -- +44 Nature Resistance
+		[1425] = { RESISTANCE3_NAME = 45 }, -- +45 Nature Resistance
+		[1426] = { RESISTANCE3_NAME = 46 }, -- +46 Nature Resistance
+		[1427] = { RESISTANCE5_NAME = 1 }, -- +1 Shadow Resistance
+		[1428] = { RESISTANCE5_NAME = 2 }, -- +2 Shadow Resistance
+		[1429] = { RESISTANCE5_NAME = 3 }, -- +3 Shadow Resistance
+		[1430] = { RESISTANCE5_NAME = 4 }, -- +4 Shadow Resistance
+		[1431] = { RESISTANCE5_NAME = 5 }, -- +5 Shadow Resistance
+		[1432] = { RESISTANCE5_NAME = 6 }, -- +6 Shadow Resistance
+		[1433] = { RESISTANCE5_NAME = 7 }, -- +7 Shadow Resistance
+		[1434] = { RESISTANCE5_NAME = 8 }, -- +8 Shadow Resistance
+		[1435] = { RESISTANCE5_NAME = 9 }, -- +9 Shadow Resistance
+		[1436] = { RESISTANCE5_NAME = 10 }, -- +10 Shadow Resistance
+		[1437] = { RESISTANCE5_NAME = 11 }, -- +11 Shadow Resistance
+		[1438] = { RESISTANCE5_NAME = 12 }, -- +12 Shadow Resistance
+		[1439] = { RESISTANCE5_NAME = 13 }, -- +13 Shadow Resistance
+		[1440] = { RESISTANCE5_NAME = 14 }, -- +14 Shadow Resistance
+		[1441] = { RESISTANCE5_NAME = 15 }, -- +15 Shadow Resistance
+		[1442] = { RESISTANCE5_NAME = 16 }, -- +16 Shadow Resistance
+		[1443] = { RESISTANCE5_NAME = 17 }, -- +17 Shadow Resistance
+		[1444] = { RESISTANCE5_NAME = 18 }, -- +18 Shadow Resistance
+		[1445] = { RESISTANCE5_NAME = 19 }, -- +19 Shadow Resistance
+		[1446] = { RESISTANCE5_NAME = 20 }, -- +20 Shadow Resistance
+		[1447] = { RESISTANCE5_NAME = 21 }, -- +21 Shadow Resistance
+		[1448] = { RESISTANCE5_NAME = 22 }, -- +22 Shadow Resistance
+		[1449] = { RESISTANCE5_NAME = 23 }, -- +23 Shadow Resistance
+		[1450] = { RESISTANCE5_NAME = 24 }, -- +24 Shadow Resistance
+		[1451] = { RESISTANCE5_NAME = 25 }, -- +25 Shadow Resistance
+		[1452] = { RESISTANCE5_NAME = 26 }, -- +26 Resist Shadow
+		[1453] = { RESISTANCE5_NAME = 27 }, -- +27 Shadow Resistance
+		[1454] = { RESISTANCE5_NAME = 28 }, -- +28 Shadow Resistance
+		[1455] = { RESISTANCE5_NAME = 29 }, -- +29 Shadow Resistance
+		[1456] = { RESISTANCE5_NAME = 30 }, -- +30 Shadow Resistance
+		[1457] = { RESISTANCE5_NAME = 31 }, -- +31 Shadow Resistance
+		[1458] = { RESISTANCE5_NAME = 32 }, -- +32 Shadow Resistance
+		[1459] = { RESISTANCE5_NAME = 33 }, -- +33 Shadow Resistance
+		[1460] = { RESISTANCE5_NAME = 34 }, -- +34 Shadow Resistance
+		[1461] = { RESISTANCE5_NAME = 35 }, -- +35 Shadow Resistance
+		[1462] = { RESISTANCE5_NAME = 36 }, -- +36 Shadow Resistance
+		[1463] = { RESISTANCE5_NAME = 37 }, -- +37 Shadow Resistance
+		[1464] = { RESISTANCE5_NAME = 38 }, -- +38 Shadow Resistance
+		[1465] = { RESISTANCE5_NAME = 39 }, -- +39 Shadow Resistance
+		[1466] = { RESISTANCE5_NAME = 40 }, -- +40 Shadow Resistance
+		[1467] = { RESISTANCE5_NAME = 41 }, -- +41 Shadow Resistance
+		[1468] = { RESISTANCE5_NAME = 42 }, -- +42 Shadow Resistance
+		[1469] = { RESISTANCE5_NAME = 43 }, -- +43 Shadow Resistance
+		[1470] = { RESISTANCE5_NAME = 44 }, -- +44 Shadow Resistance
+		[1471] = { RESISTANCE5_NAME = 45 }, -- +45 Shadow Resistance
+		[1472] = { RESISTANCE5_NAME = 46 }, -- +46 Shadow Resistance
+		[1483] = { ITEM_MOD_MANA_SHORT = 150 }, -- Mana +150
+		[1503] = { ITEM_MOD_HEALTH_SHORT = 100 }, -- HP +100
+		[1505] = { RESISTANCE2_NAME = 20 }, -- +20 Fire Resistance
+		[1506] = { ITEM_MOD_STRENGTH_SHORT = 8 }, -- Strength +8
+		[1507] = { ITEM_MOD_STAMINA_SHORT = 8 }, -- Stamina +8
+		[1508] = { ITEM_MOD_AGILITY_SHORT = 8 }, -- Agility +8
+		[1509] = { ITEM_MOD_INTELLECT_SHORT = 8 }, -- Intellect +8
+		[1510] = { ITEM_MOD_SPIRIT_SHORT = 8 }, -- Spirit +8
+		[1523] = { ITEM_MOD_MANA_SHORT = 85, RESISTANCE2_NAME = 14 }, -- MANA/FR +85/14
+		[1524] = { ITEM_MOD_HEALTH_SHORT = 75, RESISTANCE2_NAME = 14 }, -- HP/FR +75/14
+		[1526] = { ITEM_MOD_STRENGTH_SHORT = 10, RESISTANCE2_NAME = 14 }, -- STR/FR +10/14
+		[1527] = { ITEM_MOD_STAMINA_SHORT = 10, RESISTANCE2_NAME = 14 }, -- STA/FR +10/14
+		[1528] = { ITEM_MOD_AGILITY_SHORT = 10, RESISTANCE2_NAME = 14 }, -- AGI/FR +10/14
+		[1529] = { ITEM_MOD_INTELLECT_SHORT = 10, RESISTANCE2_NAME = 14 }, -- INT/FR +10/14
+		[1530] = { ITEM_MOD_SPIRIT_SHORT = 10, RESISTANCE2_NAME = 14 }, -- SPI/FR +10/14
+		[1531] = { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 10 }, -- STR/STA +10/10
+		[1532] = { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 10 }, -- STR/STA/AC/FR +10/10/110/15
+		[1543] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_MANA_SHORT = 100, ITEM_MOD_SPIRIT_SHORT = 10, RESISTANCE2_NAME = 15 }, -- INT/SPI/MANA/FR +10/10/100/15
+		[1843] = { RESISTANCE0_NAME = 40 }, -- Armor +$k1
+		[1883] = { ITEM_MOD_INTELLECT_SHORT = 7 }, -- Intellect +7
+		[1884] = { ITEM_MOD_SPIRIT_SHORT = 9 }, -- Spirit +9
+		[1885] = { ITEM_MOD_STRENGTH_SHORT = 9 }, -- Strength +9
+		[1886] = { ITEM_MOD_STAMINA_SHORT = 9 }, -- Stamina +9
+		[1887] = { ITEM_MOD_AGILITY_SHORT = 7 }, -- Agility +7
+		[1888] = { RESISTANCE2_NAME = 5, RESISTANCE3_NAME = 5, RESISTANCE4_NAME = 5, RESISTANCE5_NAME = 5, RESISTANCE6_NAME = 5 }, -- +5 All Resistances
+		[1889] = { RESISTANCE0_NAME = 70 }, -- Armor +$k1
+		[1890] = { ITEM_MOD_SPIRIT_SHORT = 9 }, -- Spirit +9
+		[1891] = { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_INTELLECT_SHORT = 4, ITEM_MOD_SPIRIT_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_STRENGTH_SHORT = 4 }, -- All Stats +4
+		[1892] = { ITEM_MOD_STAMINA_SHORT = 10 }, -- +$k1 Stamina
+		[1893] = { ITEM_MOD_INTELLECT_SHORT = 10 }, -- Intellect +10
+		[1901] = { ITEM_MOD_INTELLECT_SHORT = 9 }, -- Intellect +9
+		[1903] = { ITEM_MOD_SPIRIT_SHORT = 9 }, -- Spirit +9
+		[1904] = { ITEM_MOD_INTELLECT_SHORT = 9 }, -- Intellect +9
+		[1923] = { RESISTANCE2_NAME = 5 }, -- +3 Fire Resistance
+		[1943] = { UPGRADES_DEFENSE = 8 }, -- +8 Defense
+		[1944] = { UPGRADES_DEFENSE = 5 }, -- +5 Defense
+		[1945] = { UPGRADES_DEFENSE = 6 }, -- +6 Defense
+		[1946] = { UPGRADES_DEFENSE = 7 }, -- +7 Defense
+		[1947] = { UPGRADES_DEFENSE = 7 }, -- +7 Defense
+		[1948] = { UPGRADES_DEFENSE = 9 }, -- +9 Defense
+		[1949] = { UPGRADES_DEFENSE = 9 }, -- +9 Defense
+		[1950] = { UPGRADES_DEFENSE = 10 }, -- +10 Defense
+		[1951] = { UPGRADES_DEFENSE = 11 }, -- +11 Defense
+		[1952] = { UPGRADES_DEFENSE = 13 }, -- +13 Defense
+		[1953] = { UPGRADES_DEFENSE = 15 }, -- +15 Defense
+		[1954] = { UPGRADES_DEFENSE = 17 }, -- +17 Defense
+		[1955] = { UPGRADES_DEFENSE = 21 }, -- +21 Defense
+		[1956] = { UPGRADES_DEFENSE = 11 }, -- +11 Defense
+		[1957] = { UPGRADES_DEFENSE = 12 }, -- +12 Defense
+		[1958] = { UPGRADES_DEFENSE = 13 }, -- +13 Defense
+		[1959] = { UPGRADES_DEFENSE = 14 }, -- +14 Defense
+		[1960] = { UPGRADES_DEFENSE = 15 }, -- +15 Defense
+		[1961] = { UPGRADES_DEFENSE = 16 }, -- +16 Defense
+		[1962] = { UPGRADES_DEFENSE = 17 }, -- +17 Defense
+		[1963] = { UPGRADES_DEFENSE = 18 }, -- +18 Defense
+		[1964] = { UPGRADES_DEFENSE = 19 }, -- +19 Defense
+		[1965] = { UPGRADES_DEFENSE = 19 }, -- +19 Defense
+		[1966] = { UPGRADES_DEFENSE = 20 }, -- +20 Defense
+		[1967] = { UPGRADES_DEFENSE = 21 }, -- +21 Defense
+		[1968] = { UPGRADES_DEFENSE = 22 }, -- +22 Defense
+		[1969] = { UPGRADES_DEFENSE = 23 }, -- +23 Defense
+		[1970] = { UPGRADES_DEFENSE = 23 }, -- +23 Defense
+		[1971] = { UPGRADES_DEFENSE = 24 }, -- +24 Defense
+		[1972] = { UPGRADES_DEFENSE = 25 }, -- +25 Defense
+		[1973] = { UPGRADES_DEFENSE = 25 }, -- +25 Defense
+		[1983] = { ITEM_MOD_BLOCK_RATING_SHORT = 5 }, -- +1% Block
+		[1984] = { ITEM_MOD_BLOCK_RATING_SHORT = 10 }, -- +2% Block
+		[1985] = { ITEM_MOD_BLOCK_RATING_SHORT = 15 }, -- +3% Block
+		[1986] = { ITEM_MOD_BLOCK_RATING_SHORT = 20 }, -- +4% Block
+		[1987] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 2 }, -- Block Level 14
+		[1988] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 3 }, -- Block Level 15
+		[1989] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 3 }, -- Block Level 16
+		[1990] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 4 }, -- Block Level 17
+		[1991] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 4 }, -- Block Level 18
+		[1992] = { ITEM_MOD_BLOCK_RATING_SHORT = 5, ITEM_MOD_STRENGTH_SHORT = 5 }, -- Block Level 19
+		[1993] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 5 }, -- Block Level 20
+		[1994] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 6 }, -- Block Level 21
+		[1995] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 6 }, -- Block Level 22
+		[1996] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 7 }, -- Block Level 23
+		[1997] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 7 }, -- Block Level 24
+		[1998] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 8 }, -- Block Level 25
+		[1999] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 8 }, -- Block Level 26
+		[2000] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 9 }, -- Block Level 27
+		[2001] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 9 }, -- Block Level 28
+		[2002] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 9 }, -- Block Level 29
+		[2003] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 9 }, -- Block Level 30
+		[2004] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Block Level 31
+		[2005] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Block Level 32
+		[2006] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Block Level 33
+		[2007] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Block Level 34
+		[2008] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 11 }, -- Block Level 35
+		[2009] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 11 }, -- Block Level 36
+		[2010] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 37
+		[2011] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 38
+		[2012] = { ITEM_MOD_BLOCK_RATING_SHORT = 15, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 39
+		[2013] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 40
+		[2014] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 41
+		[2015] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 42
+		[2016] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 43
+		[2017] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12 }, -- Block Level 44
+		[2018] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 13 }, -- Block Level 45
+		[2019] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 13 }, -- Block Level 46
+		[2020] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 14 }, -- Block Level 47
+		[2021] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 14 }, -- Block Level 48
+		[2022] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 14 }, -- Block Level 49
+		[2023] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 14 }, -- Block Level 50
+		[2024] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 15 }, -- Block Level 51
+		[2025] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 15 }, -- Block Level 52
+		[2026] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 16 }, -- Block Level 53
+		[2027] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 16 }, -- Block Level 54
+		[2028] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 16 }, -- Block Level 55
+		[2029] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 16 }, -- Block Level 56
+		[2030] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 17 }, -- Block Level 57
+		[2031] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 17 }, -- Block Level 58
+		[2032] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 18 }, -- Block Level 59
+		[2033] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 18 }, -- Block Level 60
+		[2034] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 18 }, -- Block Level 61
+		[2035] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 18 }, -- Block Level 62
+		[2036] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 19 }, -- Block Level 63
+		[2037] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 19 }, -- Block Level 64
+		[2038] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 20 }, -- Block Level 65
+		[2039] = { ITEM_MOD_BLOCK_RATING_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 20 }, -- Block Level 66
+		[2078] = { ITEM_MOD_DODGE_RATING_SHORT = 12 }, -- +1% Dodge
+		[2079] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 1 }, -- +1 Arcane Spell Damage
+		[2080] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 3 }, -- +3 Arcane Spell Damage
+		[2081] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 4 }, -- +4 Arcane Spell Damage
+		[2082] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 6 }, -- +6 Arcane Spell Damage
+		[2083] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 7 }, -- +7 Arcane Spell Damage
+		[2084] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 9 }, -- +9 Arcane Spell Damage
+		[2085] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 10 }, -- +10 Arcane Spell Damage
+		[2086] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 11 }, -- +11 Arcane Spell Damage
+		[2087] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 13 }, -- +13 Arcane Spell Damage
+		[2088] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 14 }, -- +14 Arcane Spell Damage
+		[2089] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 16 }, -- +16 Arcane Spell Damage
+		[2090] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 17 }, -- +17 Arcane Spell Damage
+		[2091] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 19 }, -- +19 Arcane Spell Damage
+		[2092] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 20 }, -- +20 Arcane Spell Damage
+		[2093] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 21 }, -- +21 Arcane Spell Damage
+		[2094] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 23 }, -- +23 Arcane Spell Damage
+		[2095] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 17 }, -- +24 Arcane Spell Damage
+		[2096] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 26 }, -- +26 Arcane Spell Damage
+		[2097] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 27 }, -- +27 Arcane Spell Damage
+		[2098] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 29 }, -- +29 Arcane Spell Damage
+		[2099] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 30 }, -- +30 Arcane Spell Damage
+		[2100] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 31 }, -- +31 Arcane Spell Damage
+		[2101] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 33 }, -- +33 Arcane Spell Damage
+		[2102] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 34 }, -- +34 Arcane Spell Damage
+		[2103] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 36 }, -- +36 Arcane Spell Damage
+		[2104] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 37 }, -- +37 Arcane Spell Damage
+		[2105] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 39 }, -- +39 Arcane Spell Damage
+		[2106] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 40 }, -- +40 Arcane Spell Damage
+		[2107] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 41 }, -- +41 Arcane Spell Damage
+		[2108] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 43 }, -- +43 Arcane Spell Damage
+		[2109] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 44 }, -- +44 Arcane Spell Damage
+		[2110] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 46 }, -- +46 Arcane Spell Damage
+		[2111] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 47 }, -- +47 Arcane Spell Damage
+		[2112] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 49 }, -- +49 Arcane Spell Damage
+		[2113] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 50 }, -- +50 Arcane Spell Damage
+		[2114] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 51 }, -- +51 Arcane Spell Damage
+		[2115] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 53 }, -- +53 Arcane Spell Damage
+		[2116] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 58 }, -- +54 Arcane Spell Damage
+		[2117] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 1 }, -- +1 Shadow Spell Damage
+		[2118] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 3 }, -- +3 Shadow Spell Damage
+		[2119] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 4 }, -- +4 Shadow Spell Damage
+		[2120] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 6 }, -- +6 Shadow Spell Damage
+		[2121] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 7 }, -- +7 Shadow Spell Damage
+		[2122] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 9 }, -- +9 Shadow Spell Damage
+		[2123] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 10 }, -- +10 Shadow Spell Damage
+		[2124] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 11 }, -- +11 Shadow Spell Damage
+		[2125] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 13 }, -- +13 Shadow Spell Damage
+		[2126] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 14 }, -- +14 Shadow Spell Damage
+		[2127] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 16 }, -- +16 Shadow Spell Damage
+		[2128] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 17 }, -- +17 Shadow Spell Damage
+		[2129] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 19 }, -- +19 Shadow Spell Damage
+		[2130] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 20 }, -- +20 Shadow Spell Damage
+		[2131] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 21 }, -- +21 Shadow Spell Damage
+		[2132] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 23 }, -- +23 Shadow Spell Damage
+		[2133] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 24 }, -- +24 Shadow Spell Damage
+		[2134] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 26 }, -- +26 Shadow Spell Damage
+		[2135] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 27 }, -- +27 Shadow Spell Damage
+		[2136] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 29 }, -- +29 Shadow Spell Damage
+		[2137] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 30 }, -- +30 Shadow Spell Damage
+		[2138] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 31 }, -- +31 Shadow Spell Damage
+		[2139] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 33 }, -- +33 Shadow Spell Damage
+		[2140] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 34 }, -- +34 Shadow Spell Damage
+		[2141] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 36 }, -- +36 Shadow Spell Damage
+		[2142] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 37 }, -- +37 Shadow Spell Damage
+		[2143] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 39 }, -- +39 Shadow Spell Damage
+		[2144] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 40 }, -- +40 Shadow Spell Damage
+		[2145] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 41 }, -- +41 Shadow Spell Damage
+		[2146] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 43 }, -- +43 Shadow Spell Damage
+		[2147] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 44 }, -- +44 Shadow Spell Damage
+		[2148] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 46 }, -- +46 Shadow Spell Damage
+		[2149] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 47 }, -- +47 Shadow Spell Damage
+		[2150] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 49 }, -- +49 Shadow Spell Damage
+		[2151] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 50 }, -- +50 Shadow Spell Damage
+		[2152] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 51 }, -- +51 Shadow Spell Damage
+		[2153] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 53 }, -- +53 Shadow Spell Damage
+		[2154] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 54 }, -- +54 Shadow Spell Damage
+		[2155] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 1 }, -- +1 Fire Spell Damage
+		[2156] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 3 }, -- +3 Fire Spell Damage
+		[2157] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 4 }, -- +4 Fire Spell Damage
+		[2158] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 6 }, -- +6 Fire Spell Damage
+		[2159] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 7 }, -- +7 Fire Spell Damage
+		[2160] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 9 }, -- +9 Fire Spell Damage
+		[2161] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 10 }, -- +10 Fire Spell Damage
+		[2162] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 11 }, -- +11 Fire Spell Damage
+		[2163] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 13 }, -- +13 Fire Spell Damage
+		[2164] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 14 }, -- +14 Fire Spell Damage
+		[2165] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 16 }, -- +16 Fire Spell Damage
+		[2166] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 17 }, -- +17 Fire Spell Damage
+		[2167] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 19 }, -- +19 Fire Spell Damage
+		[2168] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 20 }, -- +20 Fire Spell Damage
+		[2169] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 21 }, -- +21 Fire Spell Damage
+		[2170] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 23 }, -- +23 Fire Spell Damage
+		[2171] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 24 }, -- +24 Fire Spell Damage
+		[2172] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 26 }, -- +26 Fire Spell Damage
+		[2173] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 27 }, -- +27 Fire Spell Damage
+		[2174] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 29 }, -- +29 Fire Spell Damage
+		[2175] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 30 }, -- +30 Fire Spell Damage
+		[2176] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 31 }, -- +31 Fire Spell Damage
+		[2177] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 33 }, -- +33 Fire Spell Damage
+		[2178] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 34 }, -- +34 Fire Spell Damage
+		[2179] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 36 }, -- +36 Fire Spell Damage
+		[2180] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 37 }, -- +37 Fire Spell Damage
+		[2181] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 39 }, -- +39 Fire Spell Damage
+		[2182] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 40 }, -- +40 Fire Spell Damage
+		[2183] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 41 }, -- +41 Fire Spell Damage
+		[2184] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 43 }, -- +43 Fire Spell Damage
+		[2185] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 44 }, -- +44 Fire Spell Damage
+		[2186] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 46 }, -- +46 Fire Spell Damage
+		[2187] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 47 }, -- +47 Fire Spell Damage
+		[2188] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 49 }, -- +49 Fire Spell Damage
+		[2189] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 50 }, -- +50 Fire Spell Damage
+		[2190] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 51 }, -- +51 Fire Spell Damage
+		[2191] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 53 }, -- +53 Fire Spell Damage
+		[2192] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 54 }, -- +54 Fire Spell Damage
+		[2193] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 1 }, -- +1 Holy Spell Damage
+		[2194] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 3 }, -- +3 Holy Spell Damage
+		[2195] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 4 }, -- +4 Holy Spell Damage
+		[2196] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 6 }, -- +6 Holy Spell Damage
+		[2197] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 7 }, -- +7 Holy Spell Damage
+		[2198] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 9 }, -- +9 Holy Spell Damage
+		[2199] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 10 }, -- +10 Holy Spell Damage
+		[2200] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 11 }, -- +11 Holy Spell Damage
+		[2201] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 13 }, -- +13 Holy Spell Damage
+		[2202] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 14 }, -- +14 Holy Spell Damage
+		[2203] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 16 }, -- +16 Holy Spell Damage
+		[2204] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 17 }, -- +17 Holy Spell Damage
+		[2205] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 19 }, -- +19 Holy Spell Damage
+		[2206] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 20 }, -- +20 Holy Spell Damage
+		[2207] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 21 }, -- +21 Holy Spell Damage
+		[2208] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 23 }, -- +23 Holy Spell Damage
+		[2209] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 24 }, -- +24 Holy Spell Damage
+		[2210] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 26 }, -- +26 Holy Spell Damage
+		[2211] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 27 }, -- +27 Holy Spell Damage
+		[2212] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 29 }, -- +29 Holy Spell Damage
+		[2213] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 30 }, -- +30 Holy Spell Damage
+		[2214] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 31 }, -- +31 Holy Spell Damage
+		[2215] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 33 }, -- +33 Holy Spell Damage
+		[2216] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 34 }, -- +34 Holy Spell Damage
+		[2217] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 36 }, -- +36 Holy Spell Damage
+		[2218] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 37 }, -- +37 Holy Spell Damage
+		[2219] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 39 }, -- +39 Holy Spell Damage
+		[2220] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 40 }, -- +40 Holy Spell Damage
+		[2221] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 41 }, -- +41 Holy Spell Damage
+		[2222] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 43 }, -- +43 Holy Spell Damage
+		[2223] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 44 }, -- +44 Holy Spell Damage
+		[2224] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 46 }, -- +46 Holy Spell Damage
+		[2225] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 47 }, -- +47 Holy Spell Damage
+		[2226] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 49 }, -- +49 Holy Spell Damage
+		[2227] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 50 }, -- +50 Holy Spell Damage
+		[2228] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 51 }, -- +51 Holy Spell Damage
+		[2229] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 53 }, -- +53 Holy Spell Damage
+		[2230] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 54 }, -- +54 Holy Spell Damage
+		[2231] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 1 }, -- +1 Frost Spell Damage
+		[2232] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 3 }, -- +3 Frost Spell Damage
+		[2233] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 4 }, -- +4 Frost Spell Damage
+		[2234] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 6 }, -- +6 Frost Spell Damage
+		[2235] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 7 }, -- +7 Frost Spell Damage
+		[2236] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 9 }, -- +9 Frost Spell Damage
+		[2237] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 10 }, -- +10 Frost Spell Damage
+		[2238] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 11 }, -- +11 Frost Spell Damage
+		[2239] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 13 }, -- +13 Frost Spell Damage
+		[2240] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 14 }, -- +14 Frost Spell Damage
+		[2241] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 16 }, -- +16 Frost Spell Damage
+		[2242] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 17 }, -- +17 Frost Spell Damage
+		[2243] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 19 }, -- +19 Frost Spell Damage
+		[2244] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 20 }, -- +20 Frost Spell Damage
+		[2245] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 21 }, -- +21 Frost Spell Damage
+		[2246] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 23 }, -- +23 Frost Spell Damage
+		[2247] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 24 }, -- +24 Frost Spell Damage
+		[2248] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 26 }, -- +26 Frost Spell Damage
+		[2249] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 27 }, -- +27 Frost Spell Damage
+		[2250] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 29 }, -- +29 Frost Spell Damage
+		[2251] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 30 }, -- +30 Frost Spell Damage
+		[2252] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 31 }, -- +31 Frost Spell Damage
+		[2253] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 33 }, -- +33 Frost Spell Damage
+		[2254] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 34 }, -- +34 Frost Spell Damage
+		[2255] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 36 }, -- +36 Frost Spell Damage
+		[2256] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 37 }, -- +37 Frost Spell Damage
+		[2257] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 39 }, -- +39 Frost Spell Damage
+		[2258] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 40 }, -- +40 Frost Spell Damage
+		[2259] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 41 }, -- +41 Frost Spell Damage
+		[2260] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 43 }, -- +43 Frost Spell Damage
+		[2261] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 44 }, -- +44 Frost Spell Damage
+		[2262] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 46 }, -- +46 Frost Spell Damage
+		[2263] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 47 }, -- +47 Frost Spell Damage
+		[2264] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 49 }, -- +49 Frost Spell Damage
+		[2265] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 50 }, -- +50 Frost Spell Damage
+		[2266] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 51 }, -- +51 Frost Spell Damage
+		[2267] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 56 }, -- +53 Frost Spell Damage
+		[2268] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 54 }, -- +54 Frost Spell Damage
+		[2269] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 1 }, -- +1 Nature Spell Damage
+		[2270] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 3 }, -- +3 Nature Spell Damage
+		[2271] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 4 }, -- +4 Nature Spell Damage
+		[2272] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 6 }, -- +6 Nature Spell Damage
+		[2273] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 7 }, -- +7 Nature Spell Damage
+		[2274] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 9 }, -- +9 Nature Spell Damage
+		[2275] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 10 }, -- +10 Nature Spell Damage
+		[2276] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 11 }, -- +11 Nature Spell Damage
+		[2277] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 9 }, -- +13 Nature Spell Damage
+		[2278] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 14 }, -- +14 Nature Spell Damage
+		[2279] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 16 }, -- +16 Nature Spell Damage
+		[2280] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 17 }, -- +17 Nature Spell Damage
+		[2281] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 19 }, -- +19 Nature Spell Damage
+		[2282] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 20 }, -- +20 Nature Spell Damage
+		[2283] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 21 }, -- +21 Nature Spell Damage
+		[2284] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 23 }, -- +23 Nature Spell Damage
+		[2285] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 24 }, -- +24 Nature Spell Damage
+		[2286] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 26 }, -- +26 Nature Spell Damage
+		[2287] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 27 }, -- +27 Nature Spell Damage
+		[2288] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 29 }, -- +29 Nature Spell Damage
+		[2289] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 30 }, -- +30 Nature Spell Damage
+		[2290] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 26 }, -- +31 Nature Spell Damage
+		[2291] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 33 }, -- +33 Nature Spell Damage
+		[2292] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 34 }, -- +34 Nature Spell Damage
+		[2293] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 36 }, -- +36 Nature Spell Damage
+		[2294] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 37 }, -- +37 Nature Spell Damage
+		[2295] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 39 }, -- +39 Nature Spell Damage
+		[2296] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 40 }, -- +40 Nature Spell Damage
+		[2297] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 41 }, -- +41 Nature Spell Damage
+		[2298] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 43 }, -- +43 Nature Spell Damage
+		[2299] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 44 }, -- +44 Nature Spell Damage
+		[2300] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 46 }, -- +46 Nature Spell Damage
+		[2301] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 47 }, -- +47 Nature Spell Damage
+		[2302] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 49 }, -- +49 Nature Spell Damage
+		[2303] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 50 }, -- +50 Nature Spell Damage
+		[2304] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 51 }, -- +51 Nature Spell Damage
+		[2305] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 53 }, -- +53 Nature Spell Damage
+		[2306] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 54 }, -- +54 Nature Spell Damage
+		[2307] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 2 }, -- +2 Healing Spells
+		[2308] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 4 }, -- +4 Healing Spells
+		[2309] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 7 }, -- +7 Healing Spells
+		[2310] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9 }, -- +9 Healing Spells
+		[2311] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 11 }, -- +11 Healing Spells
+		[2312] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 13 }, -- +13 Healing Spells
+		[2313] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 15 }, -- +15 Healing Spells
+		[2314] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- +18 Healing Spells
+		[2315] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 20 }, -- +20 Healing Spells
+		[2316] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22 }, -- +22 Healing Spells
+		[2317] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 24 }, -- +24 Healing Spells
+		[2318] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 }, -- +26 Healing Spells
+		[2319] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 29 }, -- +29 Healing Spells
+		[2320] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 31 }, -- +31 Healing Spells
+		[2321] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 33 }, -- +33 Healing Spells
+		[2322] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 35 }, -- +35 Healing Spells
+		[2323] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 37 }, -- +37 Healing Spells
+		[2324] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 40 }, -- +40 Healing Spells
+		[2325] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 42 }, -- +42 Healing Spells
+		[2326] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 44 }, -- +44 Healing Spells
+		[2327] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 46 }, -- +46 Healing Spells
+		[2328] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 48 }, -- +48 Healing Spells
+		[2329] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 51 }, -- +51 Healing Spells
+		[2330] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 53 }, -- +53 Healing Spells
+		[2331] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 55 }, -- +55 Healing Spells
+		[2332] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 57 }, -- +57 Healing Spells
+		[2333] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 59 }, -- +59 Healing Spells
+		[2334] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 62 }, -- +62 Healing Spells
+		[2335] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 64 }, -- +64 Healing Spells
+		[2336] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 66 }, -- +66 Healing Spells
+		[2337] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 68 }, -- +68 Healing Spells
+		[2338] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 70 }, -- +70 Healing Spells
+		[2339] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 73 }, -- +73 Healing Spells
+		[2340] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 75 }, -- +75 Healing Spells
+		[2341] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 77 }, -- +77 Healing Spells
+		[2342] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 79 }, -- +79 Healing Spells
+		[2343] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 81 }, -- +81 Healing Spells
+		[2344] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 84 }, -- +84 Healing Spells
+		[2363] = { ITEM_MOD_MANA_REGENERATION_SHORT = 1 }, -- +1 mana every 5 sec.
+		[2364] = { ITEM_MOD_MANA_REGENERATION_SHORT = 1 }, -- +1 mana every 5 sec.
+		[2365] = { ITEM_MOD_MANA_REGENERATION_SHORT = 1 }, -- +1 mana every 5 sec.
+		[2366] = { ITEM_MOD_MANA_REGENERATION_SHORT = 2 }, -- +2 mana every 5 sec.
+		[2367] = { ITEM_MOD_MANA_REGENERATION_SHORT = 2 }, -- +2 mana every 5 sec.
+		[2368] = { ITEM_MOD_MANA_REGENERATION_SHORT = 2 }, -- +2 mana every 5 sec.
+		[2369] = { ITEM_MOD_MANA_REGENERATION_SHORT = 3 }, -- +3 mana every 5 sec.
+		[2370] = { ITEM_MOD_MANA_REGENERATION_SHORT = 3 }, -- +3 mana every 5 sec.
+		[2371] = { ITEM_MOD_MANA_REGENERATION_SHORT = 4 }, -- +4 mana every 5 sec.
+		[2372] = { ITEM_MOD_MANA_REGENERATION_SHORT = 4 }, -- +4 mana every 5 sec.
+		[2373] = { ITEM_MOD_MANA_REGENERATION_SHORT = 4 }, -- +4 mana every 5 sec.
+		[2374] = { ITEM_MOD_MANA_REGENERATION_SHORT = 5 }, -- +5 mana every 5 sec.
+		[2375] = { ITEM_MOD_MANA_REGENERATION_SHORT = 5 }, -- +5 mana every 5 sec.
+		[2376] = { ITEM_MOD_MANA_REGENERATION_SHORT = 6 }, -- +6 mana every 5 sec.
+		[2377] = { ITEM_MOD_MANA_REGENERATION_SHORT = 6 }, -- +6 mana every 5 sec.
+		[2378] = { ITEM_MOD_MANA_REGENERATION_SHORT = 6 }, -- +6 mana every 5 sec.
+		[2379] = { ITEM_MOD_MANA_REGENERATION_SHORT = 7 }, -- +7 mana every 5 sec.
+		[2380] = { ITEM_MOD_MANA_REGENERATION_SHORT = 7 }, -- +7 mana every 5 sec.
+		[2381] = { ITEM_MOD_MANA_REGENERATION_SHORT = 8 }, -- +8 mana every 5 sec.
+		[2382] = { ITEM_MOD_MANA_REGENERATION_SHORT = 8 }, -- +8 mana every 5 sec.
+		[2383] = { ITEM_MOD_MANA_REGENERATION_SHORT = 8 }, -- +8 mana every 5 sec.
+		[2384] = { ITEM_MOD_MANA_REGENERATION_SHORT = 9 }, -- +9 mana every 5 sec.
+		[2385] = { ITEM_MOD_MANA_REGENERATION_SHORT = 9 }, -- +9 mana every 5 sec.
+		[2386] = { ITEM_MOD_MANA_REGENERATION_SHORT = 10 }, -- +10 mana every 5 sec.
+		[2387] = { ITEM_MOD_MANA_REGENERATION_SHORT = 10 }, -- +10 mana every 5 sec.
+		[2388] = { ITEM_MOD_MANA_REGENERATION_SHORT = 10 }, -- +10 mana every 5 sec.
+		[2389] = { ITEM_MOD_MANA_REGENERATION_SHORT = 11 }, -- +11 mana every 5 sec.
+		[2390] = { ITEM_MOD_MANA_REGENERATION_SHORT = 11 }, -- +11 mana every 5 sec.
+		[2391] = { ITEM_MOD_MANA_REGENERATION_SHORT = 12 }, -- +12 mana every 5 sec.
+		[2392] = { ITEM_MOD_MANA_REGENERATION_SHORT = 12 }, -- +12 mana every 5 sec.
+		[2393] = { ITEM_MOD_MANA_REGENERATION_SHORT = 12 }, -- +12 mana every 5 sec.
+		[2394] = { ITEM_MOD_MANA_REGENERATION_SHORT = 13 }, -- +13 mana every 5 sec.
+		[2395] = { ITEM_MOD_MANA_REGENERATION_SHORT = 13 }, -- +13 mana every 5 sec.
+		[2396] = { ITEM_MOD_MANA_REGENERATION_SHORT = 14 }, -- +14 mana every 5 sec.
+		[2397] = { ITEM_MOD_MANA_REGENERATION_SHORT = 14 }, -- +14 mana every 5 sec.
+		[2398] = { ITEM_MOD_MANA_REGENERATION_SHORT = 14 }, -- +14 mana every 5 sec.
+		[2399] = { ITEM_MOD_MANA_REGENERATION_SHORT = 15 }, -- +15 mana every 5 sec.
+		[2400] = { ITEM_MOD_MANA_REGENERATION_SHORT = 15 }, -- +15 mana every 5 sec.
+		[2401] = { ITEM_MOD_HEALTH_REGEN_SHORT = 1 }, -- +1 health every 5 sec.
+		[2402] = { ITEM_MOD_HEALTH_REGEN_SHORT = 3 }, -- +1 health every 5 sec.
+		[2403] = { ITEM_MOD_HEALTH_REGEN_SHORT = 4 }, -- +1 health every 5 sec.
+		[2404] = { ITEM_MOD_HEALTH_REGEN_SHORT = 6 }, -- +1 health every 5 sec.
+		[2405] = { ITEM_MOD_HEALTH_REGEN_SHORT = 7 }, -- +1 health every 5 sec.
+		[2406] = { ITEM_MOD_HEALTH_REGEN_SHORT = 9 }, -- +2 health every 5 sec.
+		[2407] = { ITEM_MOD_HEALTH_REGEN_SHORT = 10 }, -- +2 health every 5 sec.
+		[2408] = { ITEM_MOD_HEALTH_REGEN_SHORT = 12 }, -- +2 health every 5 sec.
+		[2409] = { ITEM_MOD_HEALTH_REGEN_SHORT = 13 }, -- +2 health every 5 sec.
+		[2410] = { ITEM_MOD_HEALTH_REGEN_SHORT = 15 }, -- +3 health every 5 sec.
+		[2411] = { ITEM_MOD_HEALTH_REGEN_SHORT = 16 }, -- +3 health every 5 sec.
+		[2412] = { ITEM_MOD_HEALTH_REGEN_SHORT = 18 }, -- +3 health every 5 sec.
+		[2413] = { ITEM_MOD_HEALTH_REGEN_SHORT = 19 }, -- +3 health every 5 sec.
+		[2414] = { ITEM_MOD_HEALTH_REGEN_SHORT = 21 }, -- +4 health every 5 sec.
+		[2415] = { ITEM_MOD_HEALTH_REGEN_SHORT = 22 }, -- +4 health every 5 sec.
+		[2416] = { ITEM_MOD_HEALTH_REGEN_SHORT = 24 }, -- +4 health every 5 sec.
+		[2417] = { ITEM_MOD_HEALTH_REGEN_SHORT = 25 }, -- +4 health every 5 sec.
+		[2418] = { ITEM_MOD_HEALTH_REGEN_SHORT = 27 }, -- +5 health every 5 sec.
+		[2419] = { ITEM_MOD_HEALTH_REGEN_SHORT = 28 }, -- +5 health every 5 sec.
+		[2420] = { ITEM_MOD_HEALTH_REGEN_SHORT = 30 }, -- +5 health every 5 sec.
+		[2421] = { ITEM_MOD_HEALTH_REGEN_SHORT = 31 }, -- +5 health every 5 sec.
+		[2422] = { ITEM_MOD_HEALTH_REGEN_SHORT = 33 }, -- +6 health every 5 sec.
+		[2423] = { ITEM_MOD_HEALTH_REGEN_SHORT = 34 }, -- +6 health every 5 sec.
+		[2424] = { ITEM_MOD_HEALTH_REGEN_SHORT = 36 }, -- +6 health every 5 sec.
+		[2425] = { ITEM_MOD_HEALTH_REGEN_SHORT = 37 }, -- +6 health every 5 sec.
+		[2426] = { ITEM_MOD_HEALTH_REGEN_SHORT = 39 }, -- +7 health every 5 sec.
+		[2427] = { ITEM_MOD_HEALTH_REGEN_SHORT = 40 }, -- +7 health every 5 sec.
+		[2428] = { ITEM_MOD_HEALTH_REGEN_SHORT = 42 }, -- +7 health every 5 sec.
+		[2429] = { ITEM_MOD_HEALTH_REGEN_SHORT = 43 }, -- +7 health every 5 sec.
+		[2430] = { ITEM_MOD_HEALTH_REGEN_SHORT = 45 }, -- +8 health every 5 sec.
+		[2431] = { ITEM_MOD_HEALTH_REGEN_SHORT = 46 }, -- +8 health every 5 sec.
+		[2432] = { ITEM_MOD_HEALTH_REGEN_SHORT = 48 }, -- +8 health every 5 sec.
+		[2433] = { ITEM_MOD_HEALTH_REGEN_SHORT = 49 }, -- +8 health every 5 sec.
+		[2434] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 51 }, -- +9 health every 5 sec.
+		[2435] = { ITEM_MOD_HEALTH_REGEN_SHORT = 52 }, -- +9 health every 5 sec.
+		[2436] = { ITEM_MOD_HEALTH_REGEN_SHORT = 54 }, -- +9 health every 5 sec.
+		[2437] = { ITEM_MOD_HEALTH_REGEN_SHORT = 55 }, -- +9 health every 5 sec.
+		[2438] = { ITEM_MOD_HEALTH_REGEN_SHORT = 57 }, -- +10 health every 5 sec.
+		[2443] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 15 }, -- Frost Spell Damage +15
+		[2463] = { RESISTANCE2_NAME = 12 }, -- +$k1 Fire Resistance
+		[2483] = { RESISTANCE2_NAME = 5 }, -- +5 Fire Resistance
+		[2484] = { RESISTANCE4_NAME = 5 }, -- +5 Frost Resistance
+		[2485] = { RESISTANCE6_NAME = 5 }, -- +5 Arcane Resistance
+		[2486] = { RESISTANCE3_NAME = 5 }, -- +5 Nature Resistance
+		[2487] = { RESISTANCE5_NAME = 5 }, -- +5 Shadow Resistance
+		[2488] = { RESISTANCE2_NAME = 5, RESISTANCE3_NAME = 5, RESISTANCE4_NAME = 5, RESISTANCE5_NAME = 5, RESISTANCE6_NAME = 5 }, -- +5 All Resistances
+		[2503] = { ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 3 }, -- Defense +3
+		[2504] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 30, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 30 }, -- Spell Power +30
+		[2505] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 19, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 55 }, -- Healing Spells +55
+		[2523] = { ITEM_MOD_HIT_RATING_SHORT = 30 }, -- +3% Hit
+		[2544] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 8, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 8 }, -- Healing and Spell Damage +8
+		[2545] = { ITEM_MOD_DODGE_RATING_SHORT = 12 }, -- Dodge +1%
+		[2563] = { ITEM_MOD_STRENGTH_SHORT = 15 }, -- Strength +15
+		[2564] = { ITEM_MOD_AGILITY_SHORT = 15 }, -- Agility +15
+		[2565] = { ITEM_MOD_MANA_REGENERATION_SHORT = 4 }, -- Mana Regen 4 per 5 sec.
+		[2566] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 8, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 24 }, -- Healing Spells +24
+		[2567] = { ITEM_MOD_SPIRIT_SHORT = 22 }, -- Spirit +22
+		[2568] = { ITEM_MOD_INTELLECT_SHORT = 22 }, -- Intellect +22
+		[2584] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 24, ITEM_MOD_STAMINA_SHORT = 10, UPGRADES_DEFENSE = 7 }, -- Defense +7/Stamina +10/Healing Spells +24
+		[2585] = { ITEM_MOD_ATTACK_POWER_SHORT = 28, ITEM_MOD_DODGE_RATING_SHORT = 12 }, -- Attack Power +28/Dodge +1%
+		[2587] = { ITEM_MOD_INTELLECT_SHORT = 15, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 13, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 13 }, -- Healing and Spell Damage +13/Intellect +15
+		[2589] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 18, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18, ITEM_MOD_STAMINA_SHORT = 10 }, -- Healing and Spell Damage +18/Stamina +10
+		[2590] = { ITEM_MOD_MANA_REGENERATION_SHORT = 4, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 24, ITEM_MOD_STAMINA_SHORT = 10 }, -- Mana Regen +4/Stamina +10/Healing Spells +24
+		[2591] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 24, ITEM_MOD_STAMINA_SHORT = 10 }, -- Intellect +10/Stamina +10/Healing Spells +24
+		[2604] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 33 }, -- +33 Healing Spells
+		[2605] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 18, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- +18 Spell Damage and Healing
+		[2607] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12 }, -- +12 Damage and Healing Spells
+		[2608] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 13, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 13 }, -- +13 Damage and Healing Spells
+		[2609] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 15, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 15 }, -- +15 Damage and Healing Spells
+		[2610] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 }, -- +14 Damage and Healing Spells
+		[2611] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 18, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- REUSE Random - 15 Spells All
+		[2612] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 18, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- +18 Damage and Healing Spells
+		[2614] = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 20 }, -- Shadow Damage +20
+		[2615] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 20 }, -- Frost Damage +20
+		[2616] = { ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 20 }, -- Fire Damage +20
+		[2617] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 35 }, -- Healing Spells +35/Damage Spells +12
+		[2618] = { ITEM_MOD_AGILITY_SHORT = 9 }, -- Agility +15
+		[2619] = { RESISTANCE2_NAME = 15 }, -- +15 Fire Resistance
+		[2620] = { RESISTANCE3_NAME = 15 }, -- +15 Nature Resistance
+		[2622] = { ITEM_MOD_DODGE_RATING_SHORT = 12 }, -- Dodge +1%
+		[2646] = { ITEM_MOD_AGILITY_SHORT = 25 }, -- Agility +25
+		[2681] = { RESISTANCE3_NAME = 10 }, -- +10 Nature Resistance
+		[2682] = { RESISTANCE4_NAME = 10 }, -- +10 Frost Resistance
+		[2683] = { RESISTANCE5_NAME = 10 }, -- +10 Shadow Resistance
+		[2715] = { ITEM_MOD_MANA_REGENERATION_SHORT = 5, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 31 }, -- Healing +31 and 5 mana per 5 sec.
+		[7007] = { ITEM_MOD_AGILITY_SHORT = 18, ITEM_MOD_STAMINA_SHORT = 38 }, -- +18 to all attributes
+		[7325] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9 }, -- +9 Spell Damage and Healing
+		[7326] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 18 }, -- +18 Healing Spells
+		[7480] = { ITEM_MOD_STAMINA_SHORT = 3 }, -- +3 Stamina
+		[7481] = { ITEM_MOD_INTELLECT_SHORT = 3 }, -- +3 Intellect
+		[7482] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 4, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 4 }, -- +4 Damage and Healing Spells
+		[7483] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 7 }, -- +7 Healing Spells
+		[7484] = { ITEM_MOD_STRENGTH_SHORT = 3 }, -- +3 Strength
+		[7485] = { ITEM_MOD_AGILITY_SHORT = 3 }, -- +3 Agility
+		[7486] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 16, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 16 }, -- +16 Damage and Healing Spells
+		[7487] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 }, -- +14 Damage and Healing Spells
+		[7488] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 31 }, -- +31 Healing Spells
+		[7489] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 19, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 19 }, -- +19 Damage and Healing Spells
+		[7563] = { RESISTANCE2_NAME = 25 }, -- +25 Fire Resistance
+		[7564] = { RESISTANCE2_NAME = 30 }, -- +30 Fire Resistance
+		[7565] = { ITEM_MOD_HEALTH_SHORT = 101 }, -- +$k1 HP
+		[7603] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 30, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 55 }, -- Law of Nature
+		[7613] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing Spells +24
+		[7615] = { ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Stamina +20/Strength +10/Agility +10
+		[7616] = { ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10, UPGRADES_DEFENSE = 7 }, -- Stamina +20/Strength +10/Defense +7
+		[7618] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20, UPGRADES_DEFENSE = 7 }, -- Stamina +20/Defense +7/Healing and Spell Damage +12
+		[7619] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Stamina +20/Strength +10/Healing and Spell Damage +12
+		[7620] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing Spells +22
+		[7621] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing and Spell Damage +12
+		[7622] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing Spells +22
+		[7623] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing and Spell Damage +12
+		[7624] = { ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 20, UPGRADES_DEFENSE = 7 }, -- Stamina +20/Agility +10/Defense +7
+		[7626] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Stamina +20/Strength +10/Healing and Spell Damage +12
+		[7628] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing Spells +22
+		[7629] = { ITEM_MOD_BLOCK_RATING_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 20, UPGRADES_DEFENSE = 7 }, -- Stamina +20/Defense +7/Block Chance +2%
+		[7632] = { ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Stamina +20/Strength +10/Agility +10
+		[7634] = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 12, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 20 }, -- Stamina +20/Intellect +10/Healing and Spell Damage +12
+		[7635] = { ITEM_MOD_AGILITY_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 10 }, -- Stamina +20/Agility +10/Strength +10
+		[7638] = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 }, -- Healing Specialization
+		[7639] = { ITEM_MOD_MANA_REGENERATION_SHORT = 5 }, -- Meditation Specialization
+		[7645] = { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_INTELLECT_SHORT = 4, ITEM_MOD_SPIRIT_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_STRENGTH_SHORT = 4, RESISTANCE3_NAME = 15 }, -- Living Stats
+		[7646] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 20 }, -- Holy Damage +$k1
+		[7647] = { ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = 20 }, -- Arcane Damage +$k1
+		[7648] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 10, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 10 }, -- Spell Damage and Healing +10
+		[7655] = { ITEM_MOD_SPELL_POWER_SHORT = 12 }, -- +$k1 Spell Power
+		[7656] = { ITEM_MOD_AGILITY_SHORT = 9 }, -- +$k1 Agility
+		[7659] = { ITEM_MOD_INTELLECT_SHORT = 9 }, -- +$k1 Intellect
+		[7660] = { ITEM_MOD_SPIRIT_SHORT = 12 }, -- +$k1 Spirit
+		[7661] = { ITEM_MOD_INTELLECT_SHORT = 6, ITEM_MOD_SPIRIT_SHORT = 5 }, -- +$k1 Intellect and +$k2 Spirit
+		[7662] = { ITEM_MOD_SPELL_POWER_SHORT = 65 }, -- +$k1 Spell Power
+		[7663] = { ITEM_MOD_STAMINA_SHORT = 12 }, -- +$k1 Stamina
+		[7665] = { ITEM_MOD_SPELL_POWER_SHORT = 16 }, -- +$k1 Spell Power
+		[7666] = { ITEM_MOD_STRENGTH_SHORT = 15 }, -- +$k1 Strength
+		[7667] = { ITEM_MOD_AGILITY_SHORT = 5 }, -- +$k1 Agility
+		[7696] = { ITEM_MOD_CRIT_RATING_SHORT = 70 }, -- Shiv Savant
+		[7839] = { ITEM_MOD_BLOCK_RATING_SHORT = 50 }, -- Ancestral Warden
+		[7882] = { ITEM_MOD_MANA_REGENERATION_SHORT = 5, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 31 }, -- Healing +$k1 and +$k2 mana per 5 sec.
+		[7885] = { ITEM_MOD_STAMINA_SHORT = 16, UPGRADES_DEFENSE = 7 }, -- Stamina +$1220754s2 and Defense +$1220754s3
+		[8057] = { ITEM_MOD_HIT_RATING_SHORT = 30 }, -- Poultry Precision Scope (+3% Hit)
+		[8203] = { ITEM_MOD_SPIRIT_SHORT = 4 }, -- Spirit +$k1
+		[8204] = { ITEM_MOD_AGILITY_SHORT = 4 }, -- Agility +$k1
+		[8206] = { ITEM_MOD_AGILITY_SHORT = 10 }, -- Agility +$k1
+		[8207] = { ITEM_MOD_STRENGTH_SHORT = 10 }, -- Strength +$k1
+		[8208] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 3, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 8 }, -- Healing Spells +$k1, Damage Spells +$k2
+		[8209] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 6, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 16 }, -- Healing Spells +$k1, Damage Spells +$k2
+		[8211] = { ITEM_MOD_SPELL_POWER_SHORT = 55 }, -- Spell Power +$k1
+		[8212] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 34, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 100 }, -- Healing Spells +$k1, Damage Spells +$k2
+		[8213] = { ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = 20 }, -- Nature Damage +$k1
+		[8214] = { ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 9 }, -- Defense +$k1
+		[8215] = { ITEM_MOD_STRENGTH_SHORT = 25 }, -- Strength +$k1
+		[8218] = { ITEM_MOD_SPELL_POWER_SHORT = 6 }, -- +$k1 Spell Power
+		[8219] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 4, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 11 }, -- Healing Spells +$k1, Damage Spells +$k2
+		[8481] = { ITEM_MOD_STAMINA_SHORT = 2, RESISTANCE0_NAME = 16 }, -- Stamina +$k2 and Armor +$k1
+		[8482] = { ITEM_MOD_SPELL_POWER_SHORT = 2, RESISTANCE0_NAME = 16 }, -- Spell Power +$k2 and Armor +$k1
+		[8483] = { ITEM_MOD_ATTACK_POWER_SHORT = 4, RESISTANCE0_NAME = 16 }, -- Attack Power +$k2 and Armor +$k1
+		[8484] = { ITEM_MOD_STAMINA_SHORT = 3, RESISTANCE0_NAME = 24 }, -- Stamina +$k2 and Armor +$k1
+		[8485] = { ITEM_MOD_SPELL_POWER_SHORT = 4, RESISTANCE0_NAME = 24 }, -- Spell Power +$k2 and Armor +$k1
+		[8486] = { ITEM_MOD_ATTACK_POWER_SHORT = 6, RESISTANCE0_NAME = 24 }, -- Attack Power +$k2 and Armor +$k1
+		[8487] = { ITEM_MOD_STAMINA_SHORT = 4, RESISTANCE0_NAME = 32 }, -- Stamina +$k2 and Armor +$k1
+		[8488] = { ITEM_MOD_ATTACK_POWER_SHORT = 8, RESISTANCE0_NAME = 32 }, -- Attack Power +$k2 and Armor +$k1
+		[8489] = { ITEM_MOD_SPELL_POWER_SHORT = 5, RESISTANCE0_NAME = 32 }, -- Spell Power +$k2 and Armor +$k1
+		[8490] = { ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 40 }, -- Stamina +$k2 and Armor +$k1
+		[8491] = { ITEM_MOD_ATTACK_POWER_SHORT = 10, RESISTANCE0_NAME = 40 }, -- Attack Power +$k2 and Armor +$k1
+		[8492] = { ITEM_MOD_SPELL_POWER_SHORT = 6, RESISTANCE0_NAME = 40 }, -- Spell Power +$k2 and Armor +$k1
+		[8691] = { ITEM_MOD_ATTACK_POWER_SHORT = 60 }, -- +$k1 Attack Power
+		[8692] = { ITEM_MOD_SPELL_POWER_SHORT = 35 }, -- +$k1 Spell Power
+		[8693] = { ITEM_MOD_STAMINA_SHORT = 30 }, -- +$k1 Stamina
+		[8694] = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 22, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 66 }, -- +$k1 Healing Power & +$k2 Spell Damage
+		[8719] = { ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 10 }, -- Defense +$k1 and Stamina +$k2
+		[8734] = { ITEM_MOD_INTELLECT_SHORT = 3 }, -- Intellect +$k1
 	},
 	-- set id -> each bonus: { pieces needed, its stats or false where it is not a stat }
 	sets = {

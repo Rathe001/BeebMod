@@ -1033,6 +1033,15 @@ local function testingPage(body)
 				U.Print("Taint log: the game didn't take the change.")
 			end
 		end)
+	-- UPGRADES' FIGHTS AND GEAR CHANGES (Josh 2026-12-10): saved only with
+	-- this on, for checking the math (Modules/Upgrades/Read.lua, UP.Recording)
+	body.upgradesRow = Wd.SwitchRow(rec, "Upgrades records", "Saves your fights, gear changes and gear with no numbers. Off, they are dropped when you log out.",
+		function() return BT.Upgrades and BT.Upgrades.Recording and BT.Upgrades.Recording() or false end,
+		function(on)
+			if BT.Upgrades and BT.Upgrades.SetRecording then
+				BT.Upgrades.SetRecording(on)
+			end
+		end)
 	-- CAN THE BAG'S SLOTS BE MOVED (Josh 2026-11-21, before the bags are laid
 	-- out by category): Modules/BagWindow/Probe.lua
 	body.bagProbeRow = Wd.SwitchRow(rec, "Bag slots moved", "Draws each bag item in its neighbour's place, to see what the game allows. Open your bags first.",

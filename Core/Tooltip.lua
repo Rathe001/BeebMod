@@ -383,7 +383,7 @@ function T.SwatchesOnLine(tip, colours, line, offsets, side)
 	end
 	if not holder then
 		holder = CreateFrame("Frame", nil, UIParent)
-		-- ours, not a tooltip's tab (Tooltips.lua, restyleTab)
+		-- ours, not a tooltip's tab (Tooltips/Others.lua, restyleTab)
 		holder.beebs = true
 		holder:SetFrameStrata("TOOLTIP")
 	end
@@ -589,7 +589,7 @@ end
 -- tighter padding kept.)
 T.TAG_SIZE, T.TAG_PAD, T.TAG_H, T.TAG_GAP, T.TAG_LINE = 8.5, 3, 12, 3, 10
 -- the line a row of tags sits on is a no-break space: blank to the eye, and
--- not a blank line the tooltip's tail squeezes away (Tooltips.lua)
+-- not a blank line the tooltip's tail squeezes away (Tooltips/Quests.lua)
 T.TAG_BLANK = "\194\160"
 
 -- THE COLOURS THAT MEAN SOMETHING (Josh 2026-10-17: "let's proceed with the
@@ -655,7 +655,7 @@ local function tagSet(tip)
 		set.holder = CreateFrame("Frame", nil, tip)
 		-- ours, not a tooltip's tab: the comparison tooltip's tab is looked for
 		-- among its children, and a frame with words and art on it was taken
-		-- for it (Tooltips.lua, restyleTab)
+		-- for it (Tooltips/Others.lua, restyleTab)
 		set.holder.beebs = true
 		set.holder:SetFrameStrata("TOOLTIP")
 		set.holder:SetAllPoints(tip)
@@ -971,7 +971,7 @@ function T.SpellTip(tip)
 end
 
 -- `data` is the client's own account of the tooltip, where the hook has it:
--- each line's kind, and the tooltip line it went on (Tooltips.lua, M.ItemLines)
+-- each line's kind, and the tooltip line it went on (Tooltips/Items.lua, M.ItemLines)
 function T.FillItem(tip, data)
 	if not tip then
 		return
@@ -1162,7 +1162,7 @@ if processor and Enum.TooltipDataType.Unit then
 			unit = nil
 		end
 		-- the lines the client drew it from, for the fill that follows only:
-		-- which are quest names, whose objectives (Tooltips.lua, TypedQuests)
+		-- which are quest names, whose objectives (Tooltips/Quests.lua, TypedQuests)
 		T.data = data
 		local ok, err = pcall(T.Fill, tip, unit)
 		T.data = nil

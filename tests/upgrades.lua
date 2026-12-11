@@ -118,6 +118,98 @@ near("speed", fast.weaponSpeed, 1.6)
 near("low hit 20 + 236 / 14 x 1.6", fast.damageMin, 46.97)
 near("high hit 30 + 236 / 14 x 1.6", fast.damageMax, 56.97)
 
+print("a sheet that says less than the weapon and attack power give")
+-- (Resurrection Sickness, Josh 2026-12-11: the sheet had a quarter of the
+-- damage, and the missing part was taken off the new weapon as an amount,
+-- which left a swing of less than nothing and a DPS tile of -73.2%)
+do
+	local sick = {}
+	for k, v in pairs(worn) do
+		sick[k] = v
+	end
+	sick.damageMin, sick.damageMax = worn.damageMin / 4, worn.damageMax / 4
+	local swap = { worn = { min = 28, max = 52, speed = 2.8 }, new = { min = 20, max = 30, speed = 1.6 } }
+	local got = M.Swap(sick, rates, nil, nil, swap)
+	near("the new weapon's low hit is a quarter too", got.damageMin, 46.97 / 4)
+	near("and its high hit", got.damageMax, 56.97 / 4)
+	-- (more than the two give is an amount, and kept as one: a weapon enchant)
+	local more = {}
+	for k, v in pairs(worn) do
+		more[k] = v
+	end
+	more.damageMin, more.damageMax = worn.damageMin + 5, worn.damageMax + 5
+	local kept = M.Swap(more, rates, nil, nil, swap)
+	near("5 more a hit than the two give stays 5", kept.damageMin, 46.97 + 5)
+	-- (a druid in a form: the sheet's swing is the paws', so it is left
+	-- as it was before this rule, review 2026-12-11)
+	local paws = {}
+	for k, v in pairs(sick) do
+		paws[k] = v
+	end
+	paws.form = "cat"
+	local formed = M.Swap(paws, rates, nil, nil, swap)
+	near("in a form the rule stands aside", formed.damageMin, 46.97 + sick.damageMin - worn.damageMin)
+end
+
+print("Resurrection Sickness is undone before the comparison")
+do
+	-- the sheet with the sickness, made from the healthy one by hand: stats
+	-- at a quarter, and what they make gone with them; armor and the swing
+	-- at a quarter
+	local cut = { stats = 0.25, damage = 0.25, armor = 0.25 }
+	local sick = {}
+	for k, v in pairs(worn) do
+		sick[k] = v
+	end
+	sick.spellDamage, sick.resist = worn.spellDamage, { [2] = 10, [3] = 0, [4] = 0, [5] = 0, [6] = 0 }
+	for _, stat in ipairs({ "strength", "agility", "stamina", "intellect", "spirit" }) do
+		sick[stat] = worn[stat] / 4
+	end
+	local lost = function(stat)
+		return worn[stat] * 0.75
+	end
+	sick.attackPower = worn.attackPower - lost("strength") * (rates.attackPowerPer.strength or 0)
+	-- (the first 20 points of stamina and intellect give 1 each)
+	local function gave(points, rate)
+		return math.min(points, 20) + math.max(0, points - 20) * rate
+	end
+	sick.health = worn.health - gave(worn.stamina, rates.healthPerStamina) + gave(sick.stamina, rates.healthPerStamina)
+	sick.mana = worn.mana - gave(worn.intellect, rates.manaPerIntellect) + gave(sick.intellect, rates.manaPerIntellect)
+	sick.crit = worn.crit - lost("agility") * rates.critPerAgility
+	sick.spellCrit = worn.spellCrit - lost("intellect") * rates.spellCritPerIntellect
+	sick.armor = (worn.armor - lost("agility") * 2) / 4
+	local less = (worn.attackPower - sick.attackPower) / 14 * worn.weaponSpeed
+	sick.damageMin, sick.damageMax = (worn.damageMin - less) / 4, (worn.damageMax - less) / 4
+	-- (a talent's percent is in the stats already, and must not go on twice)
+	local talented = {}
+	for k, v in pairs(rates) do
+		talented[k] = v
+	end
+	talented.multiplier = { strength = 1.1, stamina = 1.1 }
+	local well = M.Healthy(sick, talented, cut)
+	for _, key in ipairs({ "strength", "stamina", "intellect", "attackPower", "health", "mana", "crit", "spellCrit", "armor",
+		"damageMin", "damageMax" }) do
+		near("back to the healthy sheet: " .. key, well[key], worn[key])
+	end
+	near("a resistance too", well.resist[2], 40)
+	-- (a stat the sickness took under 20: the points up to 20 give 1 each)
+	local low = {}
+	for k, v in pairs(sick) do
+		low[k] = v
+	end
+	low.stamina, low.intellect = 10, 8
+	local lowWell = M.Healthy(low, rates, cut)
+	near("stamina from 10 to 40: ten points at 1, twenty at the full rate", lowWell.health - low.health, 10 + 20 * rates.healthPerStamina)
+	near("intellect from 8 to 32: twelve at 1, twelve at the full rate", lowWell.mana - low.mana, 12 + 12 * rates.manaPerIntellect)
+	check("the sick sheet is left as it was", sick.strength == worn.strength / 4 and sick.armor < worn.armor / 3)
+	near("and it says what damage was cut by", well.damageCut, 0.25)
+	-- so a swap reads as it does when you are well
+	local swap = { worn = { min = 28, max = 52, speed = 2.8 }, new = { min = 20, max = 30, speed = 1.6 } }
+	local piece = { ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_POWER_SHORT = 20 }
+	local a, b = R.Damage(M.Swap(well, rates, nil, piece, swap), kit), R.Damage(M.Swap(worn, rates, nil, piece, swap), kit)
+	near("the same swap gives the same damage", a, b)
+end
+
 print("the seal follows the weapon")
 local _, slowSeal = R.Damage(worn, kit)
 check("a 2.8 speed weapon comes out with Seal of Command", slowSeal == "command")
@@ -200,8 +292,16 @@ c = second({ ITEM_MOD_STRENGTH_SHORT = 10 })
 check("strength: worth less on four enemies than on one", c.aoe < c.dps and c.aoe > 0)
 do
 	local all = R.Combine({ tank = 7.5, threat = 34.4, healer = 2, sustain = 5, dps = 10, aoe = 2 })
-	near("one number: tank is 70% survival, 30% threat", all.tank, 15.57)
-	near("one number: dps is 75% one enemy, 25% four", all.dps, 8)
+	-- (multiplied, each to its share: 1.075 ^ 0.7 x 1.344 ^ 0.3)
+	near("one number: tank is 70% survival, 30% threat", all.tank, 14.95)
+	near("one number: dps is 75% one enemy, 25% four", all.dps, 7.94)
+	-- (Josh 2026-12-11: +88.0% one way and -37.6% back)
+	local there = R.Combine({ tank = -56, threat = 6 }).tank
+	local back = R.Combine({ tank = R.Change(44, 100), threat = R.Change(106, 100) }).tank
+	near("the way back undoes the way there", (1 + there / 100) * (1 + back / 100), 1)
+	-- (0.0001 ^ 0.7 x 1.1 ^ 0.3)
+	near("a part lost whole is still a number", R.Combine({ tank = -100, threat = 10 }).tank, -99.84)
+	check("and there is no jump just short of it", math.abs(R.Combine({ tank = -99.99, threat = 10 }).tank - R.Combine({ tank = -100, threat = 10 }).tank) < 0.2)
 	near("one number: healer is the fight's healing", all.healer, 5)
 	check("one number: with no heal that costs mana, healing per second", R.Combine({ healer = 2 }).healer == 2)
 end
@@ -308,6 +408,17 @@ print("spells found by id and read by position")
 assert(loadfile("Modules/Upgrades/SpellData.lua"))("BeebMod", BT)
 assert(loadfile("Modules/Upgrades/Read.lua"))("BeebMod", BT)
 local Rd, data = UP.Read, UP.SpellData
+print("Resurrection Sickness: the damage in a description")
+do
+	-- the damage a description says, put back; the rest left
+	local v = Rd.Uncut({ percent = 43, holy = 11.5 }, "holyStrike", 0.25)
+	check("Holy Strike's Holy damage is put back, its share of the weapon left", v.holy == 46 and v.percent == 43)
+	v = Rd.Uncut({ all = 33, holy = 60 }, "righteousFury", 0.25)
+	check("Righteous Fury's Holy is a percent, and left", v.holy == 60)
+	v = Rd.Uncut({ hit = 10, dot = 20, pct = 30, amount = 400, p3 = 50 }, "ability", 0.25)
+	check("an ability's damage is put back, a percent and a heal left", v.hit == 40 and v.dot == 80 and v.pct == 30 and v.amount == 400 and v.p3 == 200)
+	check("and with no sickness nothing moves", Rd.Uncut({ hit = 10 }, "ability", nil).hit == 10 and Rd.Uncut(nil, "ability", 0.25) == nil)
+end
 near("a number with its thousands marked", Rd.Number("1,234"), 1234)
 near("a decimal", Rd.Number("43.2"), 43.2)
 near("the other way round, thousands", Rd.Number("1.234"), 1234)
@@ -996,6 +1107,13 @@ do
 	seen = Rd.Forms(asBear, db)
 	near("in Bear Form: what armor is multiplied by", seen.bear.armor, 4)
 	near("and the health it adds", seen.bear.health, 1200)
+	-- (with Resurrection Sickness the sheet is a quarter of itself: nothing
+	-- of it is kept, in a form or out of one)
+	Rd.Forms({ level = 60, attackPower = 80, crit = 3, armor = 375, health = 1200, damageMin = 20, damageMax = 30, weaponSpeed = 3 }, db, true)
+	check("sick and out of form, what you are as you stand is not kept", db.forms.base.armor == 1500 and db.forms.base.health == 3000)
+	seen = Rd.Forms({ level = 60, form = "cat", attackPower = 150, crit = 6, armor = 375, health = 1200, damageMin = 15, damageMax = 20,
+		weaponSpeed = 1 }, db, true)
+	check("sick and in a form, the form's numbers are not kept either", seen.cat.ap == 320 and seen.bear.armor == 4)
 	check("a new level starts over", next(Rd.Forms({ level = 61, form = "cat", attackPower = 1, crit = 1, armor = 1, health = 1,
 		damageMin = 1, damageMax = 2, weaponSpeed = 1 }, { forms = db.forms })) == nil)
 	-- A BASE SAVED WITH NO HEALTH (Josh's error of 2026-12-02): versions up
@@ -1013,7 +1131,7 @@ do
 		local text = f:read("*a")
 		f:close()
 		local health = text:find('s.health = num(UnitHealthMax("player"))', 1, true)
-		local forms = text:find("s.forms = Rd.Forms(s, UP.DB())", 1, true)
+		local forms = text:find("s.forms = Rd.Forms(s, UP.DB(), ", 1, true)
 		check("health is read before the forms are asked", health and forms and health < forms)
 	end
 
@@ -1241,10 +1359,11 @@ end
 print("on your weapons: a poison, a shaman's imbue")
 do
 	-- (Josh 2026-11-18, of what was left: "proceed")
+	-- (the numbers are build 71346's, of 2026-12-09: poisons do a fifth more than they did)
 	local e = data.enchants
-	check("Instant Poison: 20% of hits, for its damage", e[323].kind == "hit" and e[323].chance == 20 and e[323].hit == 15)
+	check("Instant Poison: 20% of hits, for its damage", e[323].kind == "hit" and e[323].chance == 20 and e[323].hit == 18)
 	check("Deadly Poison: 30% of hits, stacking to 5 over 12 seconds", e[7].kind == "dot" and e[7].chance == 30 and e[7].stacks == 5
-		and e[7].secs == 12 and e[7].period == 3 and e[7].tick == 6)
+		and e[7].secs == 12 and e[7].period == 3 and e[7].tick == 8)
 	check("Windfury: 20% of hits, with the rank's own numbers", e[283].kind == "windfury" and e[283].chance == 20
 		and e[283].attacks >= 1 and e[283].ap > 0 and e[1669].ap > e[283].ap)
 	check("Flametongue: by the weapon's speed", e[5].kind == "flame" and e[5].high > e[5].low and e[1666].high > e[5].high)
@@ -1274,7 +1393,7 @@ do
 	local bare = R.Damage(rogue, none, { long = true })
 	-- (a swing lands 90% of the time here: 5% missed, 5% dodged)
 	near("Instant Poison: hits a second x 20% x its damage",
-		R.Damage(with(function(t) t.imbue = { main = e[323] } end), none, { long = true }) - bare, 0.9 / 2 * 0.2 * 15)
+		R.Damage(with(function(t) t.imbue = { main = e[323] } end), none, { long = true }) - bare, 0.9 / 2 * 0.2 * e[323].hit)
 	local slow = with(function(t) t.weaponSpeed, t.damageMin, t.damageMax = 3, 150, 225 end)
 	local slowBare = R.Damage(slow, none, { long = true })
 	check("a slower weapon with the same damage a second lands it less",
@@ -1337,6 +1456,119 @@ do
 	lost, gained, partly = Rd.SetChange(sets, { [9] = 2 }, 103, { 101 })
 	check("one piece of the set for another changes nothing", next(lost) == nil and next(gained) == nil and partly == false)
 	check("Defias Leather is a set the tables know", data.setOf[10399] == 161 and type(data.sets[161]) == "table")
+end
+
+-- AN ENCHANTMENT ON A PIECE (2026-12-10, from Josh's gear changes: leggings
+-- with "Spell Power +4 and Armor +24" on them)
+print("an enchantment on a piece")
+do
+	local worn = Rd.EnchantStats("|cff1eff00|Hitem:270031:8485:::::::46:1486::11:::::::|h[Dark Ritual Leggings]|h|r", data)
+	check("Spell Power +4 and Armor +24, by the id in the link", worn.ITEM_MOD_SPELL_POWER_SHORT == 4 and worn.RESISTANCE0_NAME == 24)
+	local bracers = Rd.EnchantStats("|cffffffff|Hitem:4308:41:::::::19:1482::::::::|h[Green Linen Bracers]|h|r", data)
+	check("Stamina +2, which is a spell worn with the piece", bracers.ITEM_MOD_STAMINA_SHORT == 2)
+	check("a piece with none gives nothing", next(Rd.EnchantStats("|Hitem:10208::::::::46:1486::11:1:12748::::::|h[x]|h", data)) == nil)
+	check("nor does an id the table has not", next(Rd.EnchantStats("|Hitem:10208:999999:|h[x]|h", data)) == nil)
+	check("a weapon's poison is not a stat", data.enchantStats[323] == nil and data.enchantStats[7] == nil)
+	check("and no link is no stats", next(Rd.EnchantStats(nil, data)) == nil)
+end
+
+-- HOLY SHOCK IN A PALADIN'S DAMAGE (Josh 2026-12-09, a shockadin)
+print("Holy Shock")
+do
+	local R = UP.Roles
+	local function copy(t)
+		local out = {}
+		for k, v in pairs(t) do
+			out[k] = type(v) == "table" and copy(v) or v
+		end
+		return out
+	end
+	local shock = copy(kit)
+	shock.holyShock = { holy = 100, cost = 20, cooldown = 10 }
+	local more = M.Swap(worn, rates, nil, { ITEM_MOD_SPELL_POWER_SHORT = 10 })
+	local without = R.Damage(more, kit) - R.Damage(worn, kit)
+	local with = R.Damage(more, shock) - R.Damage(worn, shock)
+	check("a paladin who knows it does more damage", R.Damage(worn, shock) > R.Damage(worn, kit))
+	-- 10 spell power x 0.429 every 10 seconds is 0.43 a second before crits
+	check("and spell power is worth more to him, by Holy Shock's share of it: " .. ("%.2f"):format(with - without),
+		with - without > 0.38 and with - without < 0.55)
+end
+
+-- WHAT A TILE IS MADE OF (Josh 2026-12-11: "Tanks might see effective health,
+-- avoidance, and threat for example", and then of those as tiles of their
+-- own: "I liked the original tiles... we show them when holding shift").
+-- The sums Shift names under a tile. The same level 28 paladin as the first
+-- case.
+print("")
+print("what a tile is made of")
+do
+	local me = {
+		strength = 86, agility = 40, stamina = 107, intellect = 77, spirit = 63, attackPower = 236,
+		spellDamage = { [2] = 50, [3] = 50, [4] = 50, [5] = 50, [6] = 78, [7] = 50 },
+		healing = 136, armor = 1654, crit = 8.8, spellCrit = 12.5641, health = 1519, mana = 1523, manaPer5 = 12,
+		damageMin = 75.2, damageMax = 99.2, weaponSpeed = 2.8,
+		level = 28, haste = 15, dodge = 4.38, parry = 5.68, hit = 1, spellHit = 1,
+	}
+	local spells = {
+		at = { spell = 50, healing = 136 },
+		holyStrike = { percent = 0.432, holy = 19.5, cost = 13, cooldown = 10 },
+		judgement = { cost = 36, cooldown = 10 },
+		seals = { command = { percent = 0.7, cost = 60, judge = 81.5 }, righteousness = { low = 11, high = 30, cost = 83, judge = 87.5 } },
+		heals = {
+			{ name = "Holy Light", amount = 396.5, share = 0.714, cast = 2.5, cost = 190 },
+			{ name = "Flash of Light", amount = 126.5, share = 0.429, cast = 1.5, cost = 50 },
+		},
+	}
+	local function after(stats)
+		return M.Swap(me, rates, nil, stats)
+	end
+
+	print("the tank's number in two")
+	-- 1,654 armor at level 28 takes 37.30% of a swing. 5% of what an enemy
+	-- does is magic and none of it is resisted:
+	-- 1,519 / (0.95 x 0.6270 + 0.05) = 2,352.76
+	near("effective health: health over what armor leaves", R.EffectiveHealth(me), 2352.76)
+	-- 4.38 dodge + 5.68 parry + 5 that miss
+	near("avoidance: the swings that miss, or are dodged or parried", R.Avoidance(me), 15.06)
+	me.shield, me.block, me.blockValue = true, 4.68, 14
+	-- a block takes 14 of the 43.26 that lands, 4.68% of the time:
+	-- 1 - (1 - 15.06%) x (1 - 1.515%) = 16.35%
+	near("with a shield, a block takes its part of a swing", R.Avoidance(me), 16.35)
+	near("and effective health is as it was", R.EffectiveHealth(me), 2352.76)
+	check("more block value is more avoidance", R.Avoidance(after({ UPGRADES_BLOCK = 6 })) > R.Avoidance(me))
+	me.shield, me.block, me.blockValue = nil, nil, nil
+	do
+		-- with no magic in what an enemy does, the two make the whole:
+		-- survival is effective health over the share avoidance leaves, and
+		-- the enemy's crits (5%)
+		local keep = R.MAGIC_SHARE
+		R.MAGIC_SHARE = 0
+		near("the two halves make R.Survival", R.EffectiveHealth(me) / (1 - R.Avoidance(me) / 100) / 1.05, R.Survival(me))
+		R.MAGIC_SHARE = keep
+	end
+	local dodgy = M.Swap(me, { dodgePerRating = 0.5 }, nil, { ITEM_MOD_DODGE_RATING_SHORT = 4 })
+	near("2 dodge is 2 points of avoidance", R.Avoidance(dodgy) - R.Avoidance(me), 2)
+	near("and no effective health", R.EffectiveHealth(dodgy), R.EffectiveHealth(me))
+	local sturdy = after({ ITEM_MOD_STAMINA_SHORT = 10, RESISTANCE0_NAME = 100 })
+	check("stamina and armor are effective health", R.EffectiveHealth(sturdy) > R.EffectiveHealth(me))
+	near("and no avoidance", R.Avoidance(sturdy), R.Avoidance(me))
+	-- 10 Defense: 0.4 each of dodge and parry, 0.4 more that miss, and 0.4
+	-- off the enemy's 5% to crit: 1 - (1 - 16.26%) x 1.046 / 1.05 = 16.58
+	near("Defense is avoidance, its share of the enemy's crits too", R.Avoidance(after({ UPGRADES_DEFENSE = 10 })), 16.58)
+
+	print("the healer's")
+	-- Flash of Light: 126.5 x (1 + half of 12.5641% crit) / 50 mana = 2.689;
+	-- Holy Light gives 2.218
+	near("healing per mana, from the heal that gives the most for it", R.HealingPerMana(me, spells), 2.69)
+	check("healing power is more of it", R.HealingPerMana(after({ ITEM_MOD_SPELL_HEALING_DONE_SHORT = 20 }), spells) > 2.69)
+	-- 1,523 in the pool, and 12 every 5 seconds for 180 seconds
+	near("a fight's mana: the pool and what comes back while casting", R.FightMana(me), 1955)
+	me.spiritRegen = 3
+	-- 3 a second from spirit, for the fifth of a fight not spent casting
+	near("and spirit's share of it", R.FightMana(me), 2063)
+	me.spiritRegen = nil
+	near("intellect's mana is in it", R.FightMana(after({ ITEM_MOD_INTELLECT_SHORT = 10 })), 2105)
+	near("and mana per 5 on a piece", R.FightMana(after({ ITEM_MOD_MANA_REGENERATION_SHORT = 5 })), 2135)
 end
 
 if failed > 0 then

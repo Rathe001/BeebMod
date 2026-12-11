@@ -267,8 +267,14 @@ lives in `Modules/Ledger`.
                          its rows
     Modules/Clock/       the time in the dock's header
     Modules/Census/      the counting and the charts, a part of the Ledger
-    Modules/Tooltips/    the compact tooltip (QuestDropData.lua: which enemies
-                         drop each quest item, from scripts/make-quest-drops.py)
+    Modules/Tooltips/    the compact tooltip, in seven files loaded in this
+                         order: Tooltips.lua (the skin, on and off), Quests.lua,
+                         Unit.lua, Items.lua (an item read), ItemCard.lua (the
+                         card drawn), Spells.lua and Others.lua (quest objects,
+                         the compare and chat-link tooltips). A local that a
+                         later file uses crosses on M.shared. QuestDropData.lua:
+                         which enemies drop each quest item, from
+                         scripts/make-quest-drops.py
     Modules/Tracker/     the quest tracker in the dock (Quests.lua reads the log)
     Modules/Encounter/   the boss notes under it (Data.lua holds them; the
                          research behind each is in docs/encounters/)
@@ -442,7 +448,7 @@ sits on, so the part past the card's edges is cut off with its texture
 coordinates, and laid again whenever the card changes size.
 
 Items, spells and buffs are written again as cards of one shape (`card` in
-`Modules/Tooltips/Tooltips.lua`): the icon with the name and a line under
+`Modules/Tooltips/ItemCard.lua`): the icon with the name and a line under
 it, two figures at their right, the facts in cells, then rows. The client hands each line
 with its kind (`tooltipData.lines[i].type`), but a spell's cost, range, cast
 time and cooldown come as plain lines of two halves, so each half is read by
