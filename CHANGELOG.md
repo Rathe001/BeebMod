@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.30.0
 
 - **Shift names what is in each gear tile.** Hold Shift on a piece of gear
   to see the parts of each number. Tank shows effective health, avoidance
