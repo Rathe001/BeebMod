@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.31.0
 
 - **Gear tiles show in a fight.** The game keeps your stats from addons
   while you fight, and the tiles went missing. They are now worked out
