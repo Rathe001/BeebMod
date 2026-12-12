@@ -3,6 +3,38 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Gear tiles show in a fight.** The game keeps your stats from addons
+  while you fight, and the tiles went missing. They are now worked out
+  from your stats as they were before the fight. If you swap a weapon
+  mid-fight, the tiles compare against the old one until the fight ends.
+- **A small shield can be seen on a unit frame.** A shield is now drawn
+  at least 4 pixels wide. One as small as Seal of Fury's was too narrow
+  to tell from none.
+- **Aggro is a glow round the unit frame.** It was a line inside the
+  edge, which covered a small shield at the end of the health bar. The
+  white outline of your target shows over the glow. Raid frames keep
+  the line inside the edge.
+- **A debuff you can remove is a glow inside the health bar's edge.** It
+  was a border round the frame. Its colour and pattern now cover the
+  whole health bar on a party or raid frame; they covered the top half.
+  A shield is drawn over them.
+- **A shield is white stripes over the end of the health.** It ends
+  where the health ends and starts at a white line, so it reads the
+  same hurt or at full health. It was a honeycomb that moved from one
+  end of the bar to the other.
+- **Your own heal is drawn from the spell's tooltip.** While you cast a
+  heal, the bar shows the middle of the tooltip's "X to Y" on the frame
+  it is going to. The game's own figure came out short. Other healers'
+  heals follow yours on the bar, as the game gives them. A buff on the
+  target that adds to your heal, such as Oath of Light, is not counted.
+- **A raid frame's aggro line is 1 pixel thick.** It was 2.
+- **Raid frames show mana, rage or energy.** A thin bar runs along the
+  bottom of each raid frame. The frame is the same size as before.
+- **The Equipped tooltip no longer lies over the item's tooltip.** Near
+  the right of the screen it could cover part of a recipe's tooltip.
+
 ## 1.30.0
 
 - **Shift names what is in each gear tile.** Hold Shift on a piece of gear

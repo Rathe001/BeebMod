@@ -132,11 +132,19 @@ frame:SetScript("OnEvent", function(_, event, _, _, spellID)
 		if not UP.On() or not UP.Recording() or not (UP.Covers and UP.Covers()) or (Rd.Sick and Rd.Sick()) then
 			return
 		end
+		-- (the game keeps your totals back in a fight, and this event may come
+		-- after it has begun to: then the reading from before stands, Tiles.lua)
 		local ok, s = pcall(Rd.State)
-		if not (ok and s) then
-			return
+		local okKit, kit
+		if ok and s then
+			okKit, kit = pcall(Rd.Kit, s)
+		else
+			local okNow, kept = pcall(UP.Tiles and UP.Tiles.Now or error, true)
+			if not (okNow and kept) then
+				return
+			end
+			s, okKit, kit = kept.state, true, kept.kit
 		end
-		local okKit, kit = pcall(Rd.Kit, s)
 		-- (a fight still waiting to be closed is closed now: see below)
 		finish()
 		fight = {

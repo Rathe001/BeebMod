@@ -7094,7 +7094,13 @@ if ok then
 			for _, kind in ipairs({ "magic", "curse", "poison", "disease", "bleed" }) do
 				assert(seen[kind], "the raid shows the " .. kind .. " pattern")
 			end
-			local c = doomed.bmFakeDispel.edges[1]._color
+			local c = doomed.bmFakeDispel.edges[1]._vertex
+			assert(doomed.bmFakeDispel.edges[1]._texture == F.THREAT_GLOW_ART, "the mark is a glow")
+			assert(doomed.bmFakeDispel.wash._points.BOTTOMRIGHT, "its wash over the whole cell")
+			-- UNDER THE SHIELD ("the bubble/shield should sit on top of the debuff")
+			assert(doomed.bmFakeDispel:GetFrameLevel() < doomed.shield:GetFrameLevel()
+				and doomed.bmFakeDispel:GetFrameLevel() > doomed.health:GetFrameLevel(),
+				"the mark over the health and under the shield")
 			assert(c and math.abs(c[1] - 0.20) < 0.01 and math.abs(c[3] - 1.00) < 0.01, "in the magic blue")
 			assert(mod.raidCells[1].bmFakeAuras.mine[1]:IsShown(), "and your heals on the tank")
 			local t = mod.previewTarget.bmFakeAuras.debuffs
@@ -7185,20 +7191,15 @@ if ok then
 				if f.bmKind == "party" then cellNames[#cellNames + 1] = f.name._text end
 			end
 			assert(#cellNames == 4 and cellNames[4]:find("Ashby$"), "four made-up people under the real you: " .. table.concat(cellNames, ","))
-			-- SHIELDS BOTH WAYS (Josh 2026-10-04: "add some shields to the
-			-- Made-up people"): one that fits after the health, one too big
-			local fits, tooBig = 0, 0
+			-- SHIELDS (Josh 2026-10-04: "add some shields to the Made-up
+			-- people"): four of them wear one
+			local shielded = 0
 			for _, f in ipairs(mod.previews) do
-				if f.bmKind == "party" then
-					if (f.shield._value or 0) > 0 and f.shieldLattice._alpha == 1 then
-						fits = fits + 1
-					end
-					if (f.shieldOver._value or 0) > 0 and f.shieldOverLattice._alpha == 1 then
-						tooBig = tooBig + 1
-					end
+				if f.bmKind == "party" and (f.shield._value or 0) > 0 then
+					shielded = shielded + 1
 				end
 			end
-			assert(fits == 2 and tooBig == 2, "two shields that fit and two too big: " .. fits .. " " .. tooBig)
+			assert(shielded == 4, "four made-up shields: " .. shielded)
 			assert(mod.previews[1]._points.TOPLEFT.y == 0 and mod.previews[1]._points.TOPLEFT.rel == mod.Holder("party"),
 				"the made-up party starts at the top of the party's block")
 			assert(mod.previews[1].value._shown == false, "a party cell writes no figure: the bar says it")
@@ -8671,6 +8672,19 @@ if ok then
 			assert(partyMark.bmPatterns[1]._texture == A.PATTERN[1] and raidMark.bmPatterns[1]._texture == A.PATTERN_FINE[1],
 				"full size on a party cell, half on a raid cell: " .. tostring(raidMark.bmPatterns[1]._texture))
 			assert(#bound == 4 + 1 + patterns, "four edges, the wash and the patterns, bound: " .. #bound)
+			-- A GLOW INSIDE THE CELL'S EDGE (Josh 2026-12-12: "the same glow
+			-- style except have it inset"), on a party's cell and a raid's;
+			-- and the wash over the whole cell ("cover the entire bar again")
+			for _, m in ipairs({ partyMark, raidMark }) do
+				local top, left, right = m.bmEdges[1], m.bmEdges[3], m.bmEdges[4]
+				assert(#m.bmEdges == 4 and top._texture == F.THREAT_GLOW_ART and left._texture == F.THREAT_GLOW_ART,
+					"the aggro glow's picture on each edge")
+				assert(top._points.TOPLEFT.x == 0 and top._points.TOPLEFT.y == 0 and top._points.TOPRIGHT.x == 0
+					and top._height == A.DISPEL_GLOW, "the top edge inside the cell")
+				assert(left._points.TOPLEFT.x == 0 and left._points.BOTTOMLEFT.y == 0 and left._width == A.DISPEL_GLOW
+					and right._points.TOPRIGHT.x == 0 and right._width == A.DISPEL_GLOW, "and the sides")
+				assert(m.bmWash._points.TOPLEFT and m.bmWash._points.BOTTOMRIGHT, "the wash over the whole cell")
+			end
 
 			-- a button, dressed as the client makes it: an icon on a black edge
 			local btn = realCF("Button")
@@ -8896,49 +8910,81 @@ if ok then
 			assert(room and target.heals:GetParent() == room and room._points.BOTTOMRIGHT
 				and room._points.BOTTOMRIGHT.x == over and room._points.BOTTOMRIGHT.rel == target.health,
 				"the target's heal may run past the end of its health, by " .. over)
-			-- A SHIELD WHERE DANDER'S FRAMES PUTS IT (Josh 2026-10-04: "Dander's
-			-- default"): after the heal while it fits,
-			-- from the bar's right-hand end back over the health when it does not
-			local sh, over = target.shield, target.shieldOver
-			assert(sh:GetParent() == target.health and over:GetParent() == target.health,
-				"both inside the health bar, cut at its edges")
-			assert(sh._points.TOPLEFT.relPoint == "TOPRIGHT" and sh._points.TOPLEFT.rel ~= target.health
-				and not sh.bmBackwards, "one starts where the heal ends")
-			assert(over._points.TOPRIGHT.rel == target.health and over._points.TOPRIGHT.relPoint == "TOPRIGHT"
-				and over._points.BOTTOMRIGHT.rel == target.health and over.bmBackwards,
-				"the other runs back from the bar's end")
-			for _, bar in ipairs({ sh, over }) do
-				assert(bar._barColor[4] == 0, "its own fill unseen")
-			end
-			-- A HONEYCOMB IN A RIM (the same day: "looks more like BeebMod
-			-- instead of a Dander's Frames copy", "C: honeycomb")
-			for _, cut in ipairs({ target.shieldLattice, target.shieldOverLattice }) do
+			-- THE SHIELD OVER THE END OF THE HEALTH (Josh 2026-12-12, option D:
+			-- "I like option D for the shields"): one bar, hung from where the
+			-- health ends and filling backwards, in white stripes
+			local sh = target.shield
+			assert(sh:GetParent() == target.health and target.shieldOver == nil, "one shield bar, inside the health bar")
+			assert(sh._points.TOPRIGHT.rel ~= target.health and sh._points.TOPRIGHT.relPoint == "TOPRIGHT"
+				and sh._points.BOTTOMRIGHT.rel ~= target.health and sh.bmBackwards,
+				"it hangs from the health's fill, not the bar's end, and runs back")
+			assert(sh._barColor[4] == 0, "its own fill unseen")
+			do
+				local cut = target.shieldLattice
 				assert(cut:GetFrameLevel() > target.heals:GetFrameLevel() and cut:GetFrameLevel() < target.over:GetFrameLevel(),
 					"over the heal, under the words: " .. tostring(cut:GetFrameLevel()))
-				assert(cut.lattice._texture == F.SHIELD_PATTERN and cut.lattice._vertex[1] == F.SHIELD_COLOUR[1]
-					and cut.lattice._vertex[3] == F.SHIELD_COLOUR[3], "an ice-blue honeycomb")
-				assert(cut.top._points.TOPLEFT and cut.bottom._points.BOTTOMRIGHT and cut.edge._points.TOPLEFT.x == 0
-					and cut.inner._points.TOPLEFT.x > 0, "in a one-pixel rim, dark then light at its left end")
+				assert(cut.lattice._texture == F.SHIELD_PATTERN and tostring(F.SHIELD_PATTERN):find("stripes$")
+					and cut.lattice._vertex[1] == 1 and cut.lattice._vertex[4] == 1, "white stripes")
+				assert(cut.edge._points.TOPLEFT.x == 0 and cut.edge._width >= F.SHIELD_LINE and cut.top == nil and cut.right == nil,
+					"a white line where it starts, and no rim")
 			end
-			-- FINER ON A SHORT BAR (the same day: "scale down the textures of
-			-- the raid unit frames a bit"): the target and the party keep the
-			-- larger, everything shorter wears the finer
-			for kind, want in pairs({ target = F.SHIELD_PATTERN, party = F.SHIELD_PATTERN, raid = F.SHIELD_FINE,
-				tank = F.SHIELD_FINE, focus = F.SHIELD_FINE, boss = F.SHIELD_FINE, plate = F.SHIELD_FINE }) do
+			-- the same stripes on every kind of frame
+			for _, kind in ipairs({ "target", "party", "raid", "tank", "focus", "boss", "plate" }) do
 				local f = F.Build(_G.UIParent, kind, nil, false)
-				assert(f.shieldLattice.lattice._texture == want and f.shieldOverLattice.lattice._texture == want,
-					kind .. " wears " .. tostring(want) .. ": " .. tostring(f.shieldLattice.lattice._texture))
+				assert(f.shieldLattice.lattice._texture == F.SHIELD_PATTERN, kind .. " wears the stripes")
 			end
-			-- it fits: half the health missing, a fifth of it shielded
+			-- hurt or at full health, it is the whole shield
 			F.Paint(target, F.Fake({ name = "Beeb", class = "PRIEST", hp = 50, max = 1000, shield = 20 }))
-			assert(sh._value == 200 and target.shieldLattice._alpha == 1 and target.shieldOverLattice._alpha == 0,
-				"a shield that fits goes after the health")
+			assert(sh._value == 200, "a fifth shielded: " .. tostring(sh._value))
 			assert(sh._width == target.health._width or sh._width == F.KINDS.target.w,
 				"the shield's bar is as wide as the health's: " .. tostring(sh._width))
-			-- too big: full health, a quarter shielded
 			F.Paint(target, F.Fake({ name = "Beeb", class = "PRIEST", hp = 100, max = 1000, shield = 25 }))
-			assert(over._value == 250 and target.shieldLattice._alpha == 0 and target.shieldOverLattice._alpha == 1,
-				"a shield too big to fit shows whole, from the bar's end: " .. tostring(over._value))
+			assert(sh._value == 250, "a quarter shielded at full health: " .. tostring(sh._value))
+			-- NEVER TOO NARROW TO SEE (Josh 2026-12-11: "so small you cant tell
+			-- if it is active"): a stub where the shield ends, full at any shield
+			do
+				local least = target.shieldLeast
+				assert(least._width == F.SHIELD_LEAST and F.SHIELD_LEAST >= 3 and least._points.TOPRIGHT.rel ~= target.health,
+					"a stub a few pixels wide at the health's end")
+				assert(least._value == 250 and least.bmBackwards and target.shieldLeastLattice.lead ~= nil
+					and target.shieldLeastLattice.edge ~= nil,
+					"filled by any shield, its line cut away inside a wider shield")
+				assert(target.shieldLeastLattice.lattice._texture == F.SHIELD_PATTERN, "the same stripes")
+				F.Paint(target, F.Fake({ name = "Beeb", class = "PRIEST", hp = 100, max = 1000 }))
+				assert(least._value == 0 and sh._value == 0, "and empty with no shield")
+			end
+			-- YOUR HEAL FROM ITS TOOLTIP (Josh 2026-12-12: "use the tooltip values
+			-- so at least they match at a base level")
+			do
+				assert(F.HealInText("Heals a friendly target for 506 to 569.") == 537.5, "the middle of X to Y")
+				assert(F.HealInText("Blasts the target, causing 204 to 220 Holy damage to an enemy, or 204 to 220 healing to an ally.") == 212,
+					"the healing, where a spell does both")
+				assert(F.HealInText("Heals for 1,400.") == 1400, "one number, with its comma")
+				assert(F.HealInText("Heals the target for 1,200 over 12 sec.") == nil, "not a heal over time")
+				assert(F.HealInText("Deals 50 to 60 Fire damage.") == nil and F.HealInText(nil) == nil, "nor a spell that does not heal")
+				local wasInfo = _G.C_TooltipInfo
+				_G.C_TooltipInfo = { GetSpellByID = function(id)
+					return { lines = { { leftText = "Holy Light" }, { leftText = "Heals a friendly target for 100 to 200." } } }
+				end }
+				assert(F.HealOf(635) == 150 and F.HealOf(nil) == nil, "read from the spell's tooltip")
+				_G.C_TooltipInfo = wasInfo
+				-- yours first, on a bar hung on the mask's fill; the others' after it
+				assert(target.healMask and target.healMine and target.healMask._barColor[4] == 0
+					and target.healMine._points.TOPLEFT and target.healMine._points.BOTTOMRIGHT
+					and target.heals._points.TOPLEFT.rel ~= target.health, "your heal's bar, then everyone else's")
+				local hurt = { name = "Beeb", class = "PRIEST", hp = 50, max = 1000, heal = 30, mine = 20 }
+				local wasHeal = F.myHeal
+				F.myHeal = 300
+				F.Paint(target, F.Fake(hurt))
+				assert(target.healMask._value == 200 and target.healMine._value == 300 and target.heals._value == 100,
+					"while you cast: the tooltip's number for yours, the client's for the rest")
+				F.myHeal = nil
+				F.Paint(target, F.Fake(hurt))
+				assert(target.healMine._value == 200, "with no tooltip number, yours as the client has it")
+				F.myHeal = wasHeal
+				-- a raid's aggro line is one thick
+				assert(F.THREAT_RING_GROUP == 1, "one pixel on a raid's cell")
+			end
 			-- THE CLIENT'S WORD ON FITTING: two calculators, one clamped to the
 			-- health missing (and its "too big"), one to the most health
 			do
@@ -14714,6 +14760,31 @@ if ok then
 			end
 			_G.Enum.TooltipDataLineType = keep
 		end },
+		{ "a comparison tooltip that grows is placed again", function()
+			-- (Josh 2026-12-11: "Seeing overlap here", the "Equipped" tooltip
+			-- over the right of a recipe's)
+			local mod = BT.GetModule("tooltips")
+			local had = { one = rawget(_G, "ShoppingTooltip1"), two = rawget(_G, "ShoppingTooltip2"),
+				mgr = rawget(_G, "TooltipComparisonManager"), timer = _G.C_Timer }
+			local wide, calls = 200, {}
+			local shop = { IsShown = function() return true end, GetWidth = function() return wide end }
+			_G.ShoppingTooltip1, _G.ShoppingTooltip2 = shop, nil
+			_G.TooltipComparisonManager = { AnchorShoppingTooltips = function(_, first, second)
+				calls[#calls + 1] = { first, second }
+			end }
+			local later = {}
+			_G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+			assert(mod.Grown(shop) == false and #later == 0, "nothing is asked of a tooltip the game has not placed")
+			mod.NotePlaced()
+			assert(mod.Grown(shop) == false, "nor while it is as wide as it was placed")
+			wide = 420
+			assert(mod.Grown(shop) == true and #later == 1, "one that grew is placed again, a frame later")
+			assert(mod.Grown(shop) == false and #later == 1, "and asked for once")
+			later[1]()
+			assert(#calls == 1 and calls[1][1] == true and calls[1][2] == false, "the game places the ones that show")
+			assert(mod.Grown(shop) == false, "and its new width is the one it was placed at")
+			_G.ShoppingTooltip1, _G.ShoppingTooltip2, _G.TooltipComparisonManager, _G.C_Timer = had.one, had.two, had.mgr, had.timer
+		end },
 		{ "a comparison card is written once a redraw", function()
 			local mod = BT.GetModule("tooltips")
 			local real = GetTime
@@ -15026,6 +15097,29 @@ if ok then
 						_G.C_UnitAuras = { GetAuraDataByIndex = function() return nil end }
 						assert(Rd.Sick() == nil, "and gone once it is off you")
 						_G.C_UnitAuras = hadAuras
+					end
+					-- IN A FIGHT THE LAST READING STANDS (Josh 2026-12-11:
+					-- "Comparisons dont show up in combat": the game keeps your
+					-- strength secret there)
+					do
+						local Rd = BT.Upgrades.Read
+						local had = { state = Rd.State, rates = Rd.Rates, kit = Rd.Kit, sick = Rd.Sick,
+							lock = _G.InCombatLockdown, time = _G.GetTime }
+						local clock, sheet = 1e6, { stamina = 10 }
+						_G.GetTime = function() return clock end
+						Rd.State = function() return sheet end
+						Rd.Rates = function() return {} end
+						Rd.Kit = function() return {} end
+						Rd.Sick = function() return nil end
+						local before = UT.Now()
+						assert(before and before.state == sheet, "the totals read before the fight")
+						clock = clock + 10
+						Rd.State = function() return nil end
+						assert(UT.Now() == nil, "out of a fight, totals that cannot be read give nothing")
+						_G.InCombatLockdown = function() return true end
+						assert(UT.Now() == before, "in a fight, the last reading stands")
+						Rd.State, Rd.Rates, Rd.Kit, Rd.Sick = had.state, had.rates, had.kit, had.sick
+						_G.InCombatLockdown, _G.GetTime = had.lock, had.time
 					end
 					-- on the card: each part on a line under its own tile, and the
 					-- card wide enough for the longest
@@ -18203,6 +18297,32 @@ if ok then
 			-- the outline a pixel off the bar (Josh 2026-10-03), the ring outside it
 			assert(b.outline._points.TOPLEFT.x == -2 and b.threat._points.TOPLEFT.x == -4,
 				"your target a pixel off the bar, aggro outside that, neither over the name")
+			-- OUTSIDE EVERY FRAME (Josh 2026-12-11: "Can we make that border
+			-- outset?": inset, it covered the shield's box at the bar's end)
+			do
+				local single, cell = F.Build(_G.UIParent, "target", nil, false), F.Build(_G.UIParent, "raid", nil, false)
+				local party = F.Build(_G.UIParent, "party", nil, false)
+				assert(party.threat.glow and #party.threat.glow == 8 and party.threat.ring == nil,
+					"a party's cell as a single frame")
+				-- A GLOW, NOT A RING ("so it doesn't completely cover the white
+				-- outline"): four corners and four edges of one picture, from
+				-- the frame's edge outwards, under the target's outline
+				local glow = single.threat.glow
+				assert(glow and #glow == 8 and single.threat.ring == nil and glow[1]._texture == F.THREAT_GLOW_ART,
+					"aggro is a glow round a frame")
+				assert(glow[1]._points.TOPLEFT.to == "BOTTOMRIGHT" or glow[1]._points.TOPLEFT.relativePoint == "BOTTOMRIGHT"
+					or glow[1]._points.TOPLEFT, "a corner hangs off the frame's corner")
+				assert(glow[1]._width == F.THREAT_GLOW and glow[5]._width == F.THREAT_GLOW and glow[7]._height == F.THREAT_GLOW,
+					"as far out all round")
+				assert(glow[5]._points.TOPLEFT and glow[5]._points.BOTTOMLEFT and glow[7]._points.TOPLEFT and glow[7]._points.TOPRIGHT,
+					"an edge runs the frame's side")
+				assert(single.threat:GetFrameLevel() < single.outline:GetFrameLevel(), "the target's outline is over it")
+				F.Paint(single, F.Fake({ name = "Beeb", class = "PRIEST", hp = 100, max = 1000, aggro = 3 }))
+				assert(single.threat._shown ~= false and glow[8]._vertex and glow[8]._vertex[4] == F.THREAT_GLOW_ALPHA,
+					"and is painted in the threat's colour")
+				assert(cell.threat.ring and not cell.threat.glow and cell.threat._points.TOPLEFT.x == 0 and cell.threat._points.BOTTOMRIGHT.y == 0,
+					"and inside a raid's cell, which has three to the next")
+			end
 			-- SMALLER AND TIGHTER (Josh 2026-10-03): the words three in from the
 			-- ends and four apart
 			assert(b.name._points.LEFT.x == 3 and b.value._points.RIGHT.x == -3 and b.name._points.RIGHT.x == -4,

@@ -1290,6 +1290,42 @@ function M.GroupCells()
 	return out
 end
 
+-- YOUR HEAL, WHILE YOU CAST IT (F.HealOf, Unit.lua): what its tooltip says it
+-- heals for, kept from the cast's start to its end. Every frame's health is
+-- painted again when it changes: which frame the heal is going to is the
+-- client's secret, so each one is given the number and the client shows it on
+-- the right one.
+local HEAL_ENDS = { UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_FAILED = true, UNIT_SPELLCAST_INTERRUPTED = true }
+function M.MyHeal(event, spellID)
+	local was = F.myHeal
+	if event == "UNIT_SPELLCAST_START" then
+		F.myHeal = F.HealOf(spellID)
+	elseif HEAL_ENDS[event] then
+		-- STILL CASTING, SO IT WAS ANOTHER ATTEMPT THAT FAILED (review
+		-- 2026-12-12, as M.CastEvent has it): a key pressed mid-cast fails that
+		-- spell, not this one, and the heal went back to the game's own number
+		-- with the cast going on
+		if event ~= "UNIT_SPELLCAST_STOP" and UnitCastingInfo and UnitCastingInfo("player") then
+			return false
+		end
+		F.myHeal = nil
+	end
+	if F.myHeal == was then
+		return false
+	end
+	for _, child in ipairs(M.GroupCells()) do
+		if child.bmDressed and child:IsVisible() then
+			F.PaintHealth(child, F.Source(child.bmUnit))
+		end
+	end
+	for key, f in pairs(M.singles) do
+		if type(f) == "table" and f.bmDressed and f:IsShown() then
+			F.PaintHealth(f, F.Source(key))
+		end
+	end
+	return true
+end
+
 -- the white outline on whichever cell is your target, and nothing else
 function M.PaintOutlines()
 	for _, child in ipairs(M.GroupCells()) do
@@ -1363,7 +1399,7 @@ function M.QueueRoster()
 	C_Timer.After(0.1, run)
 end
 
-local function onEvent(_, event, unit, powerType)
+local function onEvent(_, event, unit, powerType, third)
 	if not M.live then
 		return
 	end
@@ -1459,6 +1495,8 @@ local function onEvent(_, event, unit, powerType)
 	elseif event:find("^UNIT_SPELLCAST") then
 		if unit == "player" then
 			M.CastEvent(event)
+			-- (a cast's third word is its spell)
+			M.MyHeal(event, third)
 		end
 	elseif event == "PARTY_LOOT_METHOD_CHANGED" then
 		M.UpdateLooter()

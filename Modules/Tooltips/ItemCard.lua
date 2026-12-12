@@ -1747,6 +1747,78 @@ function M.SettleSpared()
 		end
 	end
 end
+-- PLACED AGAIN WHEN ONE GROWS AFTER THE GAME PLACED IT (Josh 2026-12-11, a
+-- recipe in a loot window by the dock: "Seeing overlap here", the "Equipped"
+-- tooltip lying over the right of the recipe's). The game picks a side for
+-- the comparison tooltips by their widths as it places them. One of them
+-- was narrow enough for the gap at the right then, grew when the card and
+-- the "If you replace" list were written, and was pushed back over the item's
+-- tooltip by the screen's edge. The widths the game placed them at are kept
+-- (M.NotePlaced). When a shown one is no longer that wide, the game is asked
+-- to place them again, once a frame at most (M.PlaceAgain).
+local placedAt = setmetatable({}, { __mode = "k" })
+local placing = false
+M.replaced = 0
+local function comparisonManager()
+	local mgr = rawget(_G, "TooltipComparisonManager")
+	return type(mgr) == "table" and type(mgr.AnchorShoppingTooltips) == "function" and mgr or nil
+end
+function M.NotePlaced()
+	for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+		local tip = rawget(_G, name)
+		if tip and tip.GetWidth then
+			placedAt[tip] = BT.Pill.Number(tip:GetWidth(), 0)
+		end
+	end
+end
+function M.PlaceAgain()
+	placing = false
+	local mgr = comparisonManager()
+	local one, two = rawget(_G, "ShoppingTooltip1"), rawget(_G, "ShoppingTooltip2")
+	local first, second = one and one:IsShown() or false, two and two:IsShown() or false
+	if not mgr or not (first or second) or not BT.Enabled("tooltips") then
+		return false
+	end
+	M.replaced = M.replaced + 1
+	local ok = pcall(mgr.AnchorShoppingTooltips, mgr, first, second)
+	-- (noted here too: where the game's own function is not hooked, or failed,
+	-- the same widths must not ask again)
+	M.NotePlaced()
+	return ok
+end
+function M.Grown(tip)
+	if placing or not (tip and tip.IsShown and tip:IsShown()) or placedAt[tip] == nil then
+		return false
+	end
+	local wide = BT.Pill.Number(tip:GetWidth(), 0)
+	if math.abs(wide - placedAt[tip]) < 1 then
+		return false
+	end
+	placing = true
+	if C_Timer and C_Timer.After then
+		C_Timer.After(0, M.PlaceAgain)
+	else
+		M.PlaceAgain()
+	end
+	return true
+end
+do
+	local mgr = comparisonManager()
+	if mgr and hooksecurefunc then
+		hooksecurefunc(mgr, "AnchorShoppingTooltips", function()
+			pcall(M.NotePlaced)
+		end)
+		for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+			local tip = rawget(_G, name)
+			if tip and tip.HookScript then
+				pcall(tip.HookScript, tip, "OnSizeChanged", function(self)
+					pcall(M.Grown, self)
+				end)
+			end
+		end
+	end
+end
+
 -- THE LIST IS LOOKED FOR AFTER THE GAME WRITES IT, NOT ONLY AS IT FILLS (Josh
 -- 2026-11-17: ""If you replace this item" is still shown"). The list was
 -- dealt with from a hook that runs as the game fills a comparison tooltip,

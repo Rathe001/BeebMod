@@ -24,8 +24,8 @@
 -- auras with a duration, by the client's own filter (as the Buffs tray does).
 -- The target is where you go to read what somebody has, so it shows them all.
 --
--- A DEBUFF YOU CAN REMOVE colours the cell: a border inside the aggro ring and
--- a wash across the top, in the debuff's colour. The client decides whether
+-- A DEBUFF YOU CAN REMOVE colours the cell's health bar: a glow inside its
+-- edge and a wash over all of it, in the debuff's colour. The client decides whether
 -- there is one (the filter is "HARMFUL|RAID", which on this client means
 -- "one the player can dispel" - RAID_PLAYER_DISPELLABLE means anyone in the
 -- raid could, the other way round from how it reads) and paints the colour;
@@ -339,32 +339,64 @@ A.IconButton = iconButton
 -- you can remove and colours them by its type. The wash sits on a frame of
 -- our own at a quarter strength, because the colour the client paints is at
 -- full strength and an alpha on the texture would be overwritten with it.
-local function dispelButton(w, h)
+-- A GLOW INSIDE THE CELL'S EDGE (Josh 2026-12-12: "For debuffs, instead of
+-- the border, could we use the same glow style except have it inset?"). The
+-- aggro glow's picture (F.THREAT_GLOW_ART), strongest at the cell's edge and
+-- gone A.DISPEL_GLOW in, on a party's cell and a raid's alike. ON THE HEALTH
+-- BAR ONLY (Josh, later that day: "it is currently sitting over the mana bar
+-- as well"): the mark is laid over the health bar, not the cell. Four strips,
+-- one an edge; they cross in the corners. Before it was a line two thick:
+-- inside the edge, then (2026-12-11) outside a party's cell, where the aggro
+-- glow is.
+-- THE WASH COVERS THE CELL (Josh, the same day: "Let's have the debuff
+-- texture overlay cover the entire bar again"). It was the top 45% of it.
+-- UNDER THE SHIELD (Josh, the same day: "I think the bubble/shield should sit
+-- on top of the debuff"). The mark is A.DISPEL_LEVEL over the cell: above the
+-- health, which is one over, and below the shield bars, which are three.
+-- The slot is levelled when it is placed and its button when the client
+-- makes it.
+-- Each edge: its two points, how wide or tall, then its left, right, top and
+-- bottom in the picture (a sliver of it, stretched along the edge).
+A.DISPEL_LEVEL = 2
+A.DISPEL_GLOW = 5
+local function dispelEdges()
+	local G, S = A.DISPEL_GLOW, F.THREAT_GLOW_SLIVER
+	return {
+		{ "TOPLEFT", "TOPRIGHT", nil, G, 0, S, 0, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, G, 0, S, 1, 0 },
+		{ "TOPLEFT", "BOTTOMLEFT", G, nil, 0, 1, 0, S }, { "TOPRIGHT", "BOTTOMRIGHT", G, nil, 1, 0, 0, S },
+	}
+end
+local function placeEdge(t, on, e)
+	t:SetTexture(F.THREAT_GLOW_ART)
+	t:SetTexCoord(e[5], e[6], e[7], e[8])
+	t:SetPoint(e[1], on, e[1], 0, 0)
+	t:SetPoint(e[2], on, e[2], 0, 0)
+	if e[3] then t:SetWidth(e[3]) end
+	if e[4] then t:SetHeight(e[4]) end
+end
+A.DispelEdges = dispelEdges
+local function dispelButton(w, h, level)
 	return function(b)
 		b:SetSize(w, h)
+		if level then
+			pcall(b.SetFrameLevel, b, level)
+		end
 		pcall(b.SetMouseClickEnabled, b, false)
 		pcall(b.SetMouseMotionEnabled, b, false)
 		local opts = dispelOptions()
-		local T = 2
-		local edges = {
-			{ "TOPLEFT", "TOPRIGHT", nil, T }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, T },
-			{ "TOPLEFT", "BOTTOMLEFT", T, nil }, { "TOPRIGHT", "BOTTOMRIGHT", T, nil },
-		}
-		for _, e in ipairs(edges) do
+		b.bmEdges = {}
+		for i, e in ipairs(dispelEdges()) do
 			local t = b:CreateTexture(nil, "OVERLAY")
-			t:SetPoint(e[1], b, e[1], 0, 0)
-			t:SetPoint(e[2], b, e[2], 0, 0)
-			if e[3] then t:SetWidth(e[3]) end
-			if e[4] then t:SetHeight(e[4]) end
-			t:SetColorTexture(1, 1, 1, 1)
+			placeEdge(t, b, e)
+			b.bmEdges[i] = t
 			if b.AddDispelTypeTexture then
 				pcall(b.AddDispelTypeTexture, b, t, opts)
 			end
 		end
 		local washHost = CreateFrame("Frame", nil, b)
 		washHost:SetPoint("TOPLEFT", 0, 0)
-		washHost:SetPoint("TOPRIGHT", 0, 0)
-		washHost:SetHeight(math.floor(h * 0.45))
+		washHost:SetPoint("BOTTOMRIGHT", 0, 0)
+		b.bmWash = washHost
 		washHost:SetAlpha(0.28)
 		local wash = washHost:CreateTexture(nil, "ARTWORK")
 		wash:SetAllPoints()
@@ -613,11 +645,14 @@ function A.Attach(b, kind)
 			set[spec.key] = c
 		end
 	end
-	-- the dispel mark: a slot in the debuff container, laid over the cell
+	-- the dispel mark: a slot in the debuff container, laid over the health bar
 	if specs.dispel and set.debuffs and set.debuffs.AddAuraSlot then
-		local w, h = b.bmSpec.w, b.bmSpec.h
+		-- (the health bar's size, not the cell's, review 2026-12-12: a mark as
+		-- tall as the cell hung over the power bar)
+		local power = b.bmSpec.power or 0
+		local w, h = b.bmSpec.w - (b.bmSpec.levelTab or 0), b.bmSpec.h - (power > 0 and power + 1 or 0)
 		local ok, slot = pcall(set.debuffs.AddAuraSlot, set.debuffs, "dispel", "HARMFUL|RAID", {
-			initializeFrame = dispelButton(w, h),
+			initializeFrame = dispelButton(w, h, (b:GetFrameLevel() or 1) + A.DISPEL_LEVEL),
 		})
 		-- A SLOT THE GAME KEEPS FROM ADDONS (Josh 2026-11-23, in a battleground:
 		-- "calling 'ClearAllPoints' on bad self (Attempt to access forbidden
@@ -632,8 +667,11 @@ function A.Attach(b, kind)
 		elseif ok and type(slot) == "table" and slot.SetPoint then
 			local placed = pcall(function()
 				slot:ClearAllPoints()
-				slot:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-				slot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+				slot:SetPoint("TOPLEFT", b.health or b, "TOPLEFT", 0, 0)
+				slot:SetPoint("BOTTOMRIGHT", b.health or b, "BOTTOMRIGHT", 0, 0)
+			end)
+			pcall(function()
+				slot:SetFrameLevel((b:GetFrameLevel() or 1) + A.DISPEL_LEVEL)
 			end)
 			if placed then
 				set.dispel = slot
@@ -826,35 +864,30 @@ local function placeIcon(f, b, spec, n)
 	end
 end
 
--- The dispel mark, as the client paints it: a border inside the cell and a
--- wash across the top, in the colour of the debuff's type.
+-- The dispel mark, as the client paints it: a glow inside the cell's edge and
+-- a wash over it, in the colour of the debuff's type.
 local function fakeDispel(b, colour, typeName)
 	local m = b.bmFakeDispel
 	if not m then
 		m = CreateFrame("Frame", nil, b)
-		m:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-		m:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
-		m:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
+		m:SetPoint("TOPLEFT", b.health or b, "TOPLEFT", 0, 0)
+		m:SetPoint("BOTTOMRIGHT", b.health or b, "BOTTOMRIGHT", 0, 0)
+		m:SetFrameLevel((b:GetFrameLevel() or 1) + A.DISPEL_LEVEL)
 		m.edges = {}
-		for i, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
-			{ "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
+		for i, e in ipairs(dispelEdges()) do
 			local t = m:CreateTexture(nil, "OVERLAY")
-			t:SetPoint(e[1], m, e[1], 0, 0)
-			t:SetPoint(e[2], m, e[2], 0, 0)
-			if e[3] then t:SetWidth(e[3]) end
-			if e[4] then t:SetHeight(e[4]) end
+			placeEdge(t, m, e)
 			m.edges[i] = t
 		end
 		m.wash = m:CreateTexture(nil, "ARTWORK")
 		m.wash:SetPoint("TOPLEFT", 0, 0)
-		m.wash:SetPoint("TOPRIGHT", 0, 0)
-		m.wash:SetHeight(math.floor(b.bmSpec.h * 0.45))
+		m.wash:SetPoint("BOTTOMRIGHT", 0, 0)
 		m.pattern = m:CreateTexture(nil, "OVERLAY")
 		m.pattern:SetAllPoints(m.wash)
 		b.bmFakeDispel = m
 	end
 	for _, t in ipairs(m.edges) do
-		t:SetColorTexture(colour[1], colour[2], colour[3], 1)
+		t:SetVertexColor(colour[1], colour[2], colour[3], 1)
 	end
 	m.wash:SetColorTexture(colour[1], colour[2], colour[3], 0.28)
 	local path = A.Patterns(b.bmSpec and b.bmSpec.h)[A.TYPE_ID[typeName or ""] or -1]

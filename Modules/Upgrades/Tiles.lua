@@ -83,13 +83,23 @@ UP.Covers = covered
 
 -- your totals, rates and kit, read at most twice a second
 local seen, seenAt
-local function now()
+-- (`fighting`: the caller knows a fight has begun. Fights.lua says so from
+-- PLAYER_REGEN_DISABLED, where InCombatLockdown still answers false.)
+local function now(fighting)
 	local t = GetTime()
 	if seen and seenAt and t - seenAt < 0.5 then
 		return seen
 	end
 	local s = Rd.State()
 	if not s then
+		-- IN A FIGHT THE LAST READING STANDS (Josh 2026-12-11: "Comparisons
+		-- dont show up in combat", and What loaded said "strength secret · in
+		-- a fight: true"). The game keeps your totals from addons while you
+		-- fight. A weapon swapped mid-fight is compared against the old sheet
+		-- until the fight ends.
+		if seen and (fighting == true or (InCombatLockdown and InCombatLockdown())) then
+			return seen
+		end
 		return nil
 	end
 	local rates = Rd.Rates(s)
@@ -102,6 +112,7 @@ local function now()
 	seenAt = t
 	return seen
 end
+T.Now = now
 
 -- WHAT EACH TILE IS MADE OF, named under it with Shift held: { words, the
 -- sum's key in `price` }. `points`: the sum is a percent already, and its
@@ -311,10 +322,15 @@ T.KEEP = 5
 -- (true from when your gear, buffs, stats, spells or level changed until
 -- the swap check's "before" has been read again: see the ticker below)
 local changed = true
+local freshening = false
+T.FRESHEN = 2
 local stale = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "UNIT_AURA", "UNIT_STATS",
 	"UNIT_ATTACK_POWER", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS",
-	"SPELLS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE" }) do
+	"SPELLS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE",
+	-- (a fight's end, review 2026-12-12: a change made in a fight set no
+	-- timer, and the next fight stood on the sheet from before it)
+	"PLAYER_REGEN_ENABLED" }) do
 	pcall(stale.RegisterEvent, stale, event)
 end
 stale:SetScript("OnEvent", function(_, _, unit)
@@ -327,6 +343,20 @@ stale:SetScript("OnEvent", function(_, _, unit)
 		-- had seen nothing, and the tiles stood on the sick sheet.
 		if not (InCombatLockdown and InCombatLockdown()) then
 			pcall(Rd.Sick)
+			-- AND THE TOTALS ARE READ BEFORE A FIGHT CAN START (now, above):
+			-- two seconds after the last change, so a burst of events is one read
+			if not freshening and C_Timer and C_Timer.After and UP.On() and covered() then
+				freshening = true
+				C_Timer.After(T.FRESHEN, function()
+					freshening = false
+					if not (InCombatLockdown and InCombatLockdown()) then
+						-- (read afresh: a reading half a second old may be from
+						-- before the last change)
+						seenAt = nil
+						pcall(now)
+					end
+				end)
+			end
 		end
 	end
 end)
@@ -653,7 +683,14 @@ local function remember()
 end
 
 local function check()
-	seen = nil
+	-- (in a fight the last reading is all there is, review 2026-12-12: dropped
+	-- here, a weapon swapped mid-fight took the tiles away until the fight
+	-- ended. It is read again at the next ask out of a fight.)
+	if InCombatLockdown and InCombatLockdown() then
+		seenAt = nil
+	else
+		seen = nil
+	end
 	if not UP.On() or not UP.Recording() then
 		last = nil
 		return

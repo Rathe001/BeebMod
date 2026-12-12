@@ -1129,7 +1129,8 @@ function M.Status()
 		M.rankTags or 0)
 	-- comparison cards left as the game filled them, and those written a
 	-- frame late (M.Spared, M.SettleSpared)
-	line = line .. ("; comparison fills left unwritten: %d, written late: %d"):format(M.spared, M.settled)
+	line = line .. ("; comparison fills left unwritten: %d, written late: %d, placed again: %d"):format(M.spared, M.settled,
+		M.replaced or 0)
 	return line
 end
 

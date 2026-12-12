@@ -341,6 +341,88 @@ function Live:Gone() return self:Dead() or self:Offline() end
 function Live:HealthMax() return raw(UnitHealthMax, self.unit) end
 function Live:Health() return raw(UnitHealth, self.unit) end
 function Live:Heals() return raw(UnitGetIncomingHeals, self.unit) end
+-- YOUR HEAL AND EVERYONE ELSE'S (Josh 2026-12-12: "The predictive healing
+-- does not seem to include buffs like 'oath of light'", and then "we can use
+-- the tooltip values so at least they match at a base level"). The client's
+-- calculator, told you are the healer, gives the heal on its way from you and
+-- the heal from the others, both secret. Clamped to the unit's most health,
+-- as the plain total is. Nil where the client has no calculator: the plain
+-- total is drawn then, as before.
+function Live:HealParts()
+	if not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction) then
+		return nil
+	end
+	local c = F.healCalc
+	if c == nil then
+		local ok, made = pcall(CreateUnitHealPredictionCalculator)
+		c = ok and type(made) == "table" and made or false
+		local modes = Enum and Enum.UnitIncomingHealClampMode
+		if c and c.SetIncomingHealClampMode and modes then
+			pcall(c.SetIncomingHealClampMode, c, modes.MaximumHealth)
+		end
+		F.healCalc = c
+	end
+	if not c or not c.GetIncomingHeals or not pcall(UnitGetDetailedHealPrediction, self.unit, "player", c) then
+		return nil
+	end
+	local ok, _, mine, others = pcall(c.GetIncomingHeals, c)
+	if not ok or mine == nil then
+		return nil
+	end
+	return mine, others
+end
+
+-- WHAT YOUR HEAL SHOULD LAND FOR, FROM ITS TOOLTIP. The client's number for a
+-- heal on its way leaves out some of what the heal lands for, and it is
+-- secret, so nothing of ours can add to it. The spell's tooltip is plain:
+-- "Heals a friendly target for 506 to 569." The middle of the two is drawn
+-- as your heal while you cast (F.myHeal; the bars are in F.Dress).
+-- Not in it: a buff on the target that adds to the heal (Oath of Light), a
+-- crit, a heal over time. English words only; any other client keeps the
+-- game's own number.
+function F.HealInText(text)
+	if type(text) ~= "string" then
+		return nil
+	end
+	local lo, hi = text:match("([%d,]+) to ([%d,]+) healing")
+	if not lo then
+		lo, hi = text:match("[Hh]eals?[^%d%.]-([%d,]+) to ([%d,]+)")
+	end
+	-- (a number before the heal's own, review 2026-12-12: "heals party members
+	-- within 30 yards for 301 to 321" came out as 30)
+	if not lo then
+		lo, hi = text:match("[Hh]eals?[^%.]- for ([%d,]+) to ([%d,]+)")
+	end
+	if not lo and not text:find(" over %d") then
+		lo = text:match("([%d,]+) healing") or text:match("[Hh]eals?[^%d%.]-([%d,]+)")
+		hi = lo
+	end
+	lo, hi = tonumber(lo and (lo:gsub(",", "")) or nil), tonumber(hi and (hi:gsub(",", "")) or nil)
+	if not (lo and hi) or lo <= 0 then
+		return nil
+	end
+	return (lo + hi) / 2
+end
+function F.HealOf(spellID)
+	local info = C_TooltipInfo
+	if not (spellID and info and info.GetSpellByID) or secret(spellID) then
+		return nil
+	end
+	local ok, data = pcall(info.GetSpellByID, spellID)
+	if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then
+		return nil
+	end
+	for _, line in ipairs(data.lines) do
+		local text = type(line) == "table" and line.leftText or nil
+		if type(text) == "string" and not secret(text) and text:find("[Hh]eal") then
+			local amount = F.HealInText(text)
+			if amount then
+				return amount
+			end
+		end
+	end
+	return nil
+end
 -- THE SHIELD, TWO WAYS (2026-10-04, after Dander's Frames: "Dander's
 -- default"). The client's calculator clamps a shield inside the client, where
 -- secret arithmetic is allowed, and says whether it had to. Clamped to the
@@ -723,6 +805,11 @@ function Fake:Gone() return self:Dead() or self:Offline() end
 function Fake:HealthMax() return self.d.max or 100 end
 function Fake:Health() return self:Gone() and 0 or (self.d.max or 100) * (self.d.hp or 100) / 100 end
 function Fake:Heals() return (self.d.max or 100) * (self.d.heal or 0) / 100 end
+-- (`mine`: the share of the health your own heal is worth; the rest is others')
+function Fake:HealParts()
+	local mine = (self.d.max or 100) * (self.d.mine or 0) / 100
+	return mine, math.max(0, self:Heals() - mine)
+end
 function Fake:Shields()
 	local most = self.d.max or 100
 	local whole = most * (self.d.shield or 0) / 100
@@ -800,18 +887,102 @@ F.OVERHEAL = 0.08
 -- patterns.py), its white tinted this ice blue and its dark lines left dark,
 -- in the toolkit's one-pixel rim: a neutral colour, since the theme's accent
 -- is a class colour and would vanish on that class's own bar.
-F.SHIELD_PATTERN = "Interface\\AddOns\\BeebMod\\Art\\Patterns\\shield"
-F.SHIELD_COLOUR = { 0.72, 0.90, 1.00, 1 }
+-- WHITE STRIPES SINCE 2026-12-12 (Josh, option D on the shield canvas: "Still
+-- not crazy about the shield indicator", then "I like option D"): the
+-- honeycomb above is history. scripts/make-stripes.py draws them.
+F.SHIELD_PATTERN = "Interface\\AddOns\\BeebMod\\Art\\Patterns\\stripes"
+-- (its strength 1 until 2026-12-11; Josh: "reduce the honeycomb texture
+-- opacity so it is more subtle")
+-- (white at full strength now: the stripes carry their own)
+F.SHIELD_COLOUR = { 1, 1, 1, 1 }
 -- A FINER ONE ON A SHORT BAR (Josh 2026-10-04: "scale down the textures of
 -- the raid unit frames a bit? Doesn't read quite as well as player/target
 -- frames"). On a raid cell's bar, forty tall, a shield showed two or three
 -- hexagons. Any bar shorter than this wears the finer lattice - the raid,
 -- the tanks, the focus, the bosses, the pets and the plates - and the target
 -- and the party, fifty-four tall, keep the larger.
-F.SHIELD_FINE = "Interface\\AddOns\\BeebMod\\Art\\Patterns\\shield-fine"
+-- (one size of stripes for every bar)
+F.SHIELD_FINE = F.SHIELD_PATTERN
 F.SHIELD_FINE_BELOW = 45
-F.SHIELD_RIM = { 0.72, 0.90, 1.00, 0.9 }
-F.SHIELD_EDGE = { 0.02, 0.03, 0.03, 0.9 }
+-- the line where a shield starts, and how many pixels thick
+F.SHIELD_RIM = { 1, 1, 1, 1 }
+F.SHIELD_LINE = 2
+-- how far out the aggro ring's outer edge is, where there is a ring: the
+-- ring is two thick. Past the target's outline on a plate, as it always was.
+-- Nothing on a raid's cell, where the ring stays inside the edge.
+F.THREAT_OUT_PLATE, F.THREAT_OUT_RAID = 4, 0
+-- A GLOW ROUND EVERY OTHER FRAME (Josh 2026-12-11, in one afternoon: the
+-- ring inside the edge "covers up some of the shield box"; two clear of the
+-- frame, "Seems to be a padding between the border and the unit frame now";
+-- hard against it, "Maybe we can turn the red outline into a glow, so it
+-- doesn't completely cover the white outline?"). Strongest at the frame's
+-- edge and gone F.THREAT_GLOW out. The target's outline is drawn over it.
+-- One picture (scripts/make-glow.py): a corner wears all of it, an edge its
+-- first row or column.
+-- WIDE, AND UNDER THE FRAME (Josh 2026-12-12: "there is still a gap between
+-- the aggro glow and the bar. The aggro glow still reads as a border also -
+-- I think we need to larger with more drastic falloff"). Five wide, it was
+-- two strong pixels and little else: a border. Now fourteen, and the picture
+-- drops at once and trails off. The gap was a pixel of the frame's own fill
+-- where a bar ends short of the frame's edge; the glow starts
+-- F.THREAT_GLOW_IN inside the edge, on a frame a level below this one, so it
+-- shows through there and under nothing else. A neighbour's bars are over it
+-- too.
+F.THREAT_GLOW = 14
+F.THREAT_GLOW_IN = 1
+-- ONE PIXEL IN, NOT ONE UNIT (Josh, later that day: "Party aggro glow seems to
+-- not be aligned properly... it is stronger at the bottom"). A unit was 1.2
+-- pixels on his screen, and where a bar ends short of the frame's edge, at the
+-- bottom and the right, two pixels of the glow's strongest part showed. The
+-- picture is also level for its first fourteenth now, so a pixel of it
+-- showing inside the edge is no stronger than the pixel outside.
+F.THREAT_RING_GROUP = 1
+F.THREAT_GLOW_ART = "Interface\\AddOns\\BeebMod\\Art\\glow"
+-- Full strength at the edge (Josh 2026-12-12: "brighter, but faster
+-- falloff"; it was 0.7).
+F.THREAT_GLOW_ALPHA = 1
+-- each piece: its point on the glow, the frame's point it hangs from, whether
+-- it runs the frame's width or height, and its left, right, top and bottom
+-- in the picture (an edge takes a sliver, F.THREAT_GLOW_SLIVER: half of one
+-- of its thirty-two pixels)
+F.THREAT_GLOW_SLIVER = 1 / 64
+local S = F.THREAT_GLOW_SLIVER
+F.THREAT_GLOW_PIECES = {
+	{ "TOPLEFT", "BOTTOMRIGHT", nil, 0, 1, 0, 1 }, { "TOPRIGHT", "BOTTOMLEFT", nil, 1, 0, 0, 1 },
+	{ "BOTTOMLEFT", "TOPRIGHT", nil, 0, 1, 1, 0 }, { "BOTTOMRIGHT", "TOPLEFT", nil, 1, 0, 1, 0 },
+	{ "TOPLEFT", "TOPRIGHT", "tall", 0, 1, 0, S }, { "TOPRIGHT", "TOPLEFT", "tall", 1, 0, 0, S },
+	{ "TOPLEFT", "BOTTOMLEFT", "wide", 0, S, 0, 1 }, { "BOTTOMLEFT", "TOPLEFT", "wide", 0, S, 1, 0 },
+}
+function F.ThreatGlow(host, on)
+	local G = F.THREAT_GLOW
+	local I = BT.Pill.Px(on, F.THREAT_GLOW_IN) or F.THREAT_GLOW_IN
+	-- a point on the frame, moved I inside it
+	local function pin(t, point, to)
+		t:SetPoint(point, on, to, to:find("RIGHT") and -I or I, to:find("BOTTOM") and I or -I)
+	end
+	local glow = {}
+	for i, p in ipairs(F.THREAT_GLOW_PIECES) do
+		local t = host:CreateTexture(nil, "OVERLAY")
+		t:SetTexture(F.THREAT_GLOW_ART)
+		t:SetTexCoord(p[4], p[5], p[6], p[7])
+		pin(t, p[1], p[2])
+		if p[3] == "tall" then
+			-- down the frame's side
+			pin(t, (p[1]:gsub("TOP", "BOTTOM")), (p[2]:gsub("TOP", "BOTTOM")))
+			t:SetWidth(G)
+		elseif p[3] == "wide" then
+			-- along its top or bottom
+			pin(t, (p[1]:gsub("LEFT", "RIGHT")), (p[2]:gsub("LEFT", "RIGHT")))
+			t:SetHeight(G)
+		else
+			t:SetSize(G, G)
+		end
+		glow[i] = t
+	end
+	return glow
+end
+-- the narrowest a shield is drawn (the stubs, in F.Build)
+F.SHIELD_LEAST = 4
 
 local function bar(parent, level)
 	local b = CreateFrame("StatusBar", nil, parent)
@@ -837,27 +1008,48 @@ function F.ShieldPattern(k)
 	return tall < F.SHIELD_FINE_BELOW and F.SHIELD_FINE or F.SHIELD_PATTERN
 end
 
-function F.ShieldLattice(shield, pattern)
+-- `o`, all optional:
+--   over      the bar the lattice lies still on, where it is not `shield`'s own
+--   clear     this much at the bar's right-hand end is left to the stub
+--   edgeUntil a region: the lines at the left end show only while that
+--             region's left is to the right of them. A stub's lines, which
+--             would stand inside a shield wider than the stub.
+-- (The lattice started at the left of what showed for an hour, 2026-12-11;
+-- Josh: "change the alignment back to how it was".)
+function F.ShieldLattice(shield, pattern, o)
+	o = o or {}
 	shield:SetStatusBarColor(1, 1, 1, 0)
-	local cut = CreateFrame("Frame", nil, shield)
-	cut:SetFrameLevel((shield:GetFrameLevel() or 1) + 1)
+	local level = (shield:GetFrameLevel() or 1) + 1
+	local within = shield
+	if o.clear then
+		within = CreateFrame("Frame", nil, shield)
+		within:SetFrameLevel(level)
+		within:SetPoint("TOPLEFT", shield, "TOPLEFT", 0, 0)
+		within:SetPoint("BOTTOMRIGHT", shield, "BOTTOMRIGHT", -o.clear, 0)
+		if within.SetClipsChildren then
+			within:SetClipsChildren(true)
+		end
+	end
+	local cut = CreateFrame("Frame", nil, within)
+	cut:SetFrameLevel(level)
 	cut:SetAllPoints(shield:GetStatusBarTexture())
 	if cut.SetClipsChildren then
 		cut:SetClipsChildren(true)
 	end
 	local c = F.SHIELD_COLOUR
 	cut.lattice = cut:CreateTexture(nil, "ARTWORK")
-	cut.lattice:SetAllPoints(shield)
+	cut.lattice:SetAllPoints(o.over or shield)
 	cut.lattice:SetTexture(pattern or F.SHIELD_PATTERN, "REPEAT", "REPEAT")
 	pcall(cut.lattice.SetHorizTile, cut.lattice, true)
 	pcall(cut.lattice.SetVertTile, cut.lattice, true)
 	cut.lattice:SetVertexColor(c[1], c[2], c[3], c[4])
 	local px = BT.Pill.Px(shield, 1) or 1
-	local function line(colour, a, b, x, size, wide)
-		local t = cut:CreateTexture(nil, "OVERLAY")
+	local function line(colour, a, b, x, size, wide, on)
+		on = on or cut
+		local t = on:CreateTexture(nil, "OVERLAY")
 		t:SetColorTexture(colour[1], colour[2], colour[3], colour[4])
-		t:SetPoint(a, cut, a, x, 0)
-		t:SetPoint(b, cut, b, x, 0)
+		t:SetPoint(a, on, a, x, 0)
+		t:SetPoint(b, on, b, x, 0)
 		if wide then
 			t:SetHeight(size)
 		else
@@ -865,10 +1057,21 @@ function F.ShieldLattice(shield, pattern)
 		end
 		return t
 	end
-	cut.top = line(F.SHIELD_RIM, "TOPLEFT", "TOPRIGHT", 0, px, true)
-	cut.bottom = line(F.SHIELD_RIM, "BOTTOMLEFT", "BOTTOMRIGHT", 0, px, true)
-	cut.edge = line(F.SHIELD_EDGE, "TOPLEFT", "BOTTOMLEFT", 0, px)
-	cut.inner = line(F.SHIELD_RIM, "TOPLEFT", "BOTTOMLEFT", px, px)
+	local lead = nil
+	if o.edgeUntil then
+		-- from the stub's left to that region's left: nothing wide once the
+		-- region reaches past the stub, and the line is cut away with it
+		lead = CreateFrame("Frame", nil, cut)
+		lead:SetFrameLevel(level)
+		lead:SetPoint("TOPLEFT", cut, "TOPLEFT", 0, 0)
+		lead:SetPoint("BOTTOMRIGHT", o.edgeUntil, "BOTTOMLEFT", 0, 0)
+		if lead.SetClipsChildren then
+			lead:SetClipsChildren(true)
+		end
+		cut.lead = lead
+	end
+	-- a white line where the shield starts, at its left
+	cut.edge = line(F.SHIELD_RIM, "TOPLEFT", "BOTTOMLEFT", 0, F.SHIELD_LINE * px, false, lead)
 	return cut
 end
 
@@ -931,7 +1134,11 @@ F.KINDS = {
 	-- party frames put it
 	party = { w = 160, h = 60, power = 5, manaOnly = true, name = 12, text = "none", group = true, stack = true,
 		overheal = true, level = true, numbers = true, druidMana = true, role = true },
-	raid = { w = 70, h = 40, power = 0, name = 10, text = "none", group = true, short = true },
+	-- A RAID CELL'S MANA, RAGE OR ENERGY (Josh 2026-12-12: "For the raid
+	-- frames, I think we should show mana/energy bars"): three tall along the
+	-- bottom, taken from the health, so the cell and the raid's spacing stay
+	-- as they were. Whatever kind it is, where a party cell shows mana only.
+	raid = { w = 70, h = 40, power = 3, name = 10, text = "none", group = true, short = true },
 	-- a main tank: a smaller cell than a party member's, with its target beside
 	-- it, in a column of their own in a raid (Josh 2026-09-23)
 	tank = { w = 140, h = 40, power = 0, name = 11, text = "none", group = true },
@@ -1046,9 +1253,26 @@ function F.Dress(b, kind)
 		b.healRoom:SetFrameLevel((b.health:GetFrameLevel() or 1) + 1)
 		healParent = b.healRoom
 	end
+	-- YOUR OWN HEAL FIRST, THEN THE OTHERS' (F.HealOf, above). Yours is drawn
+	-- from the tooltip's number, which is plain, but only the client knows
+	-- whose frame it is landing on, and that is secret. So a bar with a range
+	-- of 0 to 1 is given your heal as the client has it: it is full on the
+	-- frame your heal is going to and empty on every other. Its fill is never
+	-- seen. Your heal's bar is hung on that fill's two ends, so it is as wide
+	-- as the health bar on that one frame and nothing wide anywhere else.
+	b.healMask = bar(healParent, 1)
+	b.healMask:SetPoint("TOPLEFT", fill, "TOPRIGHT", 0, 0)
+	b.healMask:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT", 0, 0)
+	b.healMask:SetStatusBarColor(1, 1, 1, 0)
+	local mask = b.healMask:GetStatusBarTexture()
+	b.healMine = bar(healParent, 1)
+	b.healMine:SetPoint("TOPLEFT", mask, "TOPLEFT", 0, 0)
+	b.healMine:SetPoint("BOTTOMRIGHT", mask, "BOTTOMRIGHT", 0, 0)
+	local mineEnd = b.healMine:GetStatusBarTexture()
+	-- everyone else's, as the client gives it, after yours
 	b.heals = bar(healParent, 1)
-	b.heals:SetPoint("TOPLEFT", fill, "TOPRIGHT", 0, 0)
-	b.heals:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT", 0, 0)
+	b.heals:SetPoint("TOPLEFT", mineEnd, "TOPRIGHT", 0, 0)
+	b.heals:SetPoint("BOTTOMLEFT", mineEnd, "BOTTOMRIGHT", 0, 0)
 	-- THE SHIELD (F.SHIELD_PATTERN, above), AS DANDER'S FRAMES DRAWS IT (Josh
 	-- 2026-10-04: "Dander's default"). While it fits in the health missing,
 	-- it goes straight after the heal, so health, heal and shield read as one
@@ -1061,20 +1285,40 @@ function F.Dress(b, kind)
 	-- hatching from the bar's end ("The shield should grow over the health
 	-- bar from the right side"), hard to see, and only ever the too-big case
 	-- in Dander's Frames' pictures.
-	local healEnd = b.heals:GetStatusBarTexture()
-	-- (a level under the words: the honeycomb sits a level above its bar)
+	-- OVER THE END OF THE HEALTH (Josh 2026-12-12, option D on the shield
+	-- canvas: "I like option D for the shields"). One rule: the shield lies on
+	-- the last part of the health and ends where the health ends, as long
+	-- against the bar as the shield is against the unit's most health, in
+	-- white stripes with a white line where it starts. What is written above
+	-- is how it was until then: a honeycomb after the heal while it fitted and
+	-- from the bar's end when it did not, so it jumped from one end to the
+	-- other. A shield bigger than the health left is cut at the bar's left.
+	-- (a level under the words: the stripes sit a level above their bar)
 	b.shield = bar(b.health, 2)
-	b.shield:SetPoint("TOPLEFT", healEnd, "TOPRIGHT", 0, 0)
-	b.shield:SetPoint("BOTTOMLEFT", healEnd, "BOTTOMRIGHT", 0, 0)
-	b.shieldOver = bar(b.health, 2)
-	b.shieldOver:SetPoint("TOPRIGHT", b.health, "TOPRIGHT", 0, 0)
-	b.shieldOver:SetPoint("BOTTOMRIGHT", b.health, "BOTTOMRIGHT", 0, 0)
-	if b.shieldOver.SetReverseFill then
-		pcall(b.shieldOver.SetReverseFill, b.shieldOver, true)
+	b.shield:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+	b.shield:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	if b.shield.SetReverseFill then
+		pcall(b.shield.SetReverseFill, b.shield, true)
 	end
-	b.shieldOver.bmBackwards = true
-	b.shieldLattice = F.ShieldLattice(b.shield, F.ShieldPattern(k))
-	b.shieldOverLattice = F.ShieldLattice(b.shieldOver, F.ShieldPattern(k))
+	b.shield.bmBackwards = true
+	b.shieldLattice = F.ShieldLattice(b.shield, F.ShieldPattern(k), { clear = F.SHIELD_LEAST })
+	-- NEVER TOO NARROW TO SEE (Josh 2026-12-11: "Very small but frequent
+	-- shields like the Seal of Fury judgement are so small you cant tell if it
+	-- is active"). The amount is secret, so its width cannot be asked for or
+	-- raised. A stub at the health's end, F.SHIELD_LEAST wide, is full at a
+	-- shield of 1: any shield at all fills it, and none empties it. The
+	-- shield's own stripes stop where the stub begins, and the stub's line at
+	-- its left shows only while the shield is narrower than it.
+	b.shieldLeast = bar(b.health, 2)
+	b.shieldLeast:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+	b.shieldLeast:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	b.shieldLeast:SetWidth(F.SHIELD_LEAST)
+	if b.shieldLeast.SetReverseFill then
+		pcall(b.shieldLeast.SetReverseFill, b.shieldLeast, true)
+	end
+	b.shieldLeast.bmBackwards = true
+	b.shieldLeastLattice = F.ShieldLattice(b.shieldLeast, F.ShieldPattern(k), { over = b.shield,
+		edgeUntil = b.shield:GetStatusBarTexture() })
 
 	if powerH > 0 then
 		b.power = bar(b, 1)
@@ -1205,17 +1449,30 @@ function F.Dress(b, kind)
 	-- free, and a ring round the frame in the client's own threat colours -
 	-- yellow, orange, red - is the one thing on it.
 	b.threat = CreateFrame("Frame", nil, b)
-	if k.plate then
-		-- OUTSIDE A PLATE: inside a bar fourteen tall it would cover the name.
-		-- Past the target's outline, which is a pixel off the bar (below).
-		b.threat:SetPoint("TOPLEFT", b, "TOPLEFT", -4, 4)
-		b.threat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 4, -4)
+	-- OUTSIDE THE FRAME (a plate from the first: inside a bar fourteen tall
+	-- it would cover the name. Every frame since Josh 2026-12-11: "it is
+	-- actually inset so it covers up some of the shield box making it harder
+	-- to see. Can we make that border outset?"). A party's cell the same; a raid's
+	-- keeps it inside (Josh, the same day: "Party unit frames should work the
+	-- same. Raid unit frames should still have the inset borders"). Raid
+	-- cells are three apart.
+	-- (and a glow, not a ring, on all but a plate and a raid's cell:
+	-- F.THREAT_GLOW, above)
+	local out = (k.group and kind ~= "party") and F.THREAT_OUT_RAID or (k.plate and F.THREAT_OUT_PLATE) or nil
+	b.threat:SetPoint("TOPLEFT", b, "TOPLEFT", -(out or 0), out or 0)
+	b.threat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", out or 0, -(out or 0))
+	if out then
+		b.threat:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
+		-- ONE THICK ON A RAID'S CELL AND A TANK'S (Josh 2026-12-12: "Raid unit
+		-- frames aggro border needs to be more thin"); two on a plate
+		local thick = k.plate and 2 or F.THREAT_RING_GROUP
+		b.threat.ring = BT.Pill.Ring(b.threat, "OVERLAY", thick)
+		BT.Pill.PlaceRing(b.threat.ring, b.threat, 0, thick, 0)
 	else
-		b.threat:SetAllPoints()
+		-- (under the frame: F.THREAT_GLOW_IN, above)
+		b.threat:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+		b.threat.glow = F.ThreatGlow(b.threat, b)
 	end
-	b.threat:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
-	b.threat.ring = BT.Pill.Ring(b.threat, "OVERLAY", 2)
-	BT.Pill.PlaceRing(b.threat.ring, b.threat, 0, 2, 0)
 	b.threat:Hide()
 
 	-- the leader's crown before the name, the raid marker at the right end
@@ -1666,8 +1923,8 @@ local function paintHealth(b, src, gone, ease)
 	if max ~= nil then
 		b.health:SetMinMaxValues(0, max)
 		b.heals:SetMinMaxValues(0, max)
+		b.healMine:SetMinMaxValues(0, max)
 		b.shield:SetMinMaxValues(0, max)
-		b.shieldOver:SetMinMaxValues(0, max)
 	end
 	-- the frame's own width, not a measurement: before the client has laid
 	-- the bar out it measures nothing, and the heal came out zero wide
@@ -1677,29 +1934,36 @@ local function paintHealth(b, src, gone, ease)
 	-- dark border went (2026-09-28), and four were still taken off for it
 	width = (width > 0 and width or b.bmSpec.w) - (b.bmSpec.levelTab or 0)
 	b.heals:SetWidth(width)
+	b.healMask:SetWidth(width)
 	b.shield:SetWidth(width)
-	b.shieldOver:SetWidth(width)
 	if gone then
 		setBar(b.health, 0, ease)
 		b.heals:SetValue(0)
+		b.healMask:SetValue(0)
+		b.healMine:SetValue(0)
 		b.shield:SetValue(0)
-		b.shieldOver:SetValue(0)
+		b.shieldLeast:SetValue(0)
 	else
 		setBar(b.health, src:Health() or 0, ease)
 		b.heals:SetStatusBarColor(r, g, bl, 0.45)
-		b.heals:SetValue(src:Heals() or 0)
-		local fit, whole, tooBig = src:Shields()
-		b.shield:SetValue(fit or 0)
-		b.shieldOver:SetValue(whole or 0)
-		-- after the health while it fits, from the bar's end when it does
-		-- not; with no word on fitting, from the end
-		if tooBig == nil then
-			b.shieldLattice:SetAlpha(0)
-			b.shieldOverLattice:SetAlpha(1)
+		b.healMine:SetStatusBarColor(r, g, bl, 0.45)
+		-- yours from the tooltip while you cast, or as the client has it;
+		-- with no calculator, the plain total on the others' bar
+		local mine, others = src:HealParts()
+		if mine ~= nil then
+			b.healMask:SetValue(mine)
+			b.healMine:SetValue(F.myHeal or mine)
+			b.heals:SetValue(others or 0)
 		else
-			alphaFrom(b.shieldLattice, tooBig, 0, 1)
-			alphaFrom(b.shieldOverLattice, tooBig, 1, 0)
+			b.healMask:SetValue(0)
+			b.healMine:SetValue(0)
+			b.heals:SetValue(src:Heals() or 0)
 		end
+		-- the whole shield, as far as the bar can show it
+		local _, whole = src:Shields()
+		b.shield:SetValue(whole or 0)
+		-- (the stub: full at any shield, its range 0 to 1)
+		b.shieldLeast:SetValue(whole or 0)
 	end
 end
 
@@ -1984,7 +2248,13 @@ function F.PaintThreat(b, src, gone)
 		local c = b.threat.colour or {}
 		b.threat.colour = c
 		c[1], c[2], c[3], c[4] = r, g, bl, 1
-		BT.Pill.PaintRing(b.threat.ring, c)
+		if b.threat.glow then
+			for _, t in ipairs(b.threat.glow) do
+				t:SetVertexColor(r, g, bl, F.THREAT_GLOW_ALPHA)
+			end
+		else
+			BT.Pill.PaintRing(b.threat.ring, c)
+		end
 		b.threat.level = threat
 		b.threat:Show()
 	else
