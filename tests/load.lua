@@ -7097,6 +7097,8 @@ if ok then
 			local c = doomed.bmFakeDispel.edges[1]._vertex
 			assert(doomed.bmFakeDispel.edges[1]._texture == F.THREAT_GLOW_ART, "the mark is a glow")
 			assert(doomed.bmFakeDispel.wash._points.BOTTOMRIGHT, "its wash over the whole cell")
+			assert(doomed.bmFakeDispel.glass._texture == F.Auras.GLASS and #doomed.bmFakeDispel.rim == 4,
+				"and the glass over it, in its rim")
 			-- UNDER THE SHIELD ("the bubble/shield should sit on top of the debuff")
 			assert(doomed.bmFakeDispel:GetFrameLevel() < doomed.shield:GetFrameLevel()
 				and doomed.bmFakeDispel:GetFrameLevel() > doomed.health:GetFrameLevel(),
@@ -8671,7 +8673,15 @@ if ok then
 			A.DispelButton(F.KINDS.raid.w, F.KINDS.raid.h)(raidMark)
 			assert(partyMark.bmPatterns[1]._texture == A.PATTERN[1] and raidMark.bmPatterns[1]._texture == A.PATTERN_FINE[1],
 				"full size on a party cell, half on a raid cell: " .. tostring(raidMark.bmPatterns[1]._texture))
-			assert(#bound == 4 + 1 + patterns, "four edges, the wash and the patterns, bound: " .. #bound)
+			assert(#bound == 4 + 1 + patterns + 1 + 4, "four edges, the wash, the patterns, the glass and its rim, bound: " .. #bound)
+			-- A PANE OF GLASS, WHATEVER THE TYPE (Josh 2026-12-12: "add a
+			-- secondary glass texture to all debuffs")
+			assert(mark.bmGlass and mark.bmGlass._texture == A.GLASS and bound[#bound - 4].tex == mark.bmGlass,
+				"the glass is the client's to show, with the mark")
+			-- FROSTED, IN A THIN BRIGHT RIM ("kind of a frosted glass look")
+			assert(#mark.bmGlassRim == 4 and bound[#bound].tex == mark.bmGlassRim[4]
+				and mark.bmGlassRim[1]._height == 1 and mark.bmGlassRim[3]._width == 1
+				and A.GLASS_RIM < 1, "four lines a pixel thick, fainter than full")
 			-- A GLOW INSIDE THE CELL'S EDGE (Josh 2026-12-12: "the same glow
 			-- style except have it inset"), on a party's cell and a raid's;
 			-- and the wash over the whole cell ("cover the entire bar again")

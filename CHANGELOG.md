@@ -3,6 +3,14 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Frosted glass over a frame with a debuff you can remove.** A
+  debuff's colour can sit close to a class's colour, as a disease's brown
+  does on a paladin's pink, and the mark was hard to see. Every type now
+  also has the same pane over the health bar: a milky haze inside a thin
+  bright rim.
+
 ## 1.31.0
 
 - **Gear tiles show in a fight.** The game keeps your stats from addons

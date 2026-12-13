@@ -157,6 +157,59 @@ local function dispelCurve()
 end
 A.DispelCurve = dispelCurve
 
+-- A PANE OF GLASS OVER ALL OF THEM (Josh 2026-12-12, a disease's brown wash on
+-- his pink health bar: "Some debuffs are a bit hard to see. Could we maybe
+-- add a secondary glass texture to all debuffs?", "Referring to the unit
+-- frame highlight"). A type's colour can sit close to a class's colour, and
+-- then the wash and its pattern say little. The glass is the same for every
+-- type and has no colour of its own. FROSTED (Josh, the same day, beside a
+-- picture of frosted panes: "Are you able to do kind of a frosted glass look
+-- instead?"; the first was a shiny pane with glints): a milky haze with one
+-- soft band of light and a fine grain (scripts/make-glass.py), inside a thin
+-- bright rim, A.GLASS_RIM strong, drawn as four lines one pixel thick. The
+-- client cannot blur the bar behind a texture; the haze stands in for it.
+-- Its curve is white at every type, so the client shows it untinted whenever
+-- the mark shows.
+A.GLASS = "Interface\\AddOns\\BeebMod\\Art\\glass"
+A.GLASS_RIM = 0.55
+-- the rim's four lines: their two points, then how wide or tall
+A.GLASS_EDGES = {
+	{ "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+	{ "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
+}
+-- the lines on `host`, each made by `make`; a pixel thick on any screen
+local function glassRim(host)
+	local px = BT.Pill.Px(host, 1) or 1
+	local lines = {}
+	for i, e in ipairs(A.GLASS_EDGES) do
+		local t = host:CreateTexture(nil, "OVERLAY", nil, 3)
+		t:SetColorTexture(1, 1, 1, 1)
+		t:SetPoint(e[1], host, e[1], 0, 0)
+		t:SetPoint(e[2], host, e[2], 0, 0)
+		if e[3] then t:SetWidth(e[3] * px) end
+		if e[4] then t:SetHeight(e[4] * px) end
+		lines[i] = t
+	end
+	return lines
+end
+local glassCurve = nil
+local function anyCurve()
+	if glassCurve ~= nil then
+		return glassCurve or nil
+	end
+	glassCurve = false
+	pcall(function()
+		local c = C_CurveUtil.CreateColorCurve()
+		c:SetType(Enum.LuaCurveType.Step)
+		for x = 0, 12 do
+			c:AddPoint(x, CreateColor(1, 1, 1, 1))
+		end
+		glassCurve = c
+	end)
+	return glassCurve or nil
+end
+A.AnyCurve = anyCurve
+
 -- A PATTERN FOR EACH TYPE, NOT ONLY A COLOUR (Josh 2026-09-23: "might help
 -- colorblind people"). Blue for magic and purple for a curse are one colour
 -- to a good many eyes, so the wash across the top of a cell also carries a
@@ -421,6 +474,30 @@ local function dispelButton(w, h, level)
 					showWhenHarmful = true,
 					customDispelColorCurve = typeCurve(id),
 				})
+			end
+		end
+		-- and the glass, whatever the type (A.GLASS)
+		local glassHost = CreateFrame("Frame", nil, b)
+		glassHost:SetAllPoints(washHost)
+		local glass = glassHost:CreateTexture(nil, "OVERLAY")
+		glass:SetAllPoints()
+		glass:SetTexture(A.GLASS)
+		b.bmGlass = glass
+		-- its rim on a frame of its own: the client paints a line at full
+		-- strength, so the strength is the frame's
+		local rimHost = CreateFrame("Frame", nil, b)
+		rimHost:SetAllPoints(washHost)
+		rimHost:SetAlpha(A.GLASS_RIM)
+		b.bmGlassRim = glassRim(rimHost)
+		if b.AddDispelTypeTexture then
+			local glassOpts = {
+				style = style and style.PreserveAsset or nil,
+				showWhenHarmful = true,
+				customDispelColorCurve = anyCurve(),
+			}
+			pcall(b.AddDispelTypeTexture, b, glass, glassOpts)
+			for _, t in ipairs(b.bmGlassRim) do
+				pcall(b.AddDispelTypeTexture, b, t, glassOpts)
 			end
 		end
 	end
@@ -884,6 +961,13 @@ local function fakeDispel(b, colour, typeName)
 		m.wash:SetPoint("BOTTOMRIGHT", 0, 0)
 		m.pattern = m:CreateTexture(nil, "OVERLAY")
 		m.pattern:SetAllPoints(m.wash)
+		m.glass = m:CreateTexture(nil, "OVERLAY", nil, 2)
+		m.glass:SetAllPoints(m.wash)
+		m.glass:SetTexture(A.GLASS)
+		m.rim = glassRim(m)
+		for _, t in ipairs(m.rim) do
+			t:SetColorTexture(1, 1, 1, A.GLASS_RIM)
+		end
 		b.bmFakeDispel = m
 	end
 	for _, t in ipairs(m.edges) do
