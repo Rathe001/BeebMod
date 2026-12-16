@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.33.0
 
 - **The aggro glow is as strong on every side.** It was stronger under a
   party frame than above it, most of all on a member with no mana bar.
