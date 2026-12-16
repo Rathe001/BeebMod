@@ -910,7 +910,9 @@ F.SHIELD_LINE = 2
 -- how far out the aggro ring's outer edge is, where there is a ring: the
 -- ring is two thick. Past the target's outline on a plate, as it always was.
 -- Nothing on a raid's cell, where the ring stays inside the edge.
-F.THREAT_OUT_PLATE, F.THREAT_OUT_RAID = 4, 0
+-- (four until 2026-12-16, when the outline was two out. The outline is one
+-- out now, so the ring is three out and still starts where the outline ends.)
+F.THREAT_OUT_PLATE, F.THREAT_OUT_RAID = 3, 0
 -- A GLOW ROUND EVERY OTHER FRAME (Josh 2026-12-11, in one afternoon: the
 -- ring inside the edge "covers up some of the shield box"; two clear of the
 -- frame, "Seems to be a padding between the border and the unit frame now";
@@ -928,7 +930,16 @@ F.THREAT_OUT_PLATE, F.THREAT_OUT_RAID = 4, 0
 -- F.THREAT_GLOW_IN inside the edge, on a frame a level below this one, so it
 -- shows through there and under nothing else. A neighbour's bars are over it
 -- too.
-F.THREAT_GLOW = 14
+-- IN SCREEN PIXELS, AND PLACED AS THE FRAME IS (Josh 2026-12-13, a warrior's
+-- cell with no mana bar: "Still seems like the aggro glow on unit frames is
+-- brigher at the bottom"). Read off his screenshot: two rows at full strength
+-- under the cell, one beside it, none above it. The frame's fill is not
+-- snapped to the pixel grid (BT.Pill.Snap) and the glow's pieces were, so the
+-- two parted by a pixel on some sides. The pieces go through BT.Pill.Snap
+-- now. The picture is level for its first eighth: the pixel inside the edge
+-- and one pixel outside it. So the first row outside is at full strength on
+-- every side, wherever the frame lands, and the fall starts after it.
+F.THREAT_GLOW = 16
 F.THREAT_GLOW_IN = 1
 -- ONE PIXEL IN, NOT ONE UNIT (Josh, later that day: "Party aggro glow seems to
 -- not be aligned properly... it is stronger at the bottom"). A unit was 1.2
@@ -954,8 +965,9 @@ F.THREAT_GLOW_PIECES = {
 	{ "TOPLEFT", "BOTTOMLEFT", "wide", 0, S, 0, 1 }, { "BOTTOMLEFT", "TOPLEFT", "wide", 0, S, 1, 0 },
 }
 function F.ThreatGlow(host, on)
-	local G = F.THREAT_GLOW
 	local I = BT.Pill.Px(on, F.THREAT_GLOW_IN) or F.THREAT_GLOW_IN
+	-- as many pixels wide as I is pixels in
+	local G = F.THREAT_GLOW * I / F.THREAT_GLOW_IN
 	-- a point on the frame, moved I inside it
 	local function pin(t, point, to)
 		t:SetPoint(point, on, to, to:find("RIGHT") and -I or I, to:find("BOTTOM") and I or -I)
@@ -965,6 +977,7 @@ function F.ThreatGlow(host, on)
 		local t = host:CreateTexture(nil, "OVERLAY")
 		t:SetTexture(F.THREAT_GLOW_ART)
 		t:SetTexCoord(p[4], p[5], p[6], p[7])
+		BT.Pill.Snap(t)
 		pin(t, p[1], p[2])
 		if p[3] == "tall" then
 			-- down the frame's side
@@ -1459,6 +1472,12 @@ function F.Dress(b, kind)
 	-- (and a glow, not a ring, on all but a plate and a raid's cell:
 	-- F.THREAT_GLOW, above)
 	local out = (k.group and kind ~= "party") and F.THREAT_OUT_RAID or (k.plate and F.THREAT_OUT_PLATE) or nil
+	if k.plate then
+		-- in screen pixels, as the outline and the ring's thickness are (F.Dress,
+		-- BT.Pill.PlaceRing): one for the outline and two for the ring, so the
+		-- ring starts where the outline ends at any interface scale
+		out = (BT.Pill.Px(b, 1) or 1) + (BT.Pill.Px(b, 2) or 2)
+	end
 	b.threat:SetPoint("TOPLEFT", b, "TOPLEFT", -(out or 0), out or 0)
 	b.threat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", out or 0, -(out or 0))
 	if out then
@@ -1589,12 +1608,15 @@ function F.Dress(b, kind)
 
 	-- your target: a one-pixel outline round the whole frame, in white
 	b.outline = CreateFrame("Frame", nil, b)
-	-- A PIXEL OFF THE BAR (Josh 2026-10-03: "Maybe just 1px of margin inside
-	-- the selected box"): the outline is a pixel thick and two out, so one
-	-- pixel shows between it and the bar. On a plate the threat ring goes
-	-- outside it.
-	b.outline:SetPoint("TOPLEFT", -2, 2)
-	b.outline:SetPoint("BOTTOMRIGHT", 2, -2)
+	-- HARD AGAINST THE FRAME (Josh 2026-12-13: "Seems to be a small gap
+	-- between the white outline and the unit frame"). It was two out with a
+	-- pixel of margin inside it, asked for on 2026-10-03 when the frame had
+	-- a dark edge of its own; with the bars at the frame's edge the margin
+	-- showed the world through it. One screen pixel out and one thick now.
+	-- On a plate the threat ring goes outside it.
+	local outBy = BT.Pill.Px(b, 1) or 1
+	b.outline:SetPoint("TOPLEFT", -outBy, outBy)
+	b.outline:SetPoint("BOTTOMRIGHT", outBy, -outBy)
 	b.outline:SetFrameLevel((b:GetFrameLevel() or 1) + 6)
 	b.outline.ring = BT.Pill.Ring(b.outline, "OVERLAY", 1)
 	BT.Pill.PlaceRing(b.outline.ring, b.outline, 0, 1, 0)

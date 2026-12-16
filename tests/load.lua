@@ -7095,7 +7095,7 @@ if ok then
 				assert(seen[kind], "the raid shows the " .. kind .. " pattern")
 			end
 			local c = doomed.bmFakeDispel.edges[1]._vertex
-			assert(doomed.bmFakeDispel.edges[1]._texture == F.THREAT_GLOW_ART, "the mark is a glow")
+			assert(doomed.bmFakeDispel.edges[1]._texture == F.Auras.DISPEL_GLOW_ART, "the mark is a glow")
 			assert(doomed.bmFakeDispel.wash._points.BOTTOMRIGHT, "its wash over the whole cell")
 			assert(doomed.bmFakeDispel.glass._texture == F.Auras.GLASS and #doomed.bmFakeDispel.rim == 4,
 				"and the glass over it, in its rim")
@@ -8681,14 +8681,33 @@ if ok then
 			-- FROSTED, IN A THIN BRIGHT RIM ("kind of a frosted glass look")
 			assert(#mark.bmGlassRim == 4 and bound[#bound].tex == mark.bmGlassRim[4]
 				and mark.bmGlassRim[1]._height == 1 and mark.bmGlassRim[3]._width == 1
-				and A.GLASS_RIM < 1, "four lines a pixel thick, fainter than full")
+				and A.GLASS_RIM == 1, "four lines a pixel thick, at full strength")
+			-- IN THE TYPE'S COLOUR (Josh 2026-12-13: "a 1px bright inset
+			-- border of the correct color"): bound as the glow's edges are,
+			-- not with the glass's white curve
+			assert(bound[#bound].opts == bound[1].opts and bound[#bound].opts ~= bound[#bound - 4].opts,
+				"the rim takes the debuff's colour, the glass none")
+			-- OVER THE GLASS ("on top of the stack so it is bright")
+			-- on the glass's own frame, a sublevel over the glass, and not on
+			-- a frame a level up, which is where the shield's stripes are
+			do
+				local onGlass = false
+				for _, r in ipairs({ mark.bmGlassHost:GetRegions() }) do
+					onGlass = onGlass or r == mark.bmGlassRim[1]
+				end
+				assert(onGlass and mark.bmGlassRim[1]._layer == "OVERLAY" and mark.bmGlassRim[1]._sub == 7
+					and (mark.bmGlass._sub or 0) < 7, "the line is over the glass, on the glass's frame")
+			end
 			-- A GLOW INSIDE THE CELL'S EDGE (Josh 2026-12-12: "the same glow
 			-- style except have it inset"), on a party's cell and a raid's;
 			-- and the wash over the whole cell ("cover the entire bar again")
 			for _, m in ipairs({ partyMark, raidMark }) do
 				local top, left, right = m.bmEdges[1], m.bmEdges[3], m.bmEdges[4]
-				assert(#m.bmEdges == 4 and top._texture == F.THREAT_GLOW_ART and left._texture == F.THREAT_GLOW_ART,
-					"the aggro glow's picture on each edge")
+				-- LARGER AND BRIGHTER (Josh 2026-12-13): ten deep, in a
+				-- picture of its own, not the aggro glow's
+				assert(#m.bmEdges == 4 and top._texture == A.DISPEL_GLOW_ART and left._texture == A.DISPEL_GLOW_ART
+					and A.DISPEL_GLOW_ART ~= F.THREAT_GLOW_ART and A.DISPEL_GLOW == 10,
+					"the inner glow's picture on each edge")
 				assert(top._points.TOPLEFT.x == 0 and top._points.TOPLEFT.y == 0 and top._points.TOPRIGHT.x == 0
 					and top._height == A.DISPEL_GLOW, "the top edge inside the cell")
 				assert(left._points.TOPLEFT.x == 0 and left._points.BOTTOMLEFT.y == 0 and left._width == A.DISPEL_GLOW
@@ -18154,7 +18173,7 @@ if ok then
 			-- into the line. A pin HereBeDragons placed, or a Questie pin by name,
 			-- stays on the map.
 			local questie = button("QuestieFrame12")
-			local gather = button("GatherMatePin3")
+			local gather = button("WorldNode3")
 			local stub, pins = _G.LibStub, { minimapPins = { [gather] = {} } }
 			_G.LibStub = { GetLibrary = function(_, major)
 				return major == "HereBeDragons-Pins-2.0" and pins or nil
@@ -18304,9 +18323,15 @@ if ok then
 			assert(lane._points.TOPLEFT.x == 0 and lane._points.TOPLEFT.y == 5 + ph + (ph + 1),
 				"from its left edge, clear of the rings, the second one a lane up: "
 					.. tostring(lane._points.TOPLEFT.x) .. ", " .. tostring(lane._points.TOPLEFT.y))
-			-- the outline a pixel off the bar (Josh 2026-10-03), the ring outside it
-			assert(b.outline._points.TOPLEFT.x == -2 and b.threat._points.TOPLEFT.x == -4,
-				"your target a pixel off the bar, aggro outside that, neither over the name")
+			-- the outline against the bar (Josh 2026-12-13: "a small gap
+			-- between the white outline and the unit frame"), the ring outside it
+			assert(b.outline._points.TOPLEFT.x == -1 and b.outline._points.BOTTOMRIGHT.y == -1
+				and b.threat._points.TOPLEFT.x == -3,
+				"your target's outline against the bar, aggro outside that, neither over the name")
+			-- no gap between the two: the ring is two thick and starts where
+			-- the outline ends
+			assert(-b.threat._points.TOPLEFT.x - 2 == -b.outline._points.TOPLEFT.x,
+				"the aggro ring starts where the outline ends")
 			-- OUTSIDE EVERY FRAME (Josh 2026-12-11: "Can we make that border
 			-- outset?": inset, it covered the shield's box at the bar's end)
 			do
@@ -18324,6 +18349,19 @@ if ok then
 					or glow[1]._points.TOPLEFT, "a corner hangs off the frame's corner")
 				assert(glow[1]._width == F.THREAT_GLOW and glow[5]._width == F.THREAT_GLOW and glow[7]._height == F.THREAT_GLOW,
 					"as far out all round")
+				-- NOT SNAPPED, AS THE FRAME'S FILL IS NOT (Josh 2026-12-13:
+				-- "brigher at the bottom"): snapped, it parted from the frame
+				-- by a pixel on some sides
+				do
+					local real, seen = BT.Pill.Snap, 0
+					BT.Pill.Snap = function(t)
+						seen = seen + 1
+						return real(t)
+					end
+					local again = F.Build(_G.UIParent, "target", nil, false)
+					BT.Pill.Snap = real
+					assert(again.threat.glow and seen >= 8, "placed as the frame is: " .. seen)
+				end
 				assert(glow[5]._points.TOPLEFT and glow[5]._points.BOTTOMLEFT and glow[7]._points.TOPLEFT and glow[7]._points.TOPRIGHT,
 					"an edge runs the frame's side")
 				assert(single.threat:GetFrameLevel() < single.outline:GetFrameLevel(), "the target's outline is over it")
@@ -22114,6 +22152,25 @@ if ok then
 				"scaled down to an icon, its own size kept: " .. tostring(plainIcon._scale))
 			assert(numbered._parent == map,
 				"something with a picture on it is an icon, whatever is written across it")
+
+			-- A MAP PIN IS LEFT ALONE (Josh 2026-12-16: "some (not all) questie
+			-- minimap icons are hidden unless you mouseover the minimap"): a
+			-- Questie pin on the map when the row is laid out is not given a
+			-- slot in it, sized to it or faded with it
+			do
+				local pin = drawn(_G.CreateFrame("Button", "QuestieFrame7", _G.UIParent))
+				local other = drawn(_G.CreateFrame("Button", nil, _G.UIParent))
+				cluster.GetChildren = function() return pin, other end
+				mod.found = {}
+				mod.Apply()
+				assert(other._parent == map and mod.hovering[other], "an icon with no corner fades with the corners")
+				assert(pin._parent ~= map and not mod.hovering[pin] and pin._scale == nil and pin._shown ~= false
+					and pin._alpha ~= 0, "a map pin is not moved, sized, faded or put away")
+				assert(mod.IsPinned(pin) and not mod.IsPinned(other), "known as a pin by its name")
+				cluster.GetChildren = function() return numbered, plainIcon, caption end
+				mod.found = {}
+				mod.Apply()
+			end
 
 			-- A FRAME THAT DRAWS NOTHING BUT TEXT IS A CAPTION (Josh
 			-- 2026-09-21). Narrowing this to "only if it looks like

@@ -1060,9 +1060,37 @@ function M.Keepers(frame, map, plain)
 		gather({ _G[name] }, true)
 	end
 
+	-- A MAP PIN IS NOT THE MAP'S FURNITURE (Josh 2026-12-16: "some (not all)
+	-- questie minimap icons are hidden unless you mouseover the minimap").
+	-- Questie's quest icons are buttons with a picture, children of the
+	-- minimap. From 2026-11-06 the Addon buttons line has left them alone
+	-- (Buttons.lua, M.IsMapPin), so the ones on the map when this ran were
+	-- left over here, took a slot in the row along the bottom and faded with
+	-- it. Questie put each one back in its place a moment later; the fade
+	-- stayed. A pin, and anything hanging off one, is passed over: not
+	-- moved, not sized, not faded, not put away.
+	local line = BT.MapButtons
+	local function pinned(f)
+		if not (line and line.IsMapPin) then
+			return false
+		end
+		for _ = 1, 4 do
+			if type(f) ~= "table" or f == map or f == frame or f == UIParent then
+				return false
+			end
+			if line.IsMapPin(f) then
+				return true
+			end
+			f = f.GetParent and f:GetParent()
+		end
+		return false
+	end
+	M.IsPinned = pinned
 	for _, entry in ipairs(pool) do
 		local f = entry.f
-		if type(f) == "table" and f ~= map and not seen[f] and not f.beebs then
+		if type(f) == "table" and f ~= map and not seen[f] and not f.beebs and entry.ours and pinned(f) then
+			seen[f] = true
+		elseif type(f) == "table" and f ~= map and not seen[f] and not f.beebs then
 			seen[f] = true
 			local kind = whatIs(f, entry.ours)
 			-- A NAMELESS FRAME IS NOT AUTOMATICALLY FURNITURE (Josh

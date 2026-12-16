@@ -103,7 +103,9 @@ end
 -- The library keeps every pin it has placed in its minimapPins. Questie
 -- carries its own copy under another name, and names its pins QuestieFrame<n>.
 local PIN_LIBS = { "HereBeDragons-Pins-2.0", "HereBeDragonsQuestie-Pins-2.0" }
-local PIN_NAMES = { "^QuestieFrame" }
+-- (and the pins of addons that place their own, by name: GatherMate2's,
+-- TomTom's, and any frame named as a pin with a number)
+local PIN_NAMES = { "^QuestieFrame", "^GatherMate", "^TomTom", "^HandyNotes", "Pin%d+$" }
 
 function M.IsMapPin(f)
 	local stub = _G.LibStub

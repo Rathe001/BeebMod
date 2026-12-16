@@ -171,7 +171,11 @@ A.DispelCurve = dispelCurve
 -- Its curve is white at every type, so the client shows it untinted whenever
 -- the mark shows.
 A.GLASS = "Interface\\AddOns\\BeebMod\\Art\\glass"
-A.GLASS_RIM = 0.55
+-- THE RIM IN THE TYPE'S COLOUR, AT FULL STRENGTH (Josh 2026-12-13: "Can
+-- debuffs also have a 1px bright inset border of the correct color?"). It was
+-- white at 0.55, the pane's own edge. The client colours it as it does the
+-- glow's edges and the wash.
+A.GLASS_RIM = 1
 -- the rim's four lines: their two points, then how wide or tall
 A.GLASS_EDGES = {
 	{ "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
@@ -182,7 +186,7 @@ local function glassRim(host)
 	local px = BT.Pill.Px(host, 1) or 1
 	local lines = {}
 	for i, e in ipairs(A.GLASS_EDGES) do
-		local t = host:CreateTexture(nil, "OVERLAY", nil, 3)
+		local t = host:CreateTexture(nil, "OVERLAY", nil, 7)
 		t:SetColorTexture(1, 1, 1, 1)
 		t:SetPoint(e[1], host, e[1], 0, 0)
 		t:SetPoint(e[2], host, e[2], 0, 0)
@@ -411,7 +415,13 @@ A.IconButton = iconButton
 -- Each edge: its two points, how wide or tall, then its left, right, top and
 -- bottom in the picture (a sliver of it, stretched along the edge).
 A.DISPEL_LEVEL = 2
-A.DISPEL_GLOW = 5
+-- LARGER AND BRIGHTER (Josh 2026-12-13: "Can you make the debuff inner glow
+-- larger and brighter?"). It was five deep in the aggro glow's picture, which
+-- drops at once: a faint pixel or two inside the line. Ten deep now, in a
+-- picture of its own that starts at full strength and falls away slowly
+-- (A.DISPEL_GLOW_ART, scripts/make-glow.py).
+A.DISPEL_GLOW = 10
+A.DISPEL_GLOW_ART = "Interface\\AddOns\\BeebMod\\Art\\glow-in"
 local function dispelEdges()
 	local G, S = A.DISPEL_GLOW, F.THREAT_GLOW_SLIVER
 	return {
@@ -420,7 +430,7 @@ local function dispelEdges()
 	}
 end
 local function placeEdge(t, on, e)
-	t:SetTexture(F.THREAT_GLOW_ART)
+	t:SetTexture(A.DISPEL_GLOW_ART)
 	t:SetTexCoord(e[5], e[6], e[7], e[8])
 	t:SetPoint(e[1], on, e[1], 0, 0)
 	t:SetPoint(e[2], on, e[2], 0, 0)
@@ -483,12 +493,17 @@ local function dispelButton(w, h, level)
 		glass:SetAllPoints()
 		glass:SetTexture(A.GLASS)
 		b.bmGlass = glass
-		-- its rim on a frame of its own: the client paints a line at full
-		-- strength, so the strength is the frame's
-		local rimHost = CreateFrame("Frame", nil, b)
-		rimHost:SetAllPoints(washHost)
-		rimHost:SetAlpha(A.GLASS_RIM)
-		b.bmGlassRim = glassRim(rimHost)
+		-- ON TOP OF THE STACK (Josh 2026-12-13: "Make sure that 1px border
+		-- is on top of the stack so it is bright. Looks like it might be
+		-- under the frosted texture"). It had a frame of its own, level with
+		-- the glass's, and the client chose which of the two went over the
+		-- other. Its lines are on the glass's own frame now, on the layer's
+		-- top sublevel, so they are over the glass. NOT A FRAME A LEVEL UP
+		-- (review 2026-12-16): that was level with the shield's stripes
+		-- (F.ShieldLattice), and the shield goes over the debuff. The line
+		-- is at full strength, as the client paints it (A.GLASS_RIM is 1).
+		b.bmGlassHost = glassHost
+		b.bmGlassRim = glassRim(glassHost)
 		if b.AddDispelTypeTexture then
 			local glassOpts = {
 				style = style and style.PreserveAsset or nil,
@@ -496,8 +511,9 @@ local function dispelButton(w, h, level)
 				customDispelColorCurve = anyCurve(),
 			}
 			pcall(b.AddDispelTypeTexture, b, glass, glassOpts)
+			-- the rim in the type's colour, as the edges and the wash are
 			for _, t in ipairs(b.bmGlassRim) do
-				pcall(b.AddDispelTypeTexture, b, t, glassOpts)
+				pcall(b.AddDispelTypeTexture, b, t, opts)
 			end
 		end
 	end
@@ -965,10 +981,10 @@ local function fakeDispel(b, colour, typeName)
 		m.glass:SetAllPoints(m.wash)
 		m.glass:SetTexture(A.GLASS)
 		m.rim = glassRim(m)
-		for _, t in ipairs(m.rim) do
-			t:SetColorTexture(1, 1, 1, A.GLASS_RIM)
-		end
 		b.bmFakeDispel = m
+	end
+	for _, t in ipairs(m.rim) do
+		t:SetColorTexture(colour[1], colour[2], colour[3], A.GLASS_RIM)
 	end
 	for _, t in ipairs(m.edges) do
 		t:SetVertexColor(colour[1], colour[2], colour[3], 1)

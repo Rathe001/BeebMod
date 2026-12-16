@@ -3,6 +3,21 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **The aggro glow is as strong on every side.** It was stronger under a
+  party frame than above it, most of all on a member with no mana bar.
+- **Your target's white outline sits against the frame.** A thin gap
+  showed between the two.
+- **A bright line in the debuff's colour inside the frame's edge.** A
+  frame with a debuff you can remove has a line one pixel thick round its
+  health bar, in the colour of the debuff's type.
+- **The debuff's glow inside the frame is larger and brighter.** It
+  reaches twice as far into the health bar and starts at full strength.
+- **Questie's icons on the minimap stay in sight.** Some of them were
+  faded until you pointed at the minimap, as its corner buttons are. Map
+  pins from Questie, HandyNotes, GatherMate2 and TomTom are now left alone.
+
 ## 1.32.0
 
 - **Frosted glass over a frame with a debuff you can remove.** A
