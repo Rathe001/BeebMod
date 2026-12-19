@@ -18193,9 +18193,12 @@ if ok then
 			assert(a._parent == section and own._parent == map, "the addon's moves into the line, the client's stays")
 			assert(math.abs((a._scale or 1) - 18 / 31) < 0.001, "scaled to the toolkit's icon size")
 			assert(a.ring._alpha == 0 and (a.icon._alpha or 1) == 1, "the gold ring off, the icon kept")
-			-- 80 wide holds three: the third wraps? (6 + 3*18 + 2*4 = 68, so it fits)
+			-- 80 wide holds three
+			-- CLOSER ALONG THE ROW (Josh 2026-12-18: "reduce the spacing
+			-- between the addon icons so we can fit more on the row"): each
+			-- button laps two over the last, 16 from one to the next
 			local at = (mod.list[3]._points or {}).TOPLEFT
-			assert(at and math.abs(at.x * mod.list[3]._scale - (6 + 2 * 22)) < 0.01,
+			assert(mod.GAP_X == -2 and at and math.abs(at.x * mod.list[3]._scale - (6 + 2 * 16)) < 0.01,
 				"side by side, positioned in the button's own scaled units")
 			section:SetWidth(50)
 			mod.Layout()

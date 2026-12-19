@@ -1,4 +1,4 @@
--- Made by scripts/make-upgrade-spells.py on 2026-12-10 from the game's tables
+-- Made by scripts/make-upgrade-spells.py on 2026-12-18 from the game's tables
 -- (wago.tools, product wowf). Do not edit by hand: run the script again.
 local _, BT = ...
 BT.Upgrades = BT.Upgrades or {}
@@ -42,10 +42,10 @@ BT.Upgrades.SpellData = {
 			[1313350] = { is = "heal:holyLight", lvl = 46, share = 0.714, base = 1, per = 0, from = 46, to = 51, read = "amount" }, -- Holy Light
 			[1313351] = { is = "heal:holyLight", lvl = 54, share = 0.714, base = 1, per = 0, from = 54, to = 59, read = "amount" }, -- Holy Light
 			[1313352] = { is = "heal:holyLight", lvl = 50, share = 0.714, base = 1, per = 0, from = 60, to = 65, read = "amount" }, -- Holy Light
-			[20473] = { is = "holyShock", lvl = 40, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
-			[20929] = { is = "holyShock", lvl = 48, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
-			[20930] = { is = "holyShock", lvl = 56, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
-			[1311606] = { is = "holyShock", lvl = 30, share = 1.0, read = "holy holy heal heal" }, -- Holy Shock
+			[20473] = { is = "holyShock", lvl = 40, read = "holy holy heal heal" }, -- Holy Shock
+			[20929] = { is = "holyShock", lvl = 48, read = "holy holy heal heal" }, -- Holy Shock
+			[20930] = { is = "holyShock", lvl = 56, read = "holy holy heal heal" }, -- Holy Shock
+			[1311606] = { is = "holyShock", lvl = 30, read = "holy holy heal heal" }, -- Holy Shock
 			[678] = { is = "holyStrike", lvl = 12, share = 0.429, read = "percent holy holy" }, -- Holy Strike
 			[679] = { is = "holyStrike", lvl = 6, share = 0.429, read = "percent holy holy" }, -- Holy Strike
 			[680] = { is = "holyStrike", lvl = 28, share = 0.429, read = "percent holy holy" }, -- Holy Strike
@@ -112,10 +112,10 @@ BT.Upgrades.SpellData = {
 			[11566] = { is = "ability", lvl = 48, key = "heroicstrike", cost = 15, threat = 137, tmult = 1, swing = true, read = "add" }, -- Heroic Strike
 			[11567] = { is = "ability", lvl = 56, key = "heroicstrike", cost = 15, threat = 145, tmult = 1, swing = true, read = "add" }, -- Heroic Strike
 			[25286] = { is = "ability", lvl = 60, key = "heroicstrike", cost = 15, threat = 175, tmult = 1, swing = true, read = "add" }, -- Heroic Strike
-			[12294] = { is = "ability", lvl = 40, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
-			[21551] = { is = "ability", lvl = 48, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
-			[21552] = { is = "ability", lvl = 54, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
-			[21553] = { is = "ability", lvl = 60, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "add - -" }, -- Mortal Strike
+			[12294] = { is = "ability", lvl = 40, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "pct add - -" }, -- Mortal Strike
+			[21551] = { is = "ability", lvl = 48, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "pct add - -" }, -- Mortal Strike
+			[21552] = { is = "ability", lvl = 54, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "pct add - -" }, -- Mortal Strike
+			[21553] = { is = "ability", lvl = 60, key = "mortalstrike", cost = 30, cd = 6, weapon = "norm", read = "pct add - -" }, -- Mortal Strike
 			[7384] = { is = "ability", lvl = 12, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
 			[7887] = { is = "ability", lvl = 28, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
 			[11584] = { is = "ability", lvl = 44, key = "overpower", cost = 5, cd = 5, threat = 0, tmult = 0.75, after = "dodge", weapon = "norm", read = "add" }, -- Overpower
@@ -1039,7 +1039,7 @@ BT.Upgrades.SpellData = {
 		[275441] = { 56, true }, -- Cremate
 		[276419] = { 105, true }, -- Smite
 		[278217] = { 126, true }, -- Rotcleaver
-		[278219] = { 105, true }, -- Storm Shot
+		[278219] = { 112, true }, -- Storm Shot
 		[278224] = { 84, true }, -- Yjn'raathma, Sword of the Still Wind
 		[278461] = { 61, true }, -- Skyshatter
 		[278665] = { 70, true }, -- Riftbite
@@ -1130,17 +1130,17 @@ BT.Upgrades.SpellData = {
 		[213594]=1, [217727]=1, [219345]=1, [220606]=1, [220915]=1, [225838]=1, [226546]=1, [226851]=1, [226901]=1, [226902]=1, [226903]=1, [226904]=1,
 		[227444]=1, [228175]=1, [228176]=1, [231877]=1, [249396]=1, [249397]=1, [249398]=1, [249441]=1, [249442]=1, [249443]=1, [249469]=1, [249470]=1,
 		[249473]=1, [259846]=1, [259890]=1, [260205]=1, [260802]=1, [260806]=1, [260810]=1, [260819]=1, [260820]=1, [260821]=1, [260824]=1, [260828]=1,
-		[260829]=1, [263411]=1, [263412]=1, [263435]=1, [263436]=1, [268484]=1, [268873]=1, [269741]=1, [270275]=1, [272427]=1, [272428]=1, [272429]=1,
-		[272430]=1, [272431]=1, [272432]=1, [272433]=1, [272434]=1, [272435]=1, [272436]=1, [272437]=1, [272438]=1, [272455]=1, [272464]=1, [272478]=1,
-		[272484]=1, [272495]=1, [272505]=1, [272513]=1, [272520]=1, [272523]=1, [272536]=1, [272538]=1, [272553]=1, [272556]=1, [272569]=1, [272572]=1,
-		[272591]=1, [272608]=1, [272609]=1, [272614]=1, [272619]=1, [272703]=1, [272704]=1, [272709]=1, [272715]=1, [272717]=1, [272719]=1, [272749]=1,
-		[272755]=1, [272757]=1, [272772]=1, [272780]=1, [272793]=1, [272796]=1, [272808]=1, [272812]=1, [272824]=1, [272838]=1, [273329]=1, [273336]=1,
-		[273344]=1, [273355]=1, [273363]=1, [273368]=1, [273377]=1, [273382]=1, [273391]=1, [273399]=1, [273411]=1, [273419]=1, [273427]=1, [273431]=1,
-		[273445]=1, [274176]=1, [274183]=1, [274192]=1, [274198]=1, [274206]=1, [274217]=1, [274227]=1, [274236]=1, [274250]=1, [274256]=1, [274444]=1,
-		[274445]=1, [274747]=1, [274759]=1, [274760]=1, [274761]=1, [275347]=1, [275630]=1, [275645]=1, [275647]=1, [275649]=1, [275671]=1, [275729]=1,
-		[275833]=1, [276274]=1, [276337]=1, [276782]=1, [276895]=1, [277518]=1, [277844]=1, [277910]=1, [277950]=1, [279247]=1, [279248]=1, [279249]=1,
-		[279250]=1, [279251]=1, [280310]=1, [280311]=1, [280312]=1, [280313]=1, [280604]=1, [280605]=1, [280607]=1, [280766]=1, [281060]=1, [282080]=1,
-		[285275]=1, [285276]=1, [285277]=1, [285278]=1, [285280]=1, [285281]=1, [288900]=1, [289295]=1, [289296]=1, [289297]=1,
+		[260829]=1, [263411]=1, [263412]=1, [263435]=1, [263436]=1, [266151]=1, [266153]=1, [268484]=1, [268873]=1, [269741]=1, [270275]=1, [272427]=1,
+		[272428]=1, [272429]=1, [272430]=1, [272431]=1, [272432]=1, [272433]=1, [272434]=1, [272435]=1, [272436]=1, [272437]=1, [272438]=1, [272455]=1,
+		[272464]=1, [272478]=1, [272484]=1, [272495]=1, [272505]=1, [272513]=1, [272520]=1, [272523]=1, [272536]=1, [272538]=1, [272553]=1, [272556]=1,
+		[272569]=1, [272572]=1, [272591]=1, [272608]=1, [272609]=1, [272614]=1, [272619]=1, [272703]=1, [272704]=1, [272709]=1, [272715]=1, [272717]=1,
+		[272719]=1, [272749]=1, [272755]=1, [272757]=1, [272772]=1, [272780]=1, [272793]=1, [272796]=1, [272808]=1, [272812]=1, [272824]=1, [272838]=1,
+		[273329]=1, [273336]=1, [273344]=1, [273355]=1, [273363]=1, [273368]=1, [273377]=1, [273382]=1, [273391]=1, [273399]=1, [273411]=1, [273419]=1,
+		[273427]=1, [273431]=1, [273445]=1, [274176]=1, [274183]=1, [274192]=1, [274198]=1, [274206]=1, [274217]=1, [274227]=1, [274236]=1, [274250]=1,
+		[274256]=1, [274444]=1, [274445]=1, [274747]=1, [274759]=1, [274760]=1, [274761]=1, [275347]=1, [275630]=1, [275645]=1, [275647]=1, [275649]=1,
+		[275671]=1, [275729]=1, [275833]=1, [276274]=1, [276337]=1, [276782]=1, [276895]=1, [277518]=1, [277844]=1, [277910]=1, [277950]=1, [279247]=1,
+		[279248]=1, [279249]=1, [279250]=1, [279251]=1, [280310]=1, [280311]=1, [280312]=1, [280313]=1, [280604]=1, [280605]=1, [280607]=1, [280766]=1,
+		[281060]=1, [282080]=1, [285275]=1, [285276]=1, [285277]=1, [285278]=1, [285280]=1, [285281]=1, [288900]=1, [289295]=1, [289296]=1, [289297]=1,
 	},
 	-- an enchantment put on a piece -> what it gives, as stats (the id is the second number in the item's link)
 	enchantStats = {
@@ -1362,7 +1362,7 @@ BT.Upgrades.SpellData = {
 		[913] = { ITEM_MOD_INTELLECT_SHORT = 8 }, -- Intellect +8
 		[923] = { UPGRADES_DEFENSE = 7 }, -- Defense +7
 		[924] = { UPGRADES_DEFENSE = 3 }, -- Defense +3
-		[925] = { UPGRADES_DEFENSE = 2 }, -- Defense +5
+		[925] = { UPGRADES_DEFENSE = 5 }, -- Defense +5
 		[926] = { RESISTANCE4_NAME = 8 }, -- +8 Frost Resistance
 		[927] = { ITEM_MOD_STRENGTH_SHORT = 7 }, -- Strength +7
 		[928] = { ITEM_MOD_AGILITY_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 3, ITEM_MOD_SPIRIT_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 3, ITEM_MOD_STRENGTH_SHORT = 3 }, -- All Stats +3
@@ -1756,7 +1756,7 @@ BT.Upgrades.SpellData = {
 		[1471] = { RESISTANCE5_NAME = 45 }, -- +45 Shadow Resistance
 		[1472] = { RESISTANCE5_NAME = 46 }, -- +46 Shadow Resistance
 		[1483] = { ITEM_MOD_MANA_SHORT = 150 }, -- Mana +150
-		[1503] = { ITEM_MOD_HEALTH_SHORT = 100 }, -- HP +100
+		[1503] = { ITEM_MOD_HEALTH_SHORT = 150 }, -- HP +150
 		[1505] = { RESISTANCE2_NAME = 20 }, -- +20 Fire Resistance
 		[1506] = { ITEM_MOD_STRENGTH_SHORT = 8 }, -- Strength +8
 		[1507] = { ITEM_MOD_STAMINA_SHORT = 8 }, -- Stamina +8
@@ -2587,7 +2587,7 @@ BT.Upgrades.SpellData = {
 		[1661] = { { 3, { ITEM_MOD_STAMINA_SHORT = 10 } }, { 6, { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 22 } } },
 		[1665] = { { 3, { ITEM_MOD_STAMINA_SHORT = 15 } }, { 6, false } },
 		[1666] = { { 2, false }, { 4, false }, { 6, false }, { 8, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } } },
-		[1667] = { { 2, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } }, { 3, { ITEM_MOD_MANA_REGENERATION_SHORT = 8 } }, { 4, false }, { 5, false }, { 6, false }, { 6, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } } },
+		[1667] = { { 2, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } }, { 3, { ITEM_MOD_MANA_REGENERATION_SHORT = 8 } }, { 4, false }, { 5, false }, { 6, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } }, { 6, false } },
 		[1668] = { { 2, false }, { 4, false }, { 6, false }, { 8, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } } },
 		[1669] = { { 2, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } }, { 3, { ITEM_MOD_MANA_REGENERATION_SHORT = 8 } }, { 4, false }, { 5, false }, { 6, false } },
 		[1670] = { { 2, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } }, { 6, false }, { 8, { RESISTANCE2_NAME = 8, RESISTANCE3_NAME = 8, RESISTANCE4_NAME = 8, RESISTANCE5_NAME = 8, RESISTANCE6_NAME = 8 } } },
@@ -2860,24 +2860,24 @@ BT.Upgrades.SpellData = {
 		[2095] = { { 2, { ITEM_MOD_STAMINA_SHORT = 20 } }, { 3, false }, { 6, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } } },
 		[2096] = { { 2, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } }, { 4, false }, { 6, { ITEM_MOD_STAMINA_SHORT = 20 } } },
 		[2097] = { { 2, { ITEM_MOD_STAMINA_SHORT = 20 } }, { 3, false }, { 6, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 23, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 23 } } },
-		[2098] = { { 2, false }, { 3, false }, { 4, false }, { 5, false } },
-		[2099] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
-		[2100] = { { 2, false }, { 3, false }, { 4, false }, { 5, false } },
-		[2101] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
-		[2102] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
+		[2098] = { { 2, false }, { 3, false }, { 4, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 } }, { 5, false } },
+		[2099] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
+		[2100] = { { 2, false }, { 3, false }, { 4, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 } }, { 5, false } },
+		[2101] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
+		[2102] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
 		[2103] = { { 2, { UPGRADES_DEFENSE = 7 } }, { 3, false }, { 4, false }, { 5, false } },
 		[2104] = { { 2, { ITEM_MOD_SPIRIT_SHORT = 10 } }, { 3, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 } }, { 5, false } },
-		[2105] = { { 2, false }, { 3, false }, { 4, false }, { 5, false } },
-		[2106] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
+		[2105] = { { 2, false }, { 3, false }, { 4, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 } }, { 5, false } },
+		[2106] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
 		[2107] = { { 2, { ITEM_MOD_SPIRIT_SHORT = 10 } }, { 3, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 } }, { 5, false } },
 		[2108] = { { 2, { UPGRADES_DEFENSE = 7 } }, { 3, false }, { 4, false }, { 5, false } },
 		[2109] = { { 2, { ITEM_MOD_SPIRIT_SHORT = 10 } }, { 3, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 } }, { 5, false } },
-		[2110] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
-		[2111] = { { 2, false }, { 3, false }, { 4, false }, { 5, false } },
+		[2110] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
+		[2111] = { { 2, false }, { 3, false }, { 4, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 } }, { 5, false } },
 		[2112] = { { 2, { ITEM_MOD_SPIRIT_SHORT = 10 } }, { 3, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 26 } }, { 5, false } },
 		[2113] = { { 2, { UPGRADES_DEFENSE = 7 } }, { 3, false }, { 4, false }, { 5, false } },
-		[2114] = { { 2, false }, { 3, false }, { 4, false }, { 5, false } },
-		[2115] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 5, false } },
+		[2114] = { { 2, false }, { 3, false }, { 4, false }, { 4, { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 14, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 14 } }, { 5, false } },
+		[2115] = { { 2, false }, { 3, false }, { 4, { UPGRADES_ATTACK_POWER_VS = 36 } }, { 4, false }, { 5, false } },
 		[2130] = { { 2, false }, { 3, false } },
 		[2131] = { { 2, false }, { 2, { ITEM_MOD_STRENGTH_SHORT = 22 } } },
 		[2132] = { { 2, false } },

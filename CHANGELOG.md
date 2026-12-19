@@ -3,6 +3,14 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Addon buttons sit closer together in their line.** A row holds about
+  a third more of them.
+- **Gear tiles follow the December 14 and 18 patches.** Mortal Strike now
+  deals 150% of weapon damage. A warrior's tiles count it. Changed set
+  bonuses and enchantments are read from the new game data.
+
 ## 1.33.0
 
 - **The aggro glow is as strong on every side.** It was stronger under a

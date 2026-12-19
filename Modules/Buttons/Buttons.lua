@@ -29,6 +29,13 @@ BT.MapButtons = M
 
 local ICON = 18
 local GAP = 4
+-- CLOSER ALONG THE ROW (Josh 2026-12-18: "Can you reduce the spacing between
+-- the addon icons so we can fit more on the row?"). A minimap button's
+-- picture is about two thirds of the button, so at four apart the pictures
+-- stood some ten units apart. The buttons now lap two units over each
+-- other, which leaves the pictures about four apart. Rows keep GAP.
+local GAP_X = -2
+M.GAP_X = GAP_X
 local INSET = 6
 local PAD_Y = 4
 
@@ -367,7 +374,7 @@ function M.Layout()
 	if width <= 0 then
 		width = 230
 	end
-	local perRow = math.max(1, math.floor((width - INSET * 2 + GAP) / (ICON + GAP)))
+	local perRow = math.max(1, math.floor((width - INSET * 2 + GAP_X) / (ICON + GAP_X)))
 	M.placing = true
 	for i, b in ipairs(list) do
 		local col = (i - 1) % perRow
@@ -381,7 +388,7 @@ function M.Layout()
 		pcall(b.ClearAllPoints, b)
 		-- a point is in the button's own scaled units, so the offset is too
 		pcall(b.SetPoint, b, "TOPLEFT", frame, "TOPLEFT",
-			(INSET + col * (ICON + GAP)) / scale, -(PAD_Y + row * (ICON + GAP)) / scale)
+			(INSET + col * (ICON + GAP_X)) / scale, -(PAD_Y + row * (ICON + GAP)) / scale)
 		if b.SetFrameLevel and frame.GetFrameLevel then
 			pcall(b.SetFrameLevel, b, (frame:GetFrameLevel() or 1) + 2)
 		end

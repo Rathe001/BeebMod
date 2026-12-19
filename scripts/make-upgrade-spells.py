@@ -105,7 +105,8 @@ MODEL = {
     "WARRIOR": {
         "Heroic Strike": ("ability", ["add"], {"swing": True}),
         "Cleave": ("ability", ["add"], {"swing": True, "also": 1}),
-        "Mortal Strike": ("ability", ["add", "-"], {"weapon": "norm"}),
+        # (from build 71427, December 2026: "deals $s3% weapon damage plus $s2")
+        "Mortal Strike": ("ability", ["pct", "add", "-"], {"weapon": "norm"}),
         "Bloodthirst": ("ability", ["appct", "add", "-"], {}),
         # (the tables give Slam a shared cooldown it does not have in play)
         "Slam": ("ability", ["add"], {"weapon": "plain", "nocd": True}),
