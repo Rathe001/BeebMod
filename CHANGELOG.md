@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.34.0
 
 - **The DPS tile shows damage per mana.** Hold Shift on a piece of gear.
   Under DPS, "per mana" is the change in the damage a point of mana buys
