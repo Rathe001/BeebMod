@@ -74,6 +74,9 @@ MODEL = {
         "Consecration": ("consecration", ["first", "cap", "second"]),
         "Righteous Fury": ("righteousFury", ["all", "holy"]),
         "Seal of the Crusader": ("crusader", ["ap", "-", "holy"]),
+        # ("...a chance to restore 71 of the Paladin's mana ... a chance to
+        # restore 46 mana to the attacker": the seal's, then its Judgement's)
+        "Seal of Wisdom": ("wisdom", ["-", "mana"]),
         "Seal of Command": ("command", ["percent", "judge", "-"]),
         # (its first rank's words say nothing of its Judgement)
         "Seal of Righteousness": ("righteousness", ["low", "high", "judge"], ["low", "high"]),
@@ -878,6 +881,12 @@ def as_stats(spell):
             add("ITEM_MOD_MANA_REGENERATION_SHORT", base)
         elif aura == "35" and which == 0:
             add("ITEM_MOD_MANA_SHORT", base)
+        elif aura == "134":
+            # "Allows 15% of your Mana regeneration to continue while
+            # casting" (Josh 2026-12-20: "so item comparison works for all
+            # classes"). A percent of your spirit's mana, so it has a name of
+            # our own and the swap math works it out (Math.lua).
+            add("UPGRADES_CASTING_REGEN", base)
         elif aura == "189":
             mask, key = which, None
             if mask & (1 << 2):
@@ -899,6 +908,40 @@ def as_stats(spell):
         else:
             whole = False
     return found, whole
+
+
+# A CHANCE TO GAIN A STAT FOR A WHILE (Josh 2026-12-19, of Lightforge
+# Armor's five pieces, "Chance on melee autoattack and spellcast to increase
+# your damage and healing ... by up to 65 for 10 sec": "Can we use a
+# 'typical' proc chance? I dont think most proc chances differe all that
+# greatly"). The tables do not give the chance: the row says 100 and the
+# server decides. So it is taken to come once a minute, which is about what
+# the original game's set and trinket effects did. A GUESS. Its stats are
+# counted for the share of that minute they last: 65 for 10 seconds is 10.8.
+# Where the row gives a longer wait between two of them, that is used.
+PROC_EVERY = 60000.0
+
+
+def proc_stats(spell):
+    """The stats a chance-on-hit effect gives, averaged over time, or None."""
+    found = {}
+    rows_ = [e for e in effects.get(spell, {}).values() if e["Effect"] != "0"]
+    if not rows_:
+        return None
+    for e in rows_:
+        gives = int(e["EffectTriggerSpell"] or 0)
+        if e["Effect"] != "6" or e["EffectAura"] != "42" or gives <= 0:
+            return None
+        stats, whole = as_stats(gives)
+        m = misc.get(gives)
+        lasts = durations.get(int(m["DurationIndex"]), 0) if m else 0
+        if not (stats and whole and lasts > 0):
+            return None
+        o = aura_options.get(spell)
+        every = max(PROC_EVERY, float(o["ProcCategoryRecovery"]) if o else 0)
+        for k, v in stats.items():
+            found[k] = found.get(k, 0) + v * min(1.0, lasts / every)
+    return found or None
 
 
 def lua_stats(stats):
@@ -934,16 +977,28 @@ for r in rows("ItemEffect"):
         # else is not counted
         stats, whole = as_stats(spell)
         if not whole:
-            partly.add(item)
+            # (a chance to gain a stat for a while: priced as a "Use:" is)
+            chance = proc_stats(spell)
+            if chance:
+                into = uses.setdefault(item, {})
+                for k, v in chance.items():
+                    into[k] = into.get(k, 0) + v
+            else:
+                partly.add(item)
         # Defense is the one stat an "Equip:" gives that the game's list of
         # the item's stats leaves out
         if stats.get("UPGRADES_DEFENSE"):
             equips[item] = equips.get(item, 0) + stats["UPGRADES_DEFENSE"]
+        # (and mana regeneration while casting is another: priced with it)
+        if stats.get("UPGRADES_CASTING_REGEN"):
+            into = uses.setdefault(item, {})
+            into["UPGRADES_CASTING_REGEN"] = into.get("UPGRADES_CASTING_REGEN", 0) + stats["UPGRADES_CASTING_REGEN"]
     elif trigger == "2":
         if proc_damage(spell)[0] <= 0:
             partly.add(item)
 
-out += ["\t-- item id -> what its \"Use:\" gives, as stats, for the share of the time it can be up", "\tuses = {"]
+out += ["\t-- item id -> what its \"Use:\" gives, as stats, for the share of the time it can be up,",
+        "\t-- and what a chance to gain a stat gives, taken to come once a minute", "\tuses = {"]
 for item in sorted(uses):
     out.append("\t\t[%d] = %s," % (item, lua_stats(uses[item])))
 out += ["\t},", "\t-- item id -> the Defense its \"Equip:\" gives", "\tdefense = {"]
@@ -1005,6 +1060,10 @@ print(enchant_stats, "enchantments priced")
 bonuses = {}
 for r in rows("ItemSetSpell"):
     stats, whole = as_stats(int(r["SpellID"]))
+    if not whole:
+        # (a chance to gain a stat for a while)
+        stats = proc_stats(int(r["SpellID"]))
+        whole = stats is not None
     # (a bonus that is all resistance to magic is priced, at nothing)
     bonuses.setdefault(int(r["ItemSetID"]), []).append((int(r["Threshold"]), stats if whole else None))
 # (a set's pieces from the set's own row: an item's row does not always name its set)

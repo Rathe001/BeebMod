@@ -400,6 +400,35 @@ kit.crusader = { holy = 0, cost = 60 }
 check("a debuff worth nothing is not opened with", select(3, R.Damage(worn, kit)) == false)
 kit.crusader = nil
 
+-- (Josh 2026-12-19: "when I use judgement of wisdom, a fast 1 handed weapon
+-- gives me more mana back")
+print("Judgement of Wisdom on the enemy")
+do
+	local long = { long = true }
+	local dry = R.Damage(worn, kit, long)
+	kit.wisdom = { mana = 46, cost = 40 }
+	local wet, _, used, _, spent = R.Damage(worn, kit, long)
+	print(("   a long fight: %.1f without, %.1f with, opened %s, %.1f mana a second spent"):format(dry, wet, tostring(used), spent or 0))
+	check("in a long fight the mana it gives back buys more damage, and it is used", used == "wisdom" and wet > dry)
+	-- the same weapon damage a second, swung faster: more swings, more mana
+	local function gain(speed)
+		local held = {}
+		for k, v in pairs(worn) do
+			held[k] = v
+		end
+		held.damageMin, held.damageMax = worn.damageMin * speed / worn.weaponSpeed, worn.damageMax * speed / worn.weaponSpeed
+		held.weaponSpeed = speed
+		kit.wisdom = nil
+		local without = R.Damage(held, kit, long)
+		kit.wisdom = { mana = 46, cost = 40 }
+		return R.Damage(held, kit, long) - without
+	end
+	check("a fast weapon gains more from it than a slow one", gain(1.6) > gain(3.4))
+	kit.wisdom = { mana = 0, cost = 40 }
+	check("one that gives nothing back is not opened with", select(3, R.Damage(worn, kit, long)) == false)
+	kit.wisdom = nil
+end
+
 print("")
 -- YOUR SPELLS BY ID, THEIR NUMBERS BY POSITION (Josh 2026-11-17: "Let's
 -- proceed with the rework"). The descriptions are the ones his level 30
@@ -445,6 +474,10 @@ local crusader = read(20305, "Fills the Paladin with the spirit of a crusader fo
 	.. "taken by up to 58.  Your melee strikes will refresh the spell's duration.  Only one Judgement per Paladin can be "
 	.. "active at any one time.")
 near("Seal of the Crusader's attack power", crusader.ap or 0, 107)
+local wisdom = read(20356, "Fills the Paladin with divine wisdom for 30 sec, giving each melee attack a chance to restore 71 of the "
+	.. "Paladin's mana.  Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will judge "
+	.. "an enemy for 30 sec, granting attacks and spells used against the judged enemy a chance to restore 46 mana to the attacker.")
+near("Seal of Wisdom: the mana its Judgement gives back", wisdom.mana or 0, 46)
 near("and what its Judgement adds to Holy damage", crusader.holy or 0, 58)
 local light = read(1042, "Heals a friendly target for 474 to 527.")
 near("Holy Light's middle", light.amount or 0, 500.5)
@@ -1287,6 +1320,8 @@ do
 		[20111] = "Increases the Physical and Holy damage you deal by 6%, and reduces all threat you generate by 20% while a two-handed melee weapon is equipped.",
 		[20196] = "Increases the damage you deal with one-handed melee weapons by 4%.",
 		[12163] = "Increases the damage you deal with two-handed melee weapons by 5%.",
+		[1310899] = "Allows 30% of your Mana regeneration to continue while casting.",
+		[19590] = "Increases the Focus regeneration of your pets by 50% and allows 10% of your Mana regeneration to continue while casting.",
 	}
 	local function gear(ids)
 		return Rd.GearTalents(function(id) return ids[id] == true end, function(id) return said[id] end)
@@ -1296,6 +1331,45 @@ do
 	check("Toughness, at the percent its words say", g.armor == 10)
 	check("Shield Specialization", g.block == 30)
 	check("the shaman's says the amount second", gear({ [16253] = true }).block == 25)
+	-- (Josh 2026-12-20, of Reverence: "Is this talent considered in the formula")
+	check("Reverence: the share of mana regeneration that goes on while casting", gear({ [1310899] = true }).casting == 30)
+	check("the hunter's says it second", gear({ [19590] = true }).casting == 10)
+	do
+		local me = { spirit = 100, spiritRegen = 12.5, manaPer5 = 20 }
+		local function with(share)
+			local s2 = M.Swap(worn, { regenPerSpirit = 0.125, castingRegen = share, attackPowerPer = {}, multiplier = {} }, nil,
+				{ ITEM_MOD_SPIRIT_SHORT = 21 })
+			return s2.manaPer5 - worn.manaPer5
+		end
+		near("21 spirit with it: 30% of its 13.1 mana per 5 while casting", with(0.3), 21 * 0.125 * 5 * 0.3)
+		near("and none without it", with(0), 0)
+		-- (the same from gear, for every class: Josh 2026-12-20)
+		local rates2 = { regenPerSpirit = 0.125, castingRegen = 0, attackPowerPer = {}, multiplier = {} }
+		local s2 = M.Swap(worn, rates2, nil, { UPGRADES_CASTING_REGEN = 15 })
+		near("a piece that allows 15%: that much of the spirit you wear", s2.manaPer5 - worn.manaPer5, 0.15 * worn.spiritRegen * 5)
+		s2 = M.Swap(worn, rates2, nil, { UPGRADES_CASTING_REGEN = 15, ITEM_MOD_SPIRIT_SHORT = 20 })
+		near("and of the spirit it brings", s2.manaPer5 - worn.manaPer5, 0.15 * (worn.spiritRegen + 20 * 0.125) * 5)
+		s2 = M.Swap(worn, rates2, { UPGRADES_CASTING_REGEN = 15 }, {})
+		near("taking it off loses it", s2.manaPer5 - worn.manaPer5, -0.15 * worn.spiritRegen * 5)
+		check("the tables: Stormrage Raiment's three pieces, the Faithful enchantment, Polished Driftwood Icon",
+			data.sets[214][1][2].UPGRADES_CASTING_REGEN == 15 and data.enchantStats[7748].UPGRADES_CASTING_REGEN == 15
+			and data.uses[249398].UPGRADES_CASTING_REGEN == 8)
+		local priced = function(link) return link == "icon" and { UPGRADES_CASTING_REGEN = 8 } or {} end
+		near("what you wear now: a trinket's 8 and a set's 15", Rd.WornCasting(data, { "icon", "boots" }, { [214] = 3 }, priced), 23)
+		near("two pieces of the set: the trinket's alone", Rd.WornCasting(data, { "icon" }, { [214] = 2 }, priced), 8)
+		-- Mage Armor, seen out of a fight and kept through one
+		local hadAuras, hadLock, hadWords = _G.C_UnitAuras, _G.InCombatLockdown, Rd.TalentWords
+		local up, fighting = true, false
+		_G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) return up and i == 1 and { spellId = 22782 } or nil end }
+		_G.InCombatLockdown = function() return fighting end
+		Rd.TalentWords = function() return "Increases your resistance to all magic by 10 and allows 30% of your mana regeneration to continue while casting." end
+		near("Mage Armor up: its percent, the second number of its words", Rd.CastingBuff(), 30)
+		fighting, up = true, false
+		near("kept through a fight, where auras cannot be read", Rd.CastingBuff(), 30)
+		fighting = false
+		near("and gone when it is", Rd.CastingBuff(), 0)
+		_G.C_UnitAuras, _G.InCombatLockdown, Rd.TalentWords = hadAuras, hadLock, hadWords
+	end
 	check("the paladin's two-handed one lifts Holy too", g.twoHand.pct == 6 and g.twoHand.holy == true)
 	check("its one-handed one does not", g.oneHand.pct == 4 and g.oneHand.holy == nil)
 	check("the warrior's two-handed one is physical only", gear({ [12163] = true }).twoHand.holy == nil)
@@ -1456,6 +1530,18 @@ do
 	lost, gained, partly = Rd.SetChange(sets, { [9] = 2 }, 103, { 101 })
 	check("one piece of the set for another changes nothing", next(lost) == nil and next(gained) == nil and partly == false)
 	check("Defias Leather is a set the tables know", data.setOf[10399] == 161 and type(data.sets[161]) == "table")
+	-- A CHANCE TO GAIN A STAT FOR A WHILE (Josh 2026-12-19: "Can we use a
+	-- 'typical' proc chance?"). Lightforge Armor's five pieces: up to 65 for
+	-- 10 seconds, taken to come once a minute, so a sixth of 65. The silence
+	-- at four is still no stat.
+	lost, gained, partly = Rd.SetChange(data, { [188] = 4 }, 16724, {})
+	near("Lightforge's fifth piece: its chance, as spell damage", gained.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT, 10.83)
+	near("and as healing", gained.ITEM_MOD_SPELL_HEALING_DONE_SHORT, 10.83)
+	check("with nothing left out", partly == false)
+	lost, gained, partly = Rd.SetChange(data, { [188] = 3 }, 16724, {})
+	check("its fourth, a silence, is still said and not priced", partly == true and next(gained) == nil)
+	near("Wrath of Cenarius: 132 for 10 seconds, the same way", data.uses[21190].ITEM_MOD_SPELL_DAMAGE_DONE_SHORT, 22)
+	check("and it is no longer listed as partly counted", data.partly[21190] == nil)
 end
 
 -- AN ENCHANTMENT ON A PIECE (2026-12-10, from Josh's gear changes: leggings
@@ -1555,6 +1641,17 @@ do
 	-- 10 Defense: 0.4 each of dodge and parry, 0.4 more that miss, and 0.4
 	-- off the enemy's 5% to crit: 1 - (1 - 16.26%) x 1.046 / 1.05 = 16.58
 	near("Defense is avoidance, its share of the enemy's crits too", R.Avoidance(after({ UPGRADES_DEFENSE = 10 })), 16.58)
+
+	-- DPS, PER MANA (Josh 2026-12-19): what the seals and spells did over
+	-- the mana they cost, in the fight the DPS tile is priced on
+	do
+		local dps, _, _, _, spent, paid = R.Damage(me, spells)
+		check("the damage sum says the mana it spent", spent and spent > 0 and paid and paid > 0 and paid < dps)
+		near("damage per mana is the one over the other", R.DamagePerMana(me, spells), paid / spent)
+		check("spell power is more of it",
+			R.DamagePerMana(after({ ITEM_MOD_SPELL_POWER_SHORT = 20 }), spells) > R.DamagePerMana(me, spells))
+		check("none for a kit with nothing to spend mana on", R.DamagePerMana(me, { at = spells.at }) == nil)
+	end
 
 	print("the healer's")
 	-- Flash of Light: 126.5 x (1 + half of 12.5641% crit) / 50 mana = 2.689;

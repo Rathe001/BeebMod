@@ -3,6 +3,39 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **The DPS tile shows damage per mana.** Hold Shift on a piece of gear.
+  Under DPS, "per mana" is the change in the damage a point of mana buys
+  with your spells and seals. Swings cost no mana and are left out. A
+  class that spends rage or energy has no such line.
+- **Spirit on a piece of gear counts talents that keep mana coming while
+  you cast.** With the paladin's Reverence, 30% of a piece's Spirit regen
+  is now counted for the whole fight on the Healer and DPS tiles. The same
+  goes for Meditation, Reflection, Arcane Meditation, Bestial Discipline
+  and a mage's Mage Armor. Before, a piece's Spirit only counted for time
+  spent not casting.
+- **Gear that keeps mana coming while you cast is counted.** A set bonus,
+  trinket or enchantment that says "Allows 15% of your Mana regeneration
+  to continue while casting" is now worth that share of your Spirit regen
+  on the tiles. Examples are three pieces of Stormrage Raiment or
+  Vestments of Transcendence, Polished Driftwood Icon and the Faithful
+  enchantment.
+- **Raid markers are larger on party and raid frames.** They are now close
+  to the size the game draws beside a nameplate.
+- **A paladin's gear tiles know Judgement of Wisdom.** In a long fight the
+  mana it gives back pays for more spells, so a fast weapon is worth more
+  than before. It counts where the tiles use a long fight: the DPS tile at
+  level 60 and threat in the Tank tile at any level. The mana comes back
+  on 42% of swings and Holy Strikes, counted from a combat log of real
+  fights.
+- **Gear tiles count a chance to gain a stat.** An effect such as
+  Lightforge Armor's five pieces, "Chance ... to increase your damage and
+  healing ... by up to 65 for 10 sec", used to count for nothing. The game
+  does not say how often these happen, so BeebMod takes one a minute. That
+  makes 65 for 10 seconds worth about 11 all the time. Set bonuses and
+  "Equip:" effects of this kind are both counted.
+
 ## 1.33.1
 
 - **Addon buttons sit closer together in their line.** A row holds about

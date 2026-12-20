@@ -60,6 +60,8 @@ F.Secret = secret
 -- the marks its first eight - and whichever this client takes is kept in
 -- F.markerWith, which What loaded reports when it is none. True when the
 -- mark is drawn.
+F.MARK_GROUP = { tall = 20, short = 16 }
+F.MARK_TALL = 60
 function F.DrawMarker(tex, marker)
 	if F.markerWith ~= false and _G.SetRaidTargetIconTexture and F.markerWith ~= "SetSpriteSheetCell" then
 		if pcall(_G.SetRaidTargetIconTexture, tex, marker) then
@@ -1527,7 +1529,13 @@ function F.Dress(b, kind)
 	b.top:SetAllPoints()
 	b.top:SetFrameLevel((b:GetFrameLevel() or 1) + 9)
 	b.marker = b.top:CreateTexture(nil, "OVERLAY")
-	b.marker:SetSize(k.group and 12 or 16, k.group and 12 or 16)
+	-- A GROUP CELL'S MARK, NEAR THE GAME'S OWN SIZE (Josh 2026-12-19, of a 12
+	-- mark on a party frame beside the game's on a nameplate: "Can you make
+	-- the raid markers look the same?", and asked which: "Bigger on party
+	-- frames"). The game's is about 19. A party cell has the room for it; a
+	-- raid cell is 40 tall, so its mark is a little smaller.
+	local mark = k.group and (k.h >= F.MARK_TALL and F.MARK_GROUP.tall or F.MARK_GROUP.short) or 16
+	b.marker:SetSize(mark, mark)
 	if k.plate then
 		-- a plate's at its left, clear of a bracket, where the lanes are not
 		b.marker:SetSize(14, 14)

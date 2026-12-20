@@ -635,7 +635,7 @@ local function abilities(s, kit, how, seconds)
 	if kit.specs and not how.spec then
 		local tank = R.TankSpec(kit)
 		local function among(only)
-			local best = nil
+			local best, bestSpent, bestPaid = nil, nil, nil
 			for name, spec in pairs(kit.specs) do
 				local use
 				if how.threat and tank then
@@ -649,20 +649,20 @@ local function abilities(s, kit, how, seconds)
 						one[k] = v
 					end
 					one.spec = name
-					local sum = abilities(s, kit, one, seconds)
+					local sum, spent, paid = abilities(s, kit, one, seconds)
 					if not best or sum > best then
-						best = sum
+						best, bestSpent, bestPaid = sum, spent, paid
 					end
 				end
 			end
-			return best or 0
+			return best or 0, bestSpent, bestPaid
 		end
 		local marked = kit.spec and kit.specs[kit.spec] and not kit.specs[kit.spec].tank and kit.spec or nil
-		local best = among(marked)
+		local best, spent, paid = among(marked)
 		if best <= 0 and marked then
-			best = among(nil)
+			best, spent, paid = among(nil)
 		end
-		return best
+		return best, spent, paid
 	end
 	-- (how it is priced: the way's own facts, or the kit's)
 	local mode = how.spec and kit.specs and kit.specs[how.spec] or kit
@@ -907,7 +907,7 @@ local function abilities(s, kit, how, seconds)
 		a.tapped = a.takes + (tap and a.cost / tap * R.GLOBAL or 0)
 	end
 	local function spend(tapping)
-		local sum, left, time = white, rage, free
+		local sum, left, time, spent = white, rage, free, 0
 		for _, a in ipairs(list) do
 			local uses = a.most
 			local takes = tapping and a.tapped or a.takes
@@ -921,8 +921,9 @@ local function abilities(s, kit, how, seconds)
 			sum = sum + uses * a.gain
 			left = left - uses * a.cost
 			time = time - uses * takes
+			spent = spent + uses * a.cost
 		end
-		return sum
+		return sum, spent
 	end
 	local function order(by)
 		table.sort(list, function(a, b)
@@ -935,20 +936,31 @@ local function abilities(s, kit, how, seconds)
 	end
 	-- the most for its rage or mana first; one that costs none before any
 	order("cost")
-	local sum = spend()
+	local sum, spent = spend()
+	local function better(other, otherSpent)
+		if other > sum then
+			sum, spent = other, otherSpent
+		end
+	end
 	if mode.caster then
 		-- and the most for its time first: the better of the two
 		order("takes")
-		sum = math.max(sum, spend())
+		better(spend())
 	end
 	if tap then
 		order("tapped")
-		sum = math.max(sum, spend(true))
+		better(spend(true))
+	end
+	-- (for R.DamagePerMana: the mana spent a second, and the damage a second
+	-- it paid for. Rage and energy are not mana.)
+	local paid = sum - white
+	if not (mode.caster or mode.mana) then
+		spent, paid = nil, nil
 	end
 	if how.threat then
 		sum = sum * R.STANCE_THREAT
 	end
-	return sum
+	return sum, spent, paid
 end
 
 -- DAMAGE, AND THE SEAL THAT GIVES IT. `how` (all optional):
@@ -962,7 +974,8 @@ local function damage(s, kit, how, crusader, seconds)
 	seconds = seconds or R.FIGHT_SECONDS
 	-- (a class priced by its abilities: the sum above)
 	if kit.abilities then
-		return abilities(s, kit, how, seconds), nil
+		local sum, spent, paid = abilities(s, kit, how, seconds)
+		return sum, nil, spent, paid
 	end
 	local enemies, forWhite, forHoly = how.enemies or 1, how.white or 1, how.holy or 1
 	local holy = s.spellDamage[2]
@@ -1004,8 +1017,24 @@ local function damage(s, kit, how, crusader, seconds)
 	-- what comes back while casting
 	local budget = s.mana / seconds + s.manaPer5 / 5
 	-- the opening seal and Judgement that put the debuff up are paid once
+	local opening = 0
 	if crusader and kit.judgement then
-		budget = math.max(0, budget - (crusader.cost + kit.judgement.cost) / seconds)
+		opening = budget - math.max(0, budget - (crusader.cost + kit.judgement.cost) / seconds)
+		budget = budget - opening
+	end
+	-- JUDGEMENT OF WISDOM as the opening one (see R.Damage): each swing that
+	-- lands, and each Holy Strike, has a chance to give mana back. So a fast
+	-- weapon gives more of it. A Judgement or a Holy Shock gives it back
+	-- about once a cast.
+	-- (review 2026-12-20: the swings' share goes in the budget. A spell's
+	-- share comes only when the spell is cast, so it is taken off that
+	-- spell's own cost, `mana`. `gross` is what the cast costs, for the mana
+	-- spent. Before, every spell's share was in the budget whether or not
+	-- there was the mana to cast it.)
+	local back = 0
+	if crusader and crusader.mana and kit.judgement then
+		back = crusader.mana
+		budget = budget + back * R.WISDOM_CHANCE * swings
 	end
 
 	local spells = {}
@@ -1016,7 +1045,8 @@ local function damage(s, kit, how, crusader, seconds)
 	if kit.holyStrike then
 		local k = kit.holyStrike
 		local amount = (k.percent * average + (k.holy + R.SHARE.holyStrike * (more - debuff)) * lifted) * (1 + R.MELEE_CRIT * crit) * hit
-		spells[#spells + 1] = { dps = amount / k.cooldown, mana = k.cost / k.cooldown }
+		spells[#spells + 1] = { dps = amount / k.cooldown, mana = (k.cost - back * R.WISDOM_CHANCE * hit) / k.cooldown,
+			gross = k.cost / k.cooldown }
 	end
 	-- Consecration: the same damage to every enemy in it, no crits
 	if kit.consecration then
@@ -1038,7 +1068,8 @@ local function damage(s, kit, how, crusader, seconds)
 	if kit.holyShock then
 		local k = kit.holyShock
 		local amount = (k.holy + R.SHARE.holyShock * more) * (1 + R.SPELL_CRIT * spellCrit) * spellHit * lifted
-		spells[#spells + 1] = { dps = amount / k.cooldown, mana = k.cost / k.cooldown }
+		spells[#spells + 1] = { dps = amount / k.cooldown, mana = (k.cost - back * R.WISDOM_PER_SPELL) / k.cooldown,
+			gross = k.cost / k.cooldown }
 	end
 
 	local function judge(seal, share)
@@ -1052,7 +1083,8 @@ local function damage(s, kit, how, crusader, seconds)
 		-- (`kit.judgeBack`: the share of the judged seal's cost a Judgement
 		-- gives back, Sanctified Judgement)
 		local paid = math.max(0, j.cost - (kit.judgeBack or 0) * (seal.cost or 0))
-		return { dps = amount * left / j.cooldown, mana = paid / j.cooldown, needsSeal = true,
+		return { dps = amount * left / j.cooldown, mana = (paid - back * R.WISDOM_PER_SPELL) / j.cooldown,
+			gross = paid / j.cooldown, needsSeal = true,
 			crits = spellCrit * spellHit * left / j.cooldown }
 	end
 	-- VENGEANCE (the same day). "Increases your Physical and Holy damage dealt
@@ -1108,12 +1140,13 @@ local function damage(s, kit, how, crusader, seconds)
 	-- with Seal of Righteousness. The seal is paid first, then whatever
 	-- gives the most damage for its mana, until the mana runs out.
 	local function total(seal)
-		local left, sum = budget, 0
+		local left, sum, used = budget, 0, 0
 		local kept = 1
 		if seal then
 			kept = seal.mana > 0 and clamp(left / seal.mana, 0, 1) or 1
 			sum = sum + kept * seal.dps
 			left = left - kept * seal.mana
+			used = used + kept * seal.mana
 		end
 		local rest = {}
 		for _, a in ipairs(spells) do
@@ -1140,20 +1173,25 @@ local function damage(s, kit, how, crusader, seconds)
 			end
 			sum = sum + f * a.dps
 			left = left - f * a.mana
+			used = used + f * (a.gross or a.mana)
 		end
-		return (forWhite * white + forHoly * sum) * vengeance(seal)
+		-- (and for R.DamagePerMana: the mana spent a second, and the damage a
+		-- second it paid for)
+		local by = vengeance(seal)
+		return (forWhite * white + forHoly * sum) * by, opening + used, sum * by
 	end
 
-	local best, name = total(nil), nil
+	local best, spent, paid = total(nil)
+	local name = nil
 	for _, key in ipairs({ "command", "righteousness", "fury" }) do
 		if seals[key] then
-			local sum = total(seals[key])
+			local sum, itsSpent, itsPaid = total(seals[key])
 			if sum > best then
-				best, name = sum, key
+				best, name, spent, paid = sum, key, itsSpent, itsPaid
 			end
 		end
 	end
-	return best, name
+	return best, name, spent, paid
 end
 
 -- JUDGEMENT OF THE CRUSADER FIRST, WHERE IT PAYS (Josh's fights, 2026-11-16:
@@ -1165,6 +1203,31 @@ end
 -- 25 his Judgement gained. So the rotation is priced with the debuff up and
 -- without, and the better one is the answer. It costs the opening seal's
 -- mana and one Judgement of the fight.
+--
+-- JUDGEMENT OF WISDOM, THE SAME WAY (Josh 2026-12-19, of a fast sword and
+-- shield against a slow two-hander: "when I use judgement of wisdom, a fast
+-- 1 handed weapon gives me more mana back, which allows me to use all my
+-- spells on cooldown"). "Attacks and spells used against the target have a
+-- chance of restoring 46 of the attacker's mana." The rotation is priced a
+-- third way, with that Judgement up: the mana comes back with swings that
+-- land, Holy Strikes, Judgements and Holy Shocks, and it costs what the
+-- Crusader's does.
+-- The best of the three is the answer. In a short fight the pool does not
+-- run out, so this one wins in a long fight only: at the top level, and for
+-- threat.
+-- THE CHANCE is the server's and in no table, so it was counted from the
+-- game's own combat log (Josh's fights at level 55, 2026-12-19, a 1.6
+-- sword with Seal of Righteousness and Judgement of Wisdom on the enemy):
+--   swings that landed    58 gains in 137   42%
+--   Holy Strike            8 gains in 19    42%
+--   Consecration           none in 12 ticks
+--   Judgement, Holy Shock  21 gains in 16 casts, some of them two at once
+-- Seal of Righteousness's own hit comes with the swing and never gave a
+-- second gain. So a swing or a Holy Strike is 0.42 (66 in 156, give or take
+-- 8 points), and a Judgement or Holy Shock is taken as one gain a cast (few
+-- casts were seen, so the lower, round figure).
+R.WISDOM_CHANCE = 0.42
+R.WISDOM_PER_SPELL = 1
 --
 -- HOW LONG THE FIGHT IS (Josh 2026-11-17, asked whether the model suits a
 -- player leveling from 1 to 60 and "constantly upgrading their gear": "Let's
@@ -1209,18 +1272,42 @@ function R.FightSeconds(s, kit, how)
 	return seconds
 end
 -- Returns the damage a second, the seal it is with, whether the Crusader's
--- Judgement opens it, and how long the fight was taken to be.
+-- Judgement opens it, how long the fight was taken to be, the mana spent a
+-- second and the damage a second that mana paid for.
 function R.Damage(s, kit, how)
 	local seconds = R.FightSeconds(s, kit, how)
-	local plain, seal = damage(s, kit, how, nil, seconds)
+	local plain, seal, spent, paid = damage(s, kit, how, nil, seconds)
+	local opened = false
 	local c = kit.crusader
 	if c and c.holy and c.holy > 0 and kit.judgement then
-		local with, sealWith = damage(s, kit, how, c, seconds)
+		local with, sealWith, spentWith, paidWith = damage(s, kit, how, c, seconds)
 		if with > plain then
-			return with, sealWith, true, seconds
+			plain, seal, spent, paid, opened = with, sealWith, spentWith, paidWith, true
 		end
 	end
-	return plain, seal, false, seconds
+	-- or Judgement of Wisdom opens it (`opened` is then "wisdom")
+	local w = kit.wisdom
+	if w and (w.mana or 0) > 0 and kit.judgement then
+		local with, sealWith, spentWith, paidWith = damage(s, kit, how, w, seconds)
+		if with > plain then
+			plain, seal, spent, paid, opened = with, sealWith, spentWith, paidWith, "wisdom"
+		end
+	end
+	return plain, seal, opened, seconds, spent, paid
+end
+
+-- DPS, PER MANA (Josh 2026-12-19, of a helm that traded Intellect for spell
+-- power: "Maybe we should also add a 'dps per mana' section on the dps tile,
+-- similar to the 'per mana' under healing?"). The damage a point of mana
+-- buys in the fight the DPS tile is priced on: what the spells and seals
+-- did, over the mana they cost. Swings and a pet cost none and are left
+-- out. Nothing for a class that spends rage or energy.
+function R.DamagePerMana(s, kit)
+	local _, _, _, _, spent, paid = R.Damage(s, kit)
+	if not (spent and paid) or spent <= 0 then
+		return nil
+	end
+	return paid / spent
 end
 
 -- TANK, THREAT: damage on one enemy, counted as Righteous Fury counts it.

@@ -120,11 +120,12 @@ T.Now = now
 --   Tank:   effective health and avoidance are the two halves of survival
 --           (Roles.lua, THE TANK'S NUMBER IN TWO), and threat.
 --   Healer: healing a second, what a point of mana buys, and a fight's mana.
---   DPS:    one enemy, and four.
+--   DPS:    one enemy, four, and what a point of mana buys (a class that
+--           spends mana).
 local PARTS = {
 	tank = { { "effective health", "effective" }, { "avoidance", "avoidance", points = true }, { "threat", "threat" } },
 	healer = { { "healing", "healer" }, { "per mana", "perMana" }, { "mana", "mana" } },
-	dps = { { "single", "dps" }, { "AoE", "aoe" } },
+	dps = { { "single", "dps" }, { "AoE", "aoe" }, { "per mana", "dpsPerMana" } },
 }
 local POINTS = { avoidance = true }
 
@@ -136,6 +137,7 @@ local function price(s, kit)
 		-- (what Shift names under the tiles, and no tile's own number)
 		effective = R.EffectiveHealth(s, kit), avoidance = R.Avoidance(s, kit),
 		perMana = R.HealingPerMana(s, kit), mana = R.FightMana(s),
+		dpsPerMana = R.DamagePerMana(s, kit),
 	}
 end
 
@@ -337,6 +339,9 @@ stale:SetScript("OnEvent", function(_, _, unit)
 	if unit == nil or unit == "player" or type(unit) ~= "string" then
 		kept = {}
 		changed = true
+		-- (what your gear and Mage Armor allow of mana regeneration while
+		-- casting is read again: Read.lua, Rd.CastingExtra)
+		Rd.CastingChanged()
 		-- RESURRECTION SICKNESS IS READ AS IT COMES (review 2026-12-11). An
 		-- aura cannot be read in a fight, so Rd.Sick answers there from when
 		-- it last saw the sickness. Attacked before anything had asked, it

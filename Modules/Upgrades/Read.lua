@@ -433,6 +433,9 @@ function Rd.Rates(s)
 	end
 	local kept = db.regenPerSpirit
 	r.regenPerSpirit = type(kept) == "table" and kept.level == s.level and kept.per or 0.1
+	-- (the share of it that goes on while casting: Rd.CASTING_REGEN)
+	-- (and what your gear and Mage Armor allow: Rd.CastingExtra)
+	r.castingRegen = math.min(1, ((g.casting or 0) + (Rd.CastingExtra and Rd.CastingExtra() or 0)) / 100)
 
 	-- WHAT A POINT OF RATING GIVES (Josh's chat lines, 2026-11-16: boots with
 	-- 7 crit rating went on and crit rose 0.5 where 0 was expected - with no
@@ -680,6 +683,14 @@ local ROLES = {
 	crusader = function(kit, id, v)
 		if v.holy then
 			kit.crusader = { holy = v.holy, cost = cost(id), power = v.ap }
+		end
+	end,
+	-- "...giving each melee attack a chance to restore 71 of the Paladin's
+	-- mana ... granting attacks and spells used against the judged enemy a
+	-- chance to restore 46 mana to the attacker."
+	wisdom = function(kit, id, v)
+		if v.mana then
+			kit.wisdom = { mana = v.mana, cost = cost(id) }
 		end
 	end,
 	command = function(kit, id, v)
@@ -964,7 +975,19 @@ end
 --   hands  more damage while a weapon of that kind is held: the weapon
 --          specializations. `holy`: the paladin's two-handed one, which
 --          says "Physical and Holy".
+--   casting  "Allows 30% of your Mana regeneration to continue while
+--          casting" (Josh 2026-12-20, of the paladin's Reverence: "Is this
+--          talent considered in the formula"). The sheet's regeneration
+--          while casting has it for the spirit you wear. A piece's own
+--          spirit did not, so spirit read too low on the Healer tile.
+--          Reverence, and the same talent of the priest (Meditation), the
+--          druid (Reflection) and the mage (Arcane Meditation). The hunter's
+--          Bestial Discipline says it second.
 Rd.GEAR_TALENTS = {
+	[1310899] = { casting = 1 },
+	-- (one id each on this client, whatever your points in it)
+	[14521] = { casting = 1 }, [17106] = { casting = 1 }, [18462] = { casting = 1 },
+	[19590] = { casting = 2 },
 	[20143] = { armor = 1 }, [12299] = { armor = 1 },
 	[20148] = { block = 1 }, [20149] = { block = 1 }, [20150] = { block = 1 },
 	[16253] = { block = 2 }, [16298] = { block = 2 }, [16299] = { block = 2 }, [16300] = { block = 2 }, [16301] = { block = 2 },
@@ -1026,7 +1049,7 @@ function Rd.Uncut(v, is, left)
 	return v
 end
 
--- Returns { armor = percent, block = percent, twoHand = { pct, holy },
+-- Returns { armor = percent, block = percent, casting = percent, twoHand = { pct, holy },
 -- oneHand = { pct } }, each only where you have the talent.
 -- `known(id)`, `describe(id)`: the game's calls, handed in.
 function Rd.GearTalents(known, describe)
@@ -1034,9 +1057,11 @@ function Rd.GearTalents(known, describe)
 	for id, t in pairs(Rd.GEAR_TALENTS) do
 		if known(id) then
 			local n = Rd.Numbers(describe(id) or "")
-			local pct = n[t.armor or t.block or 1] or 0
+			local pct = n[t.armor or t.block or t.casting or 1] or 0
 			if pct > 0 and pct <= 100 then
-				if t.armor then
+				if t.casting then
+					out.casting = math.max(out.casting or 0, pct)
+				elseif t.armor then
 					out.armor = math.max(out.armor or 0, pct)
 				elseif t.block then
 					out.block = math.max(out.block or 0, pct)
@@ -1397,6 +1422,78 @@ function Rd.SetPieces()
 		end
 	end
 	return pieces
+end
+
+-- MANA REGENERATION WHILE CASTING, FROM WHAT IS ON YOU NOW (Josh 2026-12-20:
+-- "let's incorporate all of this so item comparison works for all classes").
+-- A talent's share is Rd.GEAR_TALENTS'. The same is given by a piece (Polished
+-- Driftwood Icon), an enchantment (Faithful), a set bonus (three of Stormrage
+-- Raiment) and the mage's Mage Armor. The sheet has all of it for the spirit
+-- you wear. This is the percent for the spirit on a piece you might put on.
+-- `links`: what you wear; `pieces`: Rd.SetPieces'. Pure.
+local CASTING = "UPGRADES_CASTING_REGEN"
+function Rd.WornCasting(data, links, pieces, priced)
+	local pct = 0
+	for _, link in pairs(links or {}) do
+		pct = pct + ((priced or Rd.Priced)(link)[CASTING] or 0)
+	end
+	for set, count in pairs(pieces or {}) do
+		for _, bonus in ipairs(type(data) == "table" and type(data.sets) == "table" and data.sets[set] or {}) do
+			if count >= bonus[1] and type(bonus[2]) == "table" then
+				pct = pct + (bonus[2][CASTING] or 0)
+			end
+		end
+	end
+	return pct
+end
+-- MAGE ARMOR: "...allows 30% of your mana regeneration to continue while
+-- casting", its percent the second number of its words. Auras cannot be read
+-- in a fight, so what was seen before it is kept through it.
+Rd.CASTING_BUFFS = { [6117] = 2, [22782] = 2, [22783] = 2 }
+local armorPct = 0
+function Rd.CastingBuff()
+	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	if not get then
+		return 0
+	end
+	if InCombatLockdown and InCombatLockdown() then
+		return armorPct
+	end
+	armorPct = 0
+	for i = 1, 40 do
+		local ok, aura = pcall(get, "player", i, "HELPFUL")
+		if not ok or type(aura) ~= "table" then
+			break
+		end
+		local id = aura.spellId
+		local nth = type(id) == "number" and not secret(id) and Rd.CASTING_BUFFS[id]
+		if nth then
+			local pct = Rd.Numbers(Rd.TalentWords and Rd.TalentWords(id) or "")[nth] or 0
+			if pct > 0 and pct <= 100 then
+				armorPct = pct
+			end
+			break
+		end
+	end
+	return armorPct
+end
+local extra, extraAt
+-- (your gear or your buffs changed: Tiles.lua says so, and it is read again
+-- at the next ask. Without this an answer made in the five seconds after a
+-- swap stood on the gear from before it.)
+function Rd.CastingChanged()
+	extraAt = nil
+end
+function Rd.CastingExtra()
+	local t = GetTime and GetTime() or 0
+	if not (extra and extraAt and t - extraAt < 5) then
+		local links = {}
+		for slot = 1, 19 do
+			links[#links + 1] = GetInventoryItemLink and GetInventoryItemLink("player", slot) or nil
+		end
+		extra, extraAt = Rd.WornCasting(UP.SpellData, links, Rd.SetPieces()) + Rd.CastingBuff(), t
+	end
+	return extra
 end
 
 -- a weapon's own damage and speed, from its tooltip's words

@@ -7754,6 +7754,11 @@ if ok then
 			-- which the stub does not build, and paints the same way
 			local cell = M.singles.target
 			assert(cell and cell.marker, "the target's frame, with a place for a mark")
+			-- (Josh 2026-12-19: "Bigger on party frames". A party cell's mark
+			-- is near the game's own size, a raid cell's a little under it.)
+			assert(F.MARK_GROUP.tall == 20 and F.MARK_GROUP.short == 16 and F.KINDS.party.h >= F.MARK_TALL
+				and F.KINDS.raid.h < F.MARK_TALL, "a party cell takes the larger mark, a raid cell the smaller")
+			assert(cell.marker:GetWidth() == 16, "and the target's own stays 16")
 			local wasIndex, wasIcon = _G.GetRaidTargetIndex, _G.SetRaidTargetIconTexture
 			local drawn
 			_G.SetRaidTargetIconTexture = function(tex, i)
@@ -15088,7 +15093,7 @@ if ok then
 					local UT = BT.Upgrades.Tiles
 					local one = { swap = { slot = 16 }, all = { tank = -40.3, healer = 0, dps = 9.1 },
 						change = { tank = -55, threat = 6.1, effective = -56.2, avoidance = -1.8,
-							healer = 0, perMana = 0, mana = -2.4, dps = 9.3, aoe = 8.4 } }
+							healer = 0, perMana = 0, mana = -2.4, dps = 9.3, aoe = 8.4, dpsPerMana = 3.2 } }
 					local plain = UT.TilesFor({ one })
 					assert(#plain == 1 and plain[1].head == nil and #plain[1] == 3 and plain[1][1].label == "tank"
 						and plain[1][1].value == "-40.3%" and plain[1][2].label == "healer" and plain[1][2].value == "0.0%"
@@ -15105,7 +15110,12 @@ if ok then
 					assert(parts(held[1][1]) == "effective health -56.2% · avoidance -1.8 · threat +6.1%",
 						"with Shift, the tank's three, avoidance in points: " .. parts(held[1][1]))
 					assert(parts(held[1][2]) == "healing 0.0% · per mana 0.0% · mana -2.4%", "the healer's three: " .. parts(held[1][2]))
-					assert(parts(held[1][3]) == "single +9.3% · AoE +8.4%", "and the two DPS has: " .. parts(held[1][3]))
+					assert(parts(held[1][3]) == "single +9.3% · AoE +8.4% · per mana +3.2%", "and the three DPS has: " .. parts(held[1][3]))
+					-- (a class that spends rage or energy has no per mana)
+					do
+						local dry = { swap = { slot = 16 }, all = { tank = 0, healer = 0, dps = 9.1 }, change = { dps = 9.3, aoe = 8.4 } }
+						assert(parts(UT.TilesFor({ dry }, true)[1][3]) == "single +9.3% · AoE +8.4%", "and two without mana")
+					end
 					assert(held[1][1].parts[1][3][1] > held[1][1].parts[1][3][2] and held[1][1].parts[3][3][2] > held[1][1].parts[3][3][1],
 						"a loss in red, a gain in green")
 					-- RESURRECTION SICKNESS IS SEEN (Josh 2026-12-11: the tiles

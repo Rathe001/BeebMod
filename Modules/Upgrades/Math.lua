@@ -148,6 +148,12 @@ function M.Swap(now, rates, worn, new, weapons)
 	after.spellCrit = now.spellCrit + gained.intellect * (rates.spellCritPerIntellect or 0)
 	after.dodge = (now.dodge or 0) + gained.agility * (rates.dodgePerAgility or 0)
 	after.spiritRegen = (now.spiritRegen or 0) + gained.spirit * (rates.regenPerSpirit or 0)
+	-- the share of spirit's mana that goes on while casting, where a talent
+	-- allows one (Read.lua, Rd.GEAR_TALENTS: `casting`), as mana per 5
+	local whileCasting = gained.spirit * (rates.regenPerSpirit or 0) * (rates.castingRegen or 0) * 5
+	-- and a piece, an enchantment or a set bonus that allows a share of its
+	-- own (UPGRADES_CASTING_REGEN, a percent): of all the spirit worn after
+	whileCasting = whileCasting + get("UPGRADES_CASTING_REGEN") / 100 * after.spiritRegen * 5
 	-- block value: 1 for every 20 strength (the character sheet's
 	-- BLOCK_VALUE_PER_STRENGTH), and what a shield has of its own, which
 	-- Read.lua takes from its tooltip as UPGRADES_BLOCK
@@ -196,7 +202,7 @@ function M.Swap(now, rates, worn, new, weapons)
 	after.crit = after.crit + rating
 	-- (and the kind that is for spells only)
 	after.spellCrit = after.spellCrit + rating + get("ITEM_MOD_CRIT_SPELL_RATING_SHORT") * (rates.critPerRating or 0)
-	after.manaPer5 = now.manaPer5 + get("ITEM_MOD_MANA_REGENERATION_SHORT")
+	after.manaPer5 = now.manaPer5 + get("ITEM_MOD_MANA_REGENERATION_SHORT") + whileCasting
 	after.healthPer5 = (now.healthPer5 or 0) + get("ITEM_MOD_HEALTH_REGEN_SHORT")
 	local hit = get("ITEM_MOD_HIT_RATING_SHORT") * (rates.hitPerRating or 0)
 	after.hit = (now.hit or 0) + hit
