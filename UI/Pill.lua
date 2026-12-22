@@ -510,6 +510,14 @@ end
 -- drawn, so a rounded surface came out square again - which is what "radius
 -- does nothing on the bars" was, after the shape itself was shared.
 function P.ShowSurface(s, on)
+	-- HIDDEN STAYS HIDDEN (2026-12-21, review): a panel put away with its skin
+	-- was drawn again by the next colour or Size change, over the game's own
+	-- window. A repaint asked for meanwhile is made when it is shown again.
+	s.down = not on
+	if on and s.stale then
+		s.stale = nil
+		P.Repaint(s)
+	end
 	-- ONLY IF THERE IS A ROUNDED ONE TO SHOW INSTEAD (Josh 2026-09-21).
 	-- Hiding the flat fill on the strength of the setting alone left any
 	-- surface that had not built a rounded shape with no background at all -
@@ -563,6 +571,8 @@ function P.Panel(frame, fill, edge)
 	end
 	h.fillColour = fill or (BT.Widgets and BT.Widgets.FILL)
 	h.edgeColour = edge or (BT.Widgets and BT.Widgets.RIM)
+	-- asked for by name, it is wanted: up again if it was put away
+	h.down, h.stale = nil, nil
 	P.Repaint(h)
 	return h.fill, h.rim
 end
@@ -603,6 +613,10 @@ end
 
 function P.Repaint(h)
 	if not (h and h.frame and h.fillColour and h.edgeColour) then
+		return false
+	end
+	if h.down then
+		h.stale = true
 		return false
 	end
 	applyShape(h, h.frame, h.fillColour, h.edgeColour, h.ownThick)

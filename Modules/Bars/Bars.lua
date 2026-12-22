@@ -524,6 +524,9 @@ local function restyle()
 		return
 	end
 	if InCombatLockdown and InCombatLockdown() then
+		-- still wanted when it ends (2026-12-21, review: a colour or a binding
+		-- changed in a fight was forgotten)
+		want.all, want.dress, want.text = all, dress, text
 		pending = true
 		return
 	end

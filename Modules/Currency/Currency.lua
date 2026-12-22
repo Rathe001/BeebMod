@@ -425,7 +425,8 @@ function M.Build()
 	-- audit: the same holds here): it started a new session. One still
 	-- starts on each login.
 	M.chip:SetScript("OnMouseUp", function(_, button)
-		if button ~= "LeftButton" then
+		-- (and the end of a Shift-drag by this cell is not a click)
+		if button ~= "LeftButton" or BT.Dock.JustMoved() then
 			return
 		end
 		M.Toggle()

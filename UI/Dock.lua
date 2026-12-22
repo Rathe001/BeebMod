@@ -182,6 +182,14 @@ function B.JustMoved()
 	return GetTime() - dock.movedAt < B.MOVED_WAIT
 end
 
+-- the buff tray hangs beside the dock, on the side with room for it
+local function placeTray()
+	local tray = BT.UnitFrames and BT.UnitFrames.Buffs
+	if tray and tray.Place then
+		pcall(tray.Place)
+	end
+end
+
 function B.EndDrag()
 	if not (dock and dock.dragging) then
 		return
@@ -197,6 +205,7 @@ function B.EndDrag()
 		dock:SetClampRectInsets(0, 0, 0, 0)
 	end
 	dock:SetClampedToScreen(true)
+	placeTray()
 end
 
 function B.MakeHandle(child)
@@ -1444,6 +1453,7 @@ function B.ResetPosition()
 		end
 		restorePosition()
 		B.Relayout()
+		placeTray()
 	end
 end
 

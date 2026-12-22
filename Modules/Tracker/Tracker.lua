@@ -425,7 +425,10 @@ local function rowFrame(i)
 	end)
 	row:SetScript("OnClick", function(self, click)
 		if self.isHeader then
-			setOpt("collapsed", not opt("collapsed", false))
+			-- the end of a Shift-drag by the header is not a click
+			if not BT.Dock.JustMoved() then
+				setOpt("collapsed", not opt("collapsed", false))
+			end
 			return
 		end
 		-- a dungeon's other quests, opened and shut for this visit only

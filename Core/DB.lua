@@ -204,9 +204,19 @@ end
 -- same person in the ledger twice. The GUID is the same either way, so it is
 -- the identity: when a sighting carries a GUID we have already filed under
 -- another name, the two records become one, and the fuller name wins.
+--
+-- A PACKED ROW'S ZONE IS AS OLD AS ITS LAST SIGHTING (2026-12-21, review): the
+-- string keeps no time for it, so two unpacked rows compared nothing with
+-- nothing and the newer zone was dropped.
+local function zoneTime(p)
+	return p.zone and (p.zoneAt or p.last or 0) or -1
+end
+
 -- Fold one record into another: the better informed of the two wins, field by
 -- field, and nothing you wrote yourself is ever lost.
 local function absorb(to, from)
+	-- before `last` is made the later of the two
+	local fromZone, toZone = zoneTime(from), zoneTime(to)
 	-- observations: keep whichever is better informed, oldest first seen
 	to.first = math.min(to.first or from.first or 0, from.first or to.first or 0)
 	to.last = math.max(to.last or 0, from.last or 0)
@@ -217,8 +227,10 @@ local function absorb(to, from)
 	if (from.level or 0) > (to.level or 0) then
 		to.level, to.levelAt = from.level, from.levelAt
 	end
-	if (from.zoneAt or 0) > (to.zoneAt or 0) then
-		to.zone, to.zoneAt = from.zone, from.zoneAt
+	if fromZone > toZone then
+		to.zone, to.zoneAt = from.zone, fromZone
+	elseif to.zone then
+		to.zoneAt = toZone
 	end
 	if (from.guildAt or 0) > (to.guildAt or 0) and from.guild ~= nil then
 		to.guild, to.guildAt = from.guild, from.guildAt

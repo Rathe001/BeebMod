@@ -1359,10 +1359,13 @@ function L.Hold(force)
 		return false
 	end
 	local held = holding()
-	if held == L.held and not force then
+	-- (a name of its own: L.held is a mouse button down in the bags, and the
+	-- press that began a drag read as an item already in hand. 2026-12-21,
+	-- review)
+	if held == L.inHand and not force then
 		return held
 	end
-	L.held = held
+	L.inHand = held
 	local size, scale = L.drawnSize or 31, L.SCALE
 	local shown = 0
 	for _, slot in ipairs(L.empties or {}) do

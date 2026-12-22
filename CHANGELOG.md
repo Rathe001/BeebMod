@@ -3,6 +3,35 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Buffs stay on the screen.** With the dock at the left edge of the
+  screen, your buffs and debuffs now sit on its right. Before, they were
+  drawn off the screen.
+- **Closing Edit Mode in a fight no longer leaves two sets of unit frames.**
+  The default frames are put away when the fight ends.
+- **A skin you switch off stays off.** Changing a colour or the Size used to
+  bring its background back over the default window.
+- **Changes made in a fight are kept.** A new colour reaches the action
+  buttons when the fight ends. A new Size reaches the buffs.
+- **The BeebMod colours stay when you change one of them.** Picking a
+  background used to turn the border to your class colour as well.
+- **Movement keys work after you browse the Expedition with the arrow
+  keys.** A fight that began at that moment could leave the open card
+  holding the keyboard.
+- **Auto-repair waits for the money from your grey items.** On a slow
+  connection it could say you were short of gold.
+- **Ledger clicks work while you type a note.** Clicking another card, a tag
+  or a filter saves the note first.
+- **Dragging an item in the bags shows where to drop it.** The square was
+  missing with a reagent bag equipped.
+- **Select text follows the chat you open.** The large chat window kept the
+  words of the chat before it.
+- **Moving the dock by the gold, Encounter or quest header no longer clicks
+  it.**
+- **An empty ammunition slot shows 0.**
+- **A character met under two names keeps the newer zone.**
+
 ## 1.34.0
 
 - **The DPS tile shows damage per mana.** Hold Shift on a piece of gear.

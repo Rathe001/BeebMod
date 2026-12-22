@@ -867,8 +867,10 @@ local function cardTag(card, i)
 		end)
 		t:SetScript("OnLeave", function(self) self.hot:Hide() end)
 		t:SetScript("OnClick", function(self)
-			if card.key and self.tagKey then
-				N.ToggleTag(card.key, self.tagKey)
+			local key, tag = card.key, self.tagKey
+			if key and tag then
+				B.LetGo()
+				N.ToggleTag(key, tag)
 				B.Refresh()
 			end
 		end)
@@ -1015,6 +1017,19 @@ local function fillCard(card, row, text)
 	card:SetHeight(height)
 	return height
 end
+
+-- A CLICK ELSEWHERE ENDS THE TYPING (2026-12-21, review). A click does not
+-- take the cursor out of a note, and the list is not redrawn while it is in
+-- one, so a card, a tag or a filter clicked then showed no change. The box
+-- lets go first, which saves the note.
+local function letGo()
+	for _, card in ipairs(cards) do
+		if card.noteBox and card.noteBox.HasFocus and card.noteBox:HasFocus() then
+			card.noteBox:ClearFocus()
+		end
+	end
+end
+B.LetGo = letGo
 
 local function refreshFind()
 	if not (panel and searchBox) then
@@ -1305,6 +1320,7 @@ end
 
 -- a row of the rail picked: the one shown already lets go
 local function pickFilter(key)
+	letGo()
 	if key == "all" then
 		state.mineOnly, state.tagFilter = false, nil
 	elseif key == "mine" then
@@ -1459,12 +1475,14 @@ function B.Build(parent, shell)
 		end)
 		card.noteBox:Hide()
 		card:SetScript("OnClick", function(self)
-			if not self.key then
+			local key = self.key
+			if not key then
 				return
 			end
+			letGo()
 			-- a second click on the open row closes it, so the list can be
 			-- read without anything expanded
-			B.Select(self.key ~= selected and self.key or nil)
+			B.Select(key ~= selected and key or nil)
 		end)
 		card:Hide()
 		cards[i] = card

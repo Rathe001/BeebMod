@@ -34,6 +34,7 @@ M.Repair = R
 M.POOR = 0
 M.BATCH = 6
 M.PACE = 0.2
+M.WAITS = 15 -- how many pauses the repair waits for the sale's money
 
 local function call(fn, ...)
 	if type(fn) ~= "function" then
@@ -171,12 +172,24 @@ local function tally(visit)
 end
 M.Tally = tally
 
-local function finish(visit)
+local finish
+function finish(visit)
 	if M.visit ~= visit then
 		return
 	end
 	tally(visit)
+	visit.short = nil
 	R.Run(visit)
+	-- THE MONEY MAY BE LATE (2026-12-21, review): on a slow connection the
+	-- repair was refused for want of gold the sale was about to bring. Where
+	-- the purse and the sale together pay for it, it is asked again.
+	if visit.short and visit.purse + visit.earned >= visit.short and visit.waits < M.WAITS
+		and C_Timer and C_Timer.After then
+		visit.short = nil
+		visit.waits = visit.waits + 1
+		C_Timer.After(M.PACE, function() finish(visit) end)
+		return
+	end
 	M.Say(visit)
 	M.visit = nil
 end
@@ -216,7 +229,8 @@ function M.Open()
 	if shiftDown() or not (BT.Enabled("junk") or BT.Enabled("repair")) then
 		return nil
 	end
-	local visit = { sold = 0, earned = 0, next = 1, tried = {}, junk = BT.Enabled("junk") and M.Junk() or {} }
+	local visit = { sold = 0, earned = 0, next = 1, tried = {}, waits = 0,
+		purse = N(call(rawget(_G, "GetMoney")), 0), junk = BT.Enabled("junk") and M.Junk() or {} }
 	M.visit = visit
 	sellSome(visit)
 	return visit

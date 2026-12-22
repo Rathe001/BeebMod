@@ -1740,6 +1740,36 @@ if ok then
 			assert((BT.Notes.Get("Beeb Lighthammer") or {}).note == "held the cave pull on his own",
 				"enter saves the note")
 
+			-- A CLICK ELSEWHERE ENDS THE TYPING (2026-12-21, review): the list is
+			-- not redrawn while the cursor is in a note, so a tag clicked then
+			-- did not light
+			do
+				local typing = false
+				box.HasFocus = function() return typing end
+				box.ClearFocus = function(s)
+					if typing then
+						typing = false
+						s:GetScript("OnEditFocusLost")(s)
+					end
+				end
+				typing = true
+				box:GetScript("OnEditFocusGained")(box)
+				box.GetText = function() return "typed and not entered" end
+				troll:GetScript("OnClick")(troll)
+				local p = BT.Notes.Get("Beeb Lighthammer")
+				assert(not typing and p.note == "typed and not entered" and p.tags.troll,
+					"a tag clicked while typing: the note saved, the tag set")
+				troll:GetScript("OnClick")(troll)
+				typing = true
+				box:GetScript("OnEditFocusGained")(box)
+				box.GetText = function() return "held the cave pull on his own" end
+				card:GetScript("OnClick")(card)
+				assert(not typing and BT.Find.Selected() == nil and card.note:IsShown(),
+					"the row clicked while typing closes, and is drawn closed")
+				card:GetScript("OnClick")(card)
+				box.HasFocus, box.ClearFocus = nil, nil
+			end
+
 			-- clicking the open row again closes it
 			card:GetScript("OnClick")(card)
 			assert(BT.Find.Selected() == nil, "a second click closes the row")
@@ -4958,6 +4988,18 @@ if ok then
 				assert(mod.Status():find("heard PET_BAR_UPDATE 2", 1, true), "What loaded names the busiest event: " .. mod.Status())
 				mod.Restyle()
 				assert(#seen >= 3, "a new theme dresses them all: " .. #seen)
+				-- changed in a fight, still dressed after it (2026-12-21, review)
+				do
+					local hadFight = _G.InCombatLockdown
+					seen = {}
+					_G.InCombatLockdown = function() return true end
+					mod.Restyle()
+					assert(#seen == 0, "in a fight nothing is dressed")
+					_G.InCombatLockdown = hadFight
+					ev(mod.events, "PLAYER_REGEN_ENABLED")
+					later(); later = nil
+					assert(#seen >= 3, "the fight over, they all are: " .. #seen)
+				end
 				mod.StyleButton, _G.C_Timer.After = wasStyle, wasAfter
 			end
 
@@ -5622,6 +5664,20 @@ if ok then
 					rawset(_G, "GetMouseFoci", hadFoci) rawset(_G, "GetTime", hadTime)
 					Sh.liftUntil = hadUntil
 				end
+				-- A DRAG SHOWS THE SQUARE TO DROP ON (2026-12-21, review): the press
+				-- that began it was taken for an item already in hand
+				do
+					local was = { Sh.canvas, Sh.freeAt, Sh.drawn, Sh.empties, Sh.held, Sh.inHand, rawget(_G, "CursorHasItem") }
+					Sh.canvas = { free = _G.CreateFrame("Frame"):CreateFontString() }
+					Sh.freeAt, Sh.drawn, Sh.empties = { x = 0, y = 0 }, "shelves", { _G.CreateFrame("Button") }
+					Sh.inHand, Sh.held = nil, true
+					rawset(_G, "CursorHasItem", function() return true end)
+					assert(Sh.Hold(), "an item on the cursor")
+					assert((Sh.canvas.free:GetText() or ""):find("Drop here", 1, true),
+						"with the button still down, the square is shown: " .. tostring(Sh.canvas.free:GetText()))
+					Sh.canvas, Sh.freeAt, Sh.drawn, Sh.empties, Sh.held, Sh.inHand = was[1], was[2], was[3], was[4], was[5], was[6]
+					rawset(_G, "CursorHasItem", was[7])
+				end
 				bag.GetFrameLevel = nil
 				Sh.Lift() Sh.Lift()
 				assert(raises >= 7, "no level to read: raised each time, as before")
@@ -6069,6 +6125,39 @@ if ok then
 			assert(said[1] and said[1]:find("Sold 5 grey items for", 1, true),
 				"a stack still in the bag was not sold: " .. tostring(said[1]))
 			_G.C_Container.UseContainerItem = take
+
+			-- THE MONEY MAY BE LATE (2026-12-21, review): asked again until the
+			-- sale's money is in, and no longer than M.WAITS
+			do
+				local function drain(n)
+					while #later > 0 and n > 0 do
+						n = n - 1
+						table.remove(later, 1)()
+					end
+				end
+				fill()
+				later, money, cost = {}, 200, 250
+				mod.Open()
+				drain(4)
+				assert(repaired == nil and #said == 0, "the money on its way: nothing said yet")
+				money = 320
+				drain(1)
+				assert(repaired == 250 and #said == 1 and not said[1]:find("Not enough", 1, true),
+					"it arrives and the gear is repaired: " .. tostring(said[1]))
+				fill()
+				later, money = {}, 200
+				mod.Open()
+				drain(100)
+				assert(#later == 0 and repaired == nil and #said == 1 and said[1]:find("Not enough gold", 1, true),
+					"it never does: said, once, and no more waiting: " .. tostring(said[1]))
+				-- the purse and the sale together too little: said at once
+				fill()
+				later, money, cost = {}, 200, 5000
+				local v = mod.Open()
+				drain(100)
+				assert(v.waits == 0 and said[1]:find("Not enough gold", 1, true), "never enough: no waiting")
+				money, cost = 10000, 250
+			end
 
 			-- a bag sorted in between is not sold from by memory
 			fill()
@@ -7617,6 +7706,32 @@ if ok then
 				assert(not stowed or not _G.PlayerFrame.bmStowed, "opened twice: the game's frame still out")
 				mod.EditModeExit()
 				assert(not stowed or _G.PlayerFrame.bmStowed, "and put away once it closes")
+				-- closed in a fight, and heard twice: still owed when it ends
+				-- (2026-12-21, review: the second word's job had an empty list)
+				do
+					local hadFight = _G.InCombatLockdown
+					local function over()
+						_G.InCombatLockdown = hadFight
+						mod.drain:GetScript("OnEvent")(mod.drain, "PLAYER_REGEN_ENABLED")
+					end
+					mod.EditModeEnter()
+					_G.InCombatLockdown = function() return true end
+					mod.EditModeExit()
+					mod.EditModeExit()
+					assert(mod.singles.target._alpha == 0, "in a fight it waits")
+					over()
+					assert(not stowed or _G.PlayerFrame.bmStowed, "the fight over, the game's frame is put away")
+					assert(mod.singles.target._alpha ~= 0, "and ours are back")
+					-- opened again before the fight ended: left open, then closed
+					mod.EditModeEnter()
+					_G.InCombatLockdown = function() return true end
+					mod.EditModeExit()
+					mod.EditModeEnter()
+					over()
+					assert(BT.UnitFrames.editMode and mod.singles.target._alpha == 0, "opened again, it stays open")
+					mod.EditModeExit()
+					assert(not stowed or _G.PlayerFrame.bmStowed, "and its closing puts the frame away")
+				end
 				-- NOT PUT BACK WHILE EDIT MODE IS OPEN ("The player frame is also
 				-- flashing in edit mode"), and put back when it closes even if its
 				-- opening went unheard
@@ -8773,6 +8888,42 @@ if ok then
 			Bf.SetShown(true)
 			assert(buffs.box.enabled and debuffs.box.enabled, "and reads again when it is back")
 			assert(debuffs.box._points.TOPRIGHT.y < buffs.box._points.TOPRIGHT.y, "the debuffs under the buffs")
+			-- ON THE SIDE WITH ROOM (2026-12-21, review): with the dock at the
+			-- screen's left edge the tray was off the screen
+			do
+				local hadDock, hadRight, hadFight, hadScale = BT.Dock.Frame, rawget(_G.UIParent, "GetRight"),
+					_G.InCombatLockdown, BT.Scale
+				local hadLive = Bf.module.live
+				local x, size = 0, 1
+				local d = _G.CreateFrame("Frame", nil, _G.UIParent)
+				d.GetLeft = function() return x end
+				d.GetRight = function() return x + 230 end
+				BT.Dock.Frame = function() return d end
+				_G.UIParent.GetRight = function() return 1900 end
+				BT.Scale = function() return size end
+				local sorted
+				buffs.box.SetAuraGroupSortMethod = function(_, key, _, dir) sorted = key .. dir end
+				Bf.Place()
+				assert(Bf.holder._points.TOPLEFT and Bf.holder._points.TOPLEFT.x == Bf.EDGE + Bf.PAD,
+					"a dock at the left edge: the tray on its right")
+				assert(buffs.box._points.TOPLEFT and not buffs.box._points.TOPRIGHT and sorted == "perm0",
+					"its rows run right, the permanent ones still A to Z")
+				x = 1600
+				-- a side and a size asked for in a fight are owed until it ends
+				_G.InCombatLockdown = function() return true end
+				size = 1.2
+				Bf.Place()
+				assert(Bf.onRight and Bf.holder._scale == 1, "in a fight its rows and size are left alone")
+				_G.InCombatLockdown = hadFight
+				Bf.module.live = true
+				Bf.watch:GetScript("OnEvent")(Bf.watch, "PLAYER_REGEN_ENABLED")
+				assert(Bf.holder._scale == 1.2 and Bf.holder._points.TOPRIGHT and buffs.box._points.TOPRIGHT
+					and sorted == "perm1", "the fight over, it has its size and is back on the dock's left")
+				Bf.module.live = hadLive
+				BT.Dock.Frame, _G.UIParent.GetRight, BT.Scale = hadDock, hadRight, hadScale
+				buffs.box.SetAuraGroupSortMethod = nil
+				Bf.Place()
+			end
 			-- NO BACKGROUND (Josh 2026-11-05: "Maybe we should just remove the
 			-- buff and debuff backgrounds, since we cant really control that in
 			-- combat"): nothing of ours behind a row but the icons
@@ -10066,6 +10217,16 @@ if ok then
 			reader.edit:SetText("oops")
 			reader.edit:GetScript("OnTextChanged")(reader.edit, true)
 			assert(reader.edit:GetText() == "oldest\nmiddle\nnewest", "the words can't be typed over")
+			-- another chat opened meanwhile: its words, not the first one's
+			-- (2026-12-21, review)
+			do
+				local two = { GetNumMessages = function() return 1 end, GetName = function() return "ChatFrame9" end,
+					GetMessageInfo = function() return "whisper" end }
+				R.Open(two)
+				assert(R.selecting and reader.edit:GetText() == "whisper",
+					"the box holds the chat the title names: " .. tostring(reader.edit:GetText()))
+				R.Open(rev)
+			end
 			reader.select:GetScript("OnClick")(reader.select)
 			assert(not R.selecting and reader.msgs:IsShown() and not reader.scroll:IsShown(),
 				"pressed again, it brings the chat back")
@@ -12343,6 +12504,17 @@ if ok then
 			_G.UnitClass = function() return "Mage", "MAGE" end
 			T.Apply()
 			assert(W.RIM[1] == 0.9, "a different class does not overwrite it")
+			-- LEAVING THE BEEBMOD COLOURS KEEPS THE OTHER ONE (2026-12-21, review)
+			do
+				T.Set("preset", "house")
+				local rim, fill = T.Rim(), T.Fill()
+				T.Set("fill", { 0.2, 0.2, 0.2, 0.8 })
+				assert(T.Fill()[1] == 0.2 and T.Rim()[1] == rim[1] and T.Rim()[2] == rim[2],
+					"a background picked leaves the green border")
+				T.Set("preset", "house")
+				T.Set("preset", "custom")
+				assert(T.Rim()[2] == rim[2] and T.Fill()[2] == fill[2], "and Custom starts from both")
+			end
 
 			-- THICKNESS AND RADIUS DRAW. A number nothing reads is not a
 			-- setting, so both are checked on a real panel.
@@ -12387,6 +12559,21 @@ if ok then
 			-- invisible corner boxes were re-shown, leaving a notch at each corner
 			BT.Pill.ShowSurface(h, false)
 			assert(h.roundFill.rows.TOPLEFT[1]._shown == false, "hidden with the surface")
+			-- and a repaint leaves it hidden (2026-12-21, review: a colour change
+			-- drew a switched-off skin's panel over the game's own window)
+			do
+				local hadRim = h.edgeColour
+				BT.Pill.RepaintAll()
+				BT.Pill.Recolour(f, nil, { 0.1, 0.9, 0.2, 1 })
+				assert(h.roundFill.rows.TOPLEFT[1]._shown == false and h.rim[1]._shown == false,
+					"a repaint does not bring a hidden panel back")
+				BT.Pill.ShowSurface(h, true)
+				assert(h.rim[1]._shown ~= false and h.rim[1]._color[2] == 0.9, "shown again, it has the colour it missed")
+				BT.Pill.ShowSurface(h, false)
+				BT.Pill.Panel(f, nil, hadRim)
+				assert(h.rim[1]._shown ~= false, "and a panel asked for again is drawn")
+				BT.Pill.ShowSurface(h, false)
+			end
 			BT.Pill.ShowSurface(h, true)
 			assert(h.roundFill.rows.TOPLEFT[1]._shown ~= false and h.roundEdge.rows.TOPLEFT[1]._shown ~= false,
 				"and shown again with it, fill and edge")
@@ -20131,6 +20318,14 @@ if ok then
 				assert(BT.Tip.Says("show this character"), "and the open hover says the click again")
 				local session = mod.session
 				chip:GetScript("OnMouseUp")(chip, "RightButton")
+				-- letting go of the dock is not a click (2026-12-21, review)
+				do
+					local hadMoved = BT.Dock.JustMoved
+					BT.Dock.JustMoved = function() return true end
+					chip:GetScript("OnMouseUp")(chip, "LeftButton")
+					BT.Dock.JustMoved = hadMoved
+					assert(BT.settings.currencyTotal, "a Shift-drag by the gold cell leaves it as it was")
+				end
 				assert(mod.session == session and BT.settings.currencyTotal and mod.Reset == nil
 					and not BT.Tip.Says("reset session"),
 					"a right-click resets nothing (2026-11-11, audit)")
@@ -20312,6 +20507,11 @@ if ok then
 			list = space.ReagentCells()
 			assert(list[1] and list[1].key == "ammo" and list[1].text == "1400",
 				"a hunter's ammunition, from the ammo slot")
+			-- an empty slot can be counted as 1 (2026-12-21, review)
+			_G.GetInventoryItemCount = function() return 1 end
+			_G.GetInventoryItemTexture = function() return nil end
+			list = space.ReagentCells()
+			assert(list[1] and list[1].key == "ammo" and list[1].text == "0", "no ammunition is 0: " .. tostring(list[1].text))
 
 			_G.UnitClass, _G.GetItemCount, _G.GetItemIcon = wasClass, nil, nil
 			_G.C_Container = nil
@@ -25039,6 +25239,23 @@ if ok then
 			assert(V.open == c.npc, "and the arrow key back")
 			b.page:GetScript("OnKeyDown")(b.page, "LEFT")
 			assert(V.open == V.enemies[12].npc, "round from the first to the last")
+			-- THE KEYS GO BACK TO THE GAME (2026-12-21, review): after an arrow
+			-- the page kept every key until the next one, and a fight that began
+			-- in between left it so
+			do
+				local passes
+				b.page.SetPropagateKeyboardInput = function(_, on) passes = on end
+				local hadAfter, nextFrame = _G.C_Timer.After, {}
+				_G.C_Timer.After = function(_, fn) nextFrame[#nextFrame + 1] = fn end
+				b.page:GetScript("OnKeyDown")(b.page, "RIGHT")
+				assert(passes == false and #nextFrame > 0, "the arrow is the page's own")
+				for _, fn in ipairs(nextFrame) do fn() end
+				assert(passes == true, "and a frame later the keys are the game's again")
+				b.page:GetScript("OnKeyDown")(b.page, "LEFT")
+				b.page:GetScript("OnEvent")(b.page, "PLAYER_REGEN_DISABLED")
+				assert(passes == true, "and as a fight begins")
+				_G.C_Timer.After, b.page.SetPropagateKeyboardInput = hadAfter, nil
+			end
 			b.page:GetScript("OnKeyDown")(b.page, "ESCAPE")
 			assert(V.open == nil and not b.dim:IsShown() and V.IsShown(), "Escape closes the popup, not the window")
 			assert(c.portrait:IsShown() and not c.portrait.covered, "and the grid's portraits come back")

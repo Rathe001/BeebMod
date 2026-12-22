@@ -603,9 +603,22 @@ function V.BuildPage(b)
 	-- change which keys it keeps (in combat), Escape closes both, as before.
 	pcall(page.EnableKeyboard, page, true)
 	pcall(page.SetPropagateKeyboardInput, page, true)
+	-- ONE KEY KEPT, NOT ALL THAT FOLLOW (2026-12-21, review). The page went on
+	-- keeping keys after an arrow until the next one was pressed. A fight that
+	-- began in between left it so, as the client refuses the change in combat,
+	-- and the movement keys went to the page. It gives them back a frame after
+	-- each key, and as a fight begins, while the client still allows it.
+	local function giveBack()
+		pcall(page.SetPropagateKeyboardInput, page, true)
+	end
+	pcall(page.RegisterEvent, page, "PLAYER_REGEN_DISABLED")
+	page:SetScript("OnEvent", giveBack)
 	page:SetScript("OnKeyDown", function(self, key)
 		local ours = key == "ESCAPE" or key == "LEFT" or key == "RIGHT"
 		pcall(self.SetPropagateKeyboardInput, self, not ours)
+		if ours and C_Timer and C_Timer.After then
+			C_Timer.After(0, giveBack)
+		end
 		if key == "ESCAPE" then
 			V.Close()
 		elseif ours then

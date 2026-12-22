@@ -298,6 +298,10 @@ function R.Open(src)
 	f:Show()
 	f:Raise()
 	R.Fill(src)
+	-- opened on another chat with Select text on: that chat's words in the box
+	if R.selecting then
+		R.SetSelecting(true)
+	end
 	return true
 end
 

@@ -82,6 +82,7 @@ B.EDGE = 8 -- from the dock
 B.ROW_H = B.SIZE + B.TEXT_H
 B.STEP = B.SIZE + B.GAP
 B.PERM_MAX = 12
+B.ROOM = 12 -- icons there must be room for on the dock's left
 -- the parts of the buffs' row, from the right
 B.PART = { perm = 1, enchants = 2, timed = 3 }
 -- a duration cap no aura reaches: the client's filter then passes every aura
@@ -216,6 +217,17 @@ function B.Layout(part)
 		layoutIndex = part }
 end
 
+-- which way a row runs: left from its right edge, or right from its left one
+local function flow(c, right)
+	local dir = AnchorUtil and AnchorUtil.FlowDirection
+	if c.SetFlowLayoutAnchorPoint then
+		pcall(c.SetFlowLayoutAnchorPoint, c, right and "TOPLEFT" or "TOPRIGHT")
+	end
+	if dir and c.SetFlowLayoutGrowthDirection then
+		pcall(c.SetFlowLayoutGrowthDirection, c, right and dir.Right or dir.Left, dir.Down)
+	end
+end
+
 -- a row's container: flowing left from its right edge, on one line
 local function trayContainer(parent, lineMax)
 	local ok, c = pcall(CreateFrame, "AuraContainer", nil, parent, "CustomAuraContainerTemplate")
@@ -223,13 +235,7 @@ local function trayContainer(parent, lineMax)
 		return nil
 	end
 	pcall(c.SetEditModePreviewEnabled, c, false)
-	local dir = AnchorUtil and AnchorUtil.FlowDirection
-	if c.SetFlowLayoutAnchorPoint then
-		pcall(c.SetFlowLayoutAnchorPoint, c, "TOPRIGHT")
-	end
-	if dir and c.SetFlowLayoutGrowthDirection then
-		pcall(c.SetFlowLayoutGrowthDirection, c, dir.Left, dir.Down)
-	end
+	flow(c, false)
 	if c.SetFlowLayoutMaximumLineSize then
 		pcall(c.SetFlowLayoutMaximumLineSize, c, lineMax)
 	end
@@ -279,6 +285,50 @@ end
 -- The tray
 -- ---------------------------------------------------------------------------
 
+-- ON THE SIDE WITH ROOM (2026-12-21, review): the tray hung off the dock's
+-- left whatever was there, so with the dock at the screen's left edge every
+-- icon was off the screen. Where the left has no room for B.ROOM icons and the
+-- right has more, the tray goes to the right.
+function B.Right(dock)
+	local num = BT.Pill.Number
+	local l = num(dock.GetLeft and dock:GetLeft(), nil)
+	local edge = num(UIParent.GetRight and UIParent:GetRight(), nil)
+	if not (l and edge) then
+		return false
+	end
+	local r = num(dock.GetRight and dock:GetRight(), nil) or l + num(dock:GetWidth(), 0)
+	local de, pe = num(dock:GetEffectiveScale(), 1), num(UIParent:GetEffectiveScale(), 1)
+	local left, right = l * de, edge * pe - r * de
+	return left < B.ROOM * B.STEP * (BT.Scale and BT.Scale() or 1) * pe and right > left
+end
+
+-- the rows turned to run away from the dock. The permanent ones stay against
+-- it, and read A to Z either way.
+local function turn(right)
+	if B.onRight == right then
+		return
+	end
+	B.onRight = right
+	local corner = right and "TOPLEFT" or "TOPRIGHT"
+	local methods, dirs = _G.AuraContainerSortMethod, _G.AuraContainerSortDirection
+	for _, row in ipairs(B.rows or {}) do
+		local box = row.box
+		if box then
+			flow(box, right)
+			box:ClearAllPoints()
+			box:SetPoint(corner, B.real, corner, 0, row.top)
+			if not row.spec.harmful and box.SetAuraGroupSortMethod and methods and dirs then
+				pcall(box.SetAuraGroupSortMethod, box, "perm", methods.NameOnly or methods.Name,
+					right and dirs.Normal or dirs.Reverse)
+			end
+		end
+	end
+	for _, icon in ipairs(B.fake and B.fake.icons or {}) do
+		icon:ClearAllPoints()
+		icon:SetPoint(corner, B.fake, corner, right and -icon.x or icon.x, icon.y)
+	end
+end
+
 -- beside the dock, or where the dock would be when it is off
 function B.Place()
 	local h = B.holder
@@ -287,13 +337,19 @@ function B.Place()
 	end
 	-- AS BIG AS YOU LIKE (Josh 2026-09-24): the whole tray, scaled - never in a
 	-- fight, where its containers are the client's to keep still
-	if not (InCombatLockdown and InCombatLockdown()) then
+	local dock = BT.Dock and BT.Dock.Frame and BT.Dock.Frame()
+	local beside = dock and dock.IsShown and dock:IsShown()
+	-- asked for in a fight, the size and the side are owed until it ends
+	B.placeAfter = inCombat() and true or nil
+	if not B.placeAfter then
 		-- the one size (UI/Settings.lua)
 		h:SetScale(BT.Scale and BT.Scale() or 1)
+		turn(beside and B.Right(dock) or false)
 	end
 	h:ClearAllPoints()
-	local dock = BT.Dock and BT.Dock.Frame and BT.Dock.Frame()
-	if dock and dock.IsShown and dock:IsShown() then
+	if beside and B.onRight then
+		h:SetPoint("TOPLEFT", dock, "TOPRIGHT", B.EDGE + B.PAD, -B.PAD)
+	elseif beside then
 		h:SetPoint("TOPRIGHT", dock, "TOPLEFT", -(B.EDGE + B.PAD), -B.PAD)
 	else
 		h:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -250, -(B.PAD + 4))
@@ -315,8 +371,7 @@ function B.Build()
 	local real = CreateFrame("Frame", nil, h)
 	real:SetAllPoints(h)
 	B.real = real
-	B.Place()
-	B.rows = {}
+	B.rows, B.onRight = {}, false
 	local methods, dirs = _G.AuraContainerSortMethod, _G.AuraContainerSortDirection
 	local byName = methods and (methods.NameOnly or methods.Name)
 	local byTime = methods and (methods.ExpirationOnly or methods.Expiration)
@@ -350,6 +405,7 @@ function B.Build()
 		B.rows[i] = row
 		B.rows[spec.key] = row
 	end
+	B.Place()
 	B.Update()
 	B.Watch()
 	return h
@@ -473,7 +529,7 @@ function B.Watch()
 		end
 		-- the dock is made after the book is bound, which may be after the
 		-- tray was first placed: placed again as each world is entered
-		if event == "PLAYER_ENTERING_WORLD" then
+		if event == "PLAYER_ENTERING_WORLD" or (event == "PLAYER_REGEN_ENABLED" and B.placeAfter) then
 			B.Place()
 		end
 		B.Update()
@@ -545,8 +601,13 @@ B.PREVIEW = {
 
 local function fakeTimed(parent, a, x, y)
 	local f = A.FakeIcon(parent, B.SIZE)
+	f.x, f.y = x, y
 	f:ClearAllPoints()
-	f:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
+	if B.onRight then
+		f:SetPoint("TOPLEFT", parent, "TOPLEFT", -x, y)
+	else
+		f:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
+	end
 	f.icon:SetTexture(A.SpellIcon(a.spell))
 	f.spell, f.type = a.spell, a.type
 	local c = a.type and A.TYPE_COLOUR[a.type]

@@ -585,7 +585,8 @@ function M.EditModeEnter()
 		return
 	end
 	F.editMode = true
-	M.editModeOut = {}
+	-- (one closed in a fight and opened again before it ended keeps its list)
+	M.editModeOut = M.editModeOut or {}
 	for _, group in ipairs(M.STANDS_FOR) do
 		for _, name in ipairs(group.names) do
 			if F.Unstow(name) then
@@ -599,11 +600,19 @@ end
 -- EDIT MODE CLOSED: the game's put away again, and ours back where it left them
 function M.EditModeExit()
 	M.editModeSeen.exit = M.editModeSeen.exit + 1
-	local was = F.editMode
-	local out = M.editModeOut or {}
-	M.editModeOut = nil
+	-- HEARD TWICE, OWED ONCE (2026-12-21, review): in a fight the second word's
+	-- job took the place of the first's, with nothing on its list, and the
+	-- game's frames stayed up after the fight. What is owed is kept here until
+	-- the job has run.
+	M.editModeOwed = M.editModeOwed or F.editMode
 	F.editMode = false
 	later("editmode-exit", function()
+		-- opened again before the fight ended: its own closing does this
+		if F.editMode then
+			return
+		end
+		local was, out = M.editModeOwed, M.editModeOut or {}
+		M.editModeOwed, M.editModeOut = nil, nil
 		for _, name in ipairs(out) do
 			F.Stow(name)
 		end

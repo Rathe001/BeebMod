@@ -825,6 +825,9 @@ function M.Build()
 		self.hot:Hide()
 	end)
 	head:SetScript("OnClick", function()
+		if BT.Dock.JustMoved() then
+			return
+		end
 		setOpt("collapsed", not opt("collapsed", false))
 		M.Update()
 	end)

@@ -187,6 +187,12 @@ function T.Set(name, value)
 	BT.EnsureBound()
 	BT.settings.theme = BT.settings.theme or {}
 	local s = BT.settings.theme
+	-- LEAVING THE BEEBMOD COLOURS KEEPS THEM (2026-12-21, review): a colour not
+	-- picked yet comes from your class, so picking a background turned the
+	-- green border to the class's as well. Both are written down first.
+	if s.preset == "house" and (name == "fill" or name == "rim" or (name == "preset" and value == "custom")) then
+		s.fill, s.rim = T.Fill(), T.Rim()
+	end
 	if name == "fill" or name == "rim" then
 		s[name] = { value[1], value[2], value[3], value[4] or (name == "rim" and 0.95 or 0.76) }
 		-- picking a colour IS choosing to leave the preset: otherwise the next

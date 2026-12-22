@@ -215,6 +215,10 @@ function M.Reagents()
 			-- was going to SetTexture as a path
 			local ok, t = pcall(GetInventoryItemTexture, "player", AMMO_SLOT)
 			tex = ok and t or nil
+			-- the game can count 1 in an empty slot; no picture is no ammunition
+			if ok and not t then
+				n = 0
+			end
 		end
 		out[1] = { name = "Ammunition", icon = tex or 132382, count = n, always = true }
 		return out

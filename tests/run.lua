@@ -2230,6 +2230,25 @@ do
 	check(#DB.Search(db, { text = "[" }) == 0, "and a pattern character is only a character")
 	check(#DB.Search(db, { surname = "moreweth" }) == 1, "the family filter matches the whole surname")
 
+	-- two packed rows made one: the later sighting's zone (2026-12-21, review)
+	do
+		local two = newdb()
+		local function put(key, zone, last)
+			two.players[key] = P.Pack(two, key, { name = key, realm = "Whitemane", zone = zone, first = last,
+				last = last, seen = 1 })
+			check(type(two.players[key]) == "string", key .. " is packed")
+		end
+		put("Arch", "Duskwood", T)
+		put("Arch Droob", "Westfall", T - 86400)
+		check(DB.Merge(two, "Arch", "Arch Droob").zone == "Duskwood", "the newer zone wins")
+		put("Side", "Westfall", T - 86400)
+		put("Side Kick", "Duskwood", T)
+		check(DB.Merge(two, "Side", "Side Kick").zone == "Duskwood", "and an older one does not replace it")
+		put("Lost", "Westfall", T - 86400)
+		put("Lost Soul", nil, T)
+		check(DB.Merge(two, "Lost", "Lost Soul").zone == "Westfall", "an old zone is better than none")
+	end
+
 	-- a row with a broken GUID is left a table, not guessed at
 	local odd = { name = "Bad Guid", realm = "Whitemane", guid = "Player-1-abc", first = T, last = T, seen = 1 }
 	check(P.Pack(db, "Bad Guid", odd) == nil, "a GUID that would not come back the same stays a table")
