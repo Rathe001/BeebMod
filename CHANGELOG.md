@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.34.1
 
 - **Buffs stay on the screen.** With the dock at the left edge of the
   screen, your buffs and debuffs now sit on its right. Before, they were
