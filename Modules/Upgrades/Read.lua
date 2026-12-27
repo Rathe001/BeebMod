@@ -343,18 +343,7 @@ function Rd.State()
 			s.imbue = Rd.Imbue(data.enchants, UP.DB(), hasMain and num(mainId) or nil, hasOff and num(offId) or nil)
 		end
 	end
-	-- A WEAPON IN THE OFF HAND: its swings as the game shows them, which is
-	-- with the off hand's cut taken. Kept with the attack power they were
-	-- read at, so a change in it can move them (Roles.lua).
-	do
-		local _, _, offLow, offHigh = UnitDamage("player")
-		local _, offSpeed = UnitAttackSpeed("player")
-		local has = OffhandHasWeapon and OffhandHasWeapon()
-		if has and num(offLow) and num(offHigh) and num(offSpeed) and offSpeed > 0 then
-			s.dual = true
-			s.offMin, s.offMax, s.offSpeed, s.offAp = offLow, offHigh, offSpeed * (1 + s.haste / 100), s.attackPower
-		end
-	end
+	Rd.OffHand(s)
 	s.mana = num(UnitPowerMax("player", 0)) or 0
 	if not s.health then
 		return nil
@@ -371,6 +360,25 @@ function Rd.State()
 		end
 	end
 	return s
+end
+
+-- A WEAPON IN THE OFF HAND: its swings as the game shows them, which is
+-- with the off hand's cut taken. Kept with the attack power they were
+-- read at, so a change in it can move them (Roles.lua).
+-- (Josh 2026-12-27, a rogue's knife and mace: each was a gain over the
+-- other, +13.9% and +11.1% DPS. The call was asked for as a global, which
+-- this client does not have, so the off hand always read as empty and any
+-- weapon for it was priced as one more weapon.)
+function Rd.OffHand(s)
+	local _, _, offLow, offHigh = UnitDamage("player")
+	local _, offSpeed = UnitAttackSpeed("player")
+	local has = C_PaperDollInfo and C_PaperDollInfo.OffhandHasWeapon and C_PaperDollInfo.OffhandHasWeapon()
+	if has and num(offLow) and num(offHigh) and num(offSpeed) and offSpeed > 0 then
+		s.dual = true
+		s.offMin, s.offMax, s.offSpeed, s.offAp = offLow, offHigh, offSpeed * (1 + s.haste / 100), s.attackPower
+		local weapon = Rd.Weapon(GetInventoryItemLink("player", 17))
+		s.offProc = weapon and weapon.proc
+	end
 end
 
 -- WHAT IS ON YOUR WEAPONS (Josh 2026-11-18, of what was left: "proceed").

@@ -3,6 +3,28 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Gear tiles count the weapon in your off hand.** They used to treat that
+  hand as empty, so any weapon for it showed as a large gain, even a worse
+  one. The numbers for your main hand and other gear change a little too.
+- **"Chance on hit" damage counts in the off hand.** The gear tiles used to
+  count it in the main hand only.
+- **Item level on players' tooltips.** It is under their talents.
+  It shows a moment after you point at a player on your side within
+  inspect range, out of combat. The game doesn't let addons inspect the
+  other side.
+- **Time to your next PvP rank.** The PvP line in the dock shows it after
+  three battlegrounds that gave rank points, such as "5h 20m to rank 3".
+  The rate comes from your last few hours of battlegrounds and queues.
+  Points from quests count towards the rank but not the rate. Your points
+  are in the tooltip. At the highest rank the game allows this week, the
+  tooltip says so.
+- **Smaller text for battleground objectives.** Long tower names in Alterac
+  Valley no longer run into the countdown beside them.
+- **A shorter PvP tooltip.** Under Battlegrounds it shows wins and losses for
+  the level bracket you are in, not for every bracket you have played.
+
 ## 1.34.1
 
 - **Buffs stay on the screen.** With the dock at the left edge of the

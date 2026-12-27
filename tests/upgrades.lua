@@ -1513,6 +1513,65 @@ do
 	check("a two-hander goes in the main hand whatever is worn", #Rd.Slots("INVTYPE_2HWEAPON", "INVTYPE_WEAPON") == 1)
 	check("a ring still has two", #Rd.Slots("INVTYPE_FINGER", nil) == 2)
 	check("what is not gear has none", Rd.Slots("INVTYPE_BAG", nil) == nil and Rd.Slots(nil, nil) == nil)
+
+	-- THE OFF HAND WORN NOW IS READ (Josh 2026-12-27: a knife was +13.9% DPS
+	-- over the mace in his off hand, and the mace +11.1% over the knife).
+	-- The numbers are his character sheet's, level 25.
+	local keep = { doll = rawget(_G, "C_PaperDollInfo"), damage = rawget(_G, "UnitDamage"), speed = rawget(_G, "UnitAttackSpeed") }
+	local held = true
+	local hadLink, hadWeapon = rawget(_G, "GetInventoryItemLink"), Rd.Weapon
+	local spike = { min = 17, max = 33, speed = 1.8, proc = { damage = 30, magic = true, perMinute = 2 } }
+	local worn17 = nil
+	_G.GetInventoryItemLink = function(_, slot) return slot == 17 and "off hand" or nil end
+	Rd.Weapon = function(link) return link == "off hand" and worn17 or nil end
+	local none = { abilities = {}, heals = {}, seals = {}, at = {}, energy = true }
+	_G.C_PaperDollInfo = { OffhandHasWeapon = function() return held end }
+	local function sheet(ap, low, high, offLow, offHigh, offSpeed)
+		_G.UnitDamage = function() return low, high, offLow, offHigh end
+		_G.UnitAttackSpeed = function() return 1.8, offSpeed end
+		local s = { level = 25, attackPower = ap, damageMin = low, damageMax = high, weaponSpeed = 1.8, haste = 0, crit = 10,
+			hit = 0, strength = 50, agility = 80, stamina = 55, intellect = 30, spirit = 34, armor = 600, health = 1100, mana = 0,
+			manaPer5 = 0, healing = 0, spellCrit = 0, spellDamage = { [2] = 0, [3] = 0, [4] = 0, [5] = 0, [6] = 0, [7] = 0 } }
+		Rd.OffHand(s)
+		return s
+	end
+	local mace = sheet(320, 58.1, 74.1, 42.9, 53.4, 2.7)
+	local knife = sheet(323, 58.5, 74.5, 26.0, 32.5, 1.6)
+	check("the weapon in the off hand is read", mace.dual == true and mace.offMin == 42.9 and mace.offSpeed == 2.7)
+	local perAp = { attackPowerPer = { strength = 1 } }
+	local strength = { ITEM_MOD_STRENGTH_SHORT = 3 }
+	local toKnife = M.Swap(mace, perAp, nil, strength)
+	R.OffHand(toKnife, { min = 15, max = 28, speed = 1.6 })
+	local toMace = M.Swap(knife, perAp, strength, nil)
+	R.OffHand(toMace, { min = 24, max = 45, speed = 2.7 })
+	check("the knife swings as his sheet has it once worn", math.abs(toKnife.offMin - 26.0) < 0.1 and math.abs(toKnife.offMax - 32.5) < 0.1)
+	check("and the mace", math.abs(toMace.offMin - 42.9) < 0.1 and math.abs(toMace.offMax - 53.4) < 0.1)
+	local there = R.Damage(toKnife, none, { long = true }) / R.Damage(mace, none, { long = true })
+	local back = R.Damage(toMace, none, { long = true }) / R.Damage(knife, none, { long = true })
+	print(("     mace to knife %+.2f%%, knife to mace %+.2f%%"):format((there - 1) * 100, (back - 1) * 100))
+	check("a swap and the swap back cancel out", math.abs(there * back - 1) < 0.002)
+	-- A CHANCE ON HIT COUNTS IN THE OFF HAND TOO (Josh, the same day)
+	local function dps(s) return R.Damage(s, none, { long = true }) end
+	local plain = { min = 17, max = 33, speed = 1.8 }
+	local withProc, without = M.Swap(knife, perAp), M.Swap(knife, perAp)
+	R.OffHand(withProc, spike)
+	R.OffHand(without, plain)
+	near("30 poison damage twice a minute, in the off hand", dps(withProc) - dps(without), 1)
+	R.OffHand(withProc, plain)
+	near("a plain weapon in its place takes it away", dps(withProc), dps(without))
+	R.OffHand(withProc, spike)
+	R.OffHand(withProc, false)
+	check("and so does an empty hand", withProc.offProc == nil)
+	worn17 = spike
+	local wearing = sheet(320, 58.1, 74.1, 29.1, 37.1, 1.8)
+	check("the one worn in the off hand now is read", wearing.offProc == spike.proc)
+	R.OffHand(wearing, plain)
+	check("and lost when it comes off", wearing.offProc == nil)
+	worn17 = nil
+	held = false
+	check("an empty off hand has no swings", sheet(320, 58.1, 74.1, 0, 0, nil).dual ~= true)
+	_G.C_PaperDollInfo, _G.UnitDamage, _G.UnitAttackSpeed = keep.doll, keep.damage, keep.speed
+	_G.GetInventoryItemLink, Rd.Weapon = hadLink, hadWeapon
 end
 
 print("an item's other effects")

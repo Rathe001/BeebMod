@@ -182,7 +182,8 @@ M.WINDOW = 3600
 M.MIN_GAINS = 3
 M.MIN_TIME = 120
 -- however quick the gains, a list no longer than this
-local KEEP = 400
+M.KEEP = 400
+M.FIELD = "xp"
 
 -- this character's gains, oldest first: { { t = when, xp = how much } }
 function M.PaceList()
@@ -195,52 +196,17 @@ function M.PaceList()
 	return BT.settings.xpPace[who]
 end
 
--- the time between gain i - 1 and gain i, as it counts
-local function counts(list, i)
-	return math.min(math.max((list[i].t or 0) - (list[i - 1].t or 0), 0), M.BREAK)
-end
-
--- a gain, and the list cut back to the window (with the gain it starts from)
+-- a gain (the sums are in Core/Session.lua, shared with PvP)
 function M.Note(xp, now)
 	local list = M.PaceList()
-	if not list then
-		return
-	end
-	list[#list + 1] = { t = now, xp = xp }
-	local counted, first = 0, 1
-	for i = #list, 2, -1 do
-		counted = counted + counts(list, i)
-		if counted >= M.WINDOW then
-			first = i - 1
-			break
-		end
-	end
-	first = math.max(first, #list - KEEP + 1)
-	if first > 1 then
-		for _ = 1, first - 1 do
-			table.remove(list, 1)
-		end
+	if list then
+		BT.Session.PaceAdd(list, xp, now, M)
 	end
 end
 
 -- experience an hour over the last M.WINDOW of counted time, or nil
 function M.Pace(list)
-	list = list or M.PaceList()
-	if not list or #list < M.MIN_GAINS then
-		return nil
-	end
-	local counted, gained = 0, 0
-	for i = #list, 2, -1 do
-		counted = counted + counts(list, i)
-		gained = gained + (list[i].xp or 0)
-		if counted >= M.WINDOW then
-			break
-		end
-	end
-	if counted < M.MIN_TIME then
-		return nil
-	end
-	return gained * 3600 / counted
+	return BT.Session.PaceRate(list or M.PaceList(), M)
 end
 
 -- experience per hour at your pace, or nil while there is too little to go on
@@ -250,10 +216,7 @@ end
 
 -- seconds to the next level at that pace, or nil if there is no pace yet
 function M.ToLevel(cur, max, rate)
-	if not rate or rate <= 0 then
-		return nil
-	end
-	return math.max(0, max - cur) * 3600 / rate
+	return BT.Session.TimeFor(max - cur, rate)
 end
 
 local duration = BT.Session.Duration

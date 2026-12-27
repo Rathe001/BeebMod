@@ -468,17 +468,17 @@ R.ENERGY = 10
 R.ENERGY_GLOBAL = 1
 R.DUAL_MISS = 19
 R.OFF_HAND = 0.5
--- A state's off hand set to a weapon ({ min, max, speed }, as its tooltip
--- says), or to none (false)
+-- A state's off hand set to a weapon ({ min, max, speed, proc }, as its
+-- tooltip says), or to none (false)
 function R.OffHand(s, weapon)
 	if not weapon then
-		s.dual, s.offMin, s.offMax, s.offSpeed, s.offAp = false, nil, nil, nil, nil
+		s.dual, s.offMin, s.offMax, s.offSpeed, s.offAp, s.offProc = false, nil, nil, nil, nil, nil
 		return
 	end
 	local power = s.attackPower / 14 * weapon.speed
 	s.dual = true
 	s.offMin, s.offMax = (weapon.min + power) * R.OFF_HAND, (weapon.max + power) * R.OFF_HAND
-	s.offSpeed, s.offAp = weapon.speed, s.attackPower
+	s.offSpeed, s.offAp, s.offProc = weapon.speed, s.attackPower, weapon.proc
 end
 -- (a tank's stance: every point of threat counts this much. It moves no
 -- comparison; it is here so the number is the game's.)
@@ -697,6 +697,12 @@ local function abilities(s, kit, how, seconds)
 			+ (s.attackPower - (s.offAp or s.attackPower)) / 14 * s.offSpeed * R.OFF_HAND
 		offSwings = swingHit / (s.offSpeed / (1 + s.haste / 100))
 		white = white + math.max(0, off) * (1 + R.MELEE_CRIT * crit) * through * offSwings
+		-- its chance on hit, whole and as often as the main hand's: the off
+		-- hand's half is taken from a swing, not from what a swing sets off
+		-- (Josh 2026-12-27: "Chance on hit should affect offhand as well")
+		if s.offProc then
+			white = white + s.offProc.damage * s.offProc.perMinute / 60 * (s.offProc.magic and 1 or through)
+		end
 	end
 	if s.proc then
 		white = white + s.proc.damage * s.proc.perMinute / 60 * (s.proc.magic and 1 or through)

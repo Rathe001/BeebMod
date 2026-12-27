@@ -98,6 +98,61 @@ function S.Rate(amount, since, now)
 	return (amount or 0) * 3600 / secs
 end
 
+-- A PACE FROM ONE GAIN TO THE NEXT, not from the login (Josh 2026-09-28, of
+-- Experience; Modules/XP/XP.lua says why). It lived there until PvP's rank
+-- points wanted the same sum (2026-12-26). `list` is the gains, oldest first,
+-- { t = when, [rules.FIELD] = how much }. `rules` is the module's own:
+-- BREAK, the most a gap counts as; WINDOW, how much counted time is kept;
+-- MIN_GAINS and MIN_TIME, how much there must be before there is a pace;
+-- KEEP, the longest the list gets.
+local function counts(list, i, rules)
+	return math.min(math.max((list[i].t or 0) - (list[i - 1].t or 0), 0), rules.BREAK)
+end
+
+-- a gain, and the list cut back to the window (with the gain it starts from)
+function S.PaceAdd(list, amount, now, rules)
+	list[#list + 1] = { t = now, [rules.FIELD] = amount }
+	local counted, first = 0, 1
+	for i = #list, 2, -1 do
+		counted = counted + counts(list, i, rules)
+		if counted >= rules.WINDOW then
+			first = i - 1
+			break
+		end
+	end
+	first = math.max(first, #list - rules.KEEP + 1)
+	for _ = 1, first - 1 do
+		table.remove(list, 1)
+	end
+end
+
+-- so much an hour over the last WINDOW of counted time, or nil
+function S.PaceRate(list, rules)
+	if not list or #list < rules.MIN_GAINS then
+		return nil
+	end
+	local counted, gained = 0, 0
+	for i = #list, 2, -1 do
+		counted = counted + counts(list, i, rules)
+		gained = gained + (list[i][rules.FIELD] or 0)
+		if counted >= rules.WINDOW then
+			break
+		end
+	end
+	if counted < rules.MIN_TIME then
+		return nil
+	end
+	return gained * 3600 / counted
+end
+
+-- seconds until `left` more at `rate` an hour, or nil if there is no pace yet
+function S.TimeFor(left, rate)
+	if not rate or rate <= 0 then
+		return nil
+	end
+	return math.max(0, left) * 3600 / rate
+end
+
 -- "<1m", "25m", "2h 05m"
 function S.Duration(secs)
 	local mins = math.floor((secs or 0) / 60 + 0.5)

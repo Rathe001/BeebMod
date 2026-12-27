@@ -110,7 +110,12 @@ local INK = BT.TEXT.ink
 local MUTED = { 0.42, 0.48, 0.45 }
 local DIM = { 0.58, 0.65, 0.62 }
 local LEFT, RIGHT = 8, 6
-local HEAD, SCORE, WINS, ROW, FOOT = 20, 16, 14, 13, 6
+-- A POINT SMALLER THAN THE CARD UNDER IT (Josh 2026-12-23: "Especially for
+-- towers in AV, the text is too large and overlaps"). At 11 points "Dun Baldar
+-- North Bunker" beside "Alliance in 4:44" was as wide as the dock. The name
+-- also stops short of what is said beside it (row), whatever its length.
+local HEAD, SCORE, WINS, ROW, FOOT = 20, 15, 13, 12, 6
+local SCORE_SIZE, WINS_SIZE, ROW_SIZE, GAP = 11, 9, 10, 6
 
 local function secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
@@ -571,13 +576,13 @@ function O.Build(parent)
 	O.head:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, -6)
 	O.clock = words(f, "text", 10, MUTED, true)
 	O.clock:SetPoint("TOPRIGHT", f, "TOPRIGHT", -RIGHT, -6)
-	O.alliance = words(f, "name", 12, INK)
+	O.alliance = words(f, "name", SCORE_SIZE, INK)
 	O.alliance:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, -HEAD)
-	O.horde = words(f, "name", 12, INK, true)
+	O.horde = words(f, "name", SCORE_SIZE, INK, true)
 	O.horde:SetPoint("TOPRIGHT", f, "TOPRIGHT", -RIGHT, -HEAD)
-	O.wins = words(f, "text", 10, DIM)
+	O.wins = words(f, "text", WINS_SIZE, DIM)
 	O.wins:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, -(HEAD + SCORE))
-	O.final = words(f, "text", 10, DIM, true)
+	O.final = words(f, "text", WINS_SIZE, DIM, true)
 	O.final:SetPoint("TOPRIGHT", f, "TOPRIGHT", -RIGHT, -(HEAD + SCORE))
 	O.rows = {}
 	-- a line between the objectives and the teams under them
@@ -602,7 +607,7 @@ local function row(i, top)
 	local r = O.rows[i]
 	local f = O.frame
 	if not r then
-		r = { name = words(f, "text", 11, INK), state = words(f, "text", 11, INK, true) }
+		r = { name = words(f, "text", ROW_SIZE, INK), state = words(f, "text", ROW_SIZE, INK, true) }
 		O.rows[i] = r
 	end
 	local y = -(top + (i - 1) * ROW)
@@ -612,6 +617,7 @@ local function row(i, top)
 		r.name:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, y)
 		r.state:ClearAllPoints()
 		r.state:SetPoint("TOPRIGHT", f, "TOPRIGHT", -RIGHT, y)
+		r.name:SetPoint("TOPRIGHT", r.state, "TOPLEFT", -GAP, 0)
 	end
 	return r
 end

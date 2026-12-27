@@ -209,6 +209,13 @@ local function plainNumber(v)
 	return v
 end
 
+local function plainOf(v)
+	if issecretvalue and issecretvalue(v) then
+		return nil
+	end
+	return v
+end
+
 -- THE CLIENT'S OWN CALL FIRST (2026-10-17, audit). The tab fills its labels
 -- from C_MajorFactions.GetMajorFactionProgressionInfo: rank points are a
 -- faction of their own (PVP_RANK_POINTS_FACTION_ID, 2800, a local in the
@@ -241,6 +248,8 @@ function M.FromCall()
 		number = n,
 		points = plainNumber(info.renownReputationEarned) or 0,
 		cap = plainNumber(info.renownLevelThreshold) or 0,
+		-- the highest rank the game allows this week; 0 for no such limit
+		weekCap = plainNumber(info.currentWeekProgressiveMaxLevel) or 0,
 	}
 end
 
@@ -288,7 +297,103 @@ function M.TakeTab()
 	end
 	t.at = BT.Util.Now and BT.Util.Now() or 0
 	all[who] = t
+	M.NotePoints(t, t.at)
 	return true
+end
+
+-- TIME TO THE NEXT RANK (Josh 2026-12-26: "Possible to add a \"time to next
+-- rank\" similar to what we have to level?"). The same sum as Experience's
+-- (Core/Session.lua), with rules of its own, because rank points come in a
+-- lump at the end of a match and a win gives far more than a loss:
+--
+--   a gap counts for up to half an hour, a queue and a match. Experience's
+--   five minutes would make every match look five minutes long.
+--   the last six hours of that, so one win or one loss moves it little.
+--   points that land within a minute of each other are one match's.
+--
+-- ONLY POINTS FROM A BATTLEGROUND make the pace. A weekly quest gives 500 at
+-- a stroke and can't be done again that week; counted, it would halve the
+-- time for the next few hours. Its points still count towards the rank. What
+-- the game says as points change is only the new total, so where you are says
+-- which they were: in a battleground, or out of one for less than M.AFTER.
+M.BREAK = 1800
+M.WINDOW = 6 * 3600
+M.MIN_GAINS = 3
+M.MIN_TIME = 120
+M.KEEP = 100
+M.FIELD = "points"
+M.SAME_MATCH = 60
+M.AFTER = 180
+
+-- this character's: { number, points, cap } as last read, inAt when last in
+-- a battleground, and the gains in `list`
+function M.PaceBook()
+	if not BT.settings then
+		return nil
+	end
+	BT.settings.pvpPace = BT.settings.pvpPace or {}
+	local all = BT.settings.pvpPace
+	local mine, who = BT.Session.Mine(all)
+	if type(mine) ~= "table" then
+		mine = {}
+		all[who] = mine
+	end
+	mine.list = mine.list or {}
+	return mine
+end
+
+-- the points between two readings: a rank gained is what was left of the old
+-- one and what there is of the new. Nil where they don't say: no reading
+-- before, a rank lost (a new season) or two ranks at once.
+function M.PointsGained(was, now)
+	if not (was.number and was.points and was.cap) then
+		return nil
+	end
+	if now.number == was.number then
+		return now.points - was.points
+	elseif now.number == was.number + 1 then
+		return math.max(0, was.cap - was.points) + now.points
+	end
+	return nil
+end
+
+function M.NotePoints(t, now)
+	local book = M.PaceBook()
+	-- no points to the next rank: rank 14, or a reading made too early
+	if not book or (t.cap or 0) <= 0 then
+		return
+	end
+	local _, kind = ask("GetInstanceInfo")
+	if plainOf(kind) == "pvp" then
+		book.inAt = now
+	end
+	local gained = not M.missed and M.PointsGained(book, t) or 0
+	M.missed = nil
+	book.number, book.points, book.cap, book.at = t.number, t.points, t.cap, now
+	if gained <= 0 or now - (book.inAt or -math.huge) > M.AFTER then
+		return
+	end
+	local last = book.list[#book.list]
+	if last and now - (last.t or 0) <= M.SAME_MATCH then
+		last.points = (last.points or 0) + gained
+	else
+		BT.Session.PaceAdd(book.list, gained, now, M)
+	end
+end
+
+-- whether this week's limit keeps you from the next rank
+function M.Capped(p)
+	return (p.weekCap or 0) > 0 and p.number >= p.weekCap
+end
+
+-- seconds of battlegrounds to the next rank, or nil: too few matches yet, no
+-- next rank, or not this week
+function M.ToRank(p)
+	if not (p.fromTab and p.nextName and p.cap > 0) or M.Capped(p) then
+		return nil
+	end
+	local book = M.PaceBook()
+	return BT.Session.TimeFor(p.cap - p.points, BT.Session.PaceRate(book and book.list, M))
 end
 
 -- The game writes the tab's labels whenever your rank or points change
@@ -398,7 +503,7 @@ function M.Read()
 	-- Civilian, and anything else the ranks do not name, is no rank yet
 	p.name = p.number > 0 and (M.RankName(p.number) or t.name) or nil
 	p.title = p.name or t.name
-	p.points, p.cap = t.points or 0, t.cap or 0
+	p.points, p.cap, p.weekCap = t.points or 0, t.cap or 0, t.weekCap
 	p.nextName = M.NextName(p.number)
 	p.progress = p.cap > 0 and math.max(0, math.min(1, p.points / p.cap)) or 0
 	return p
@@ -415,13 +520,6 @@ end
 -- anything else nobody), and GetBattlefieldArenaFaction the side you fought
 -- on. Kept for the character, under the battleground's name as the game has
 -- it. Matches from before this was built are not in it.
-local function plainOf(v)
-	if issecretvalue and issecretvalue(v) then
-		return nil
-	end
-	return v
-end
-
 -- this character's counts: { [battleground] = { won, lost, draw } }
 function M.Matches()
 	if not BT.settings then
@@ -585,6 +683,20 @@ function M.BracketRows(total)
 		end
 	end
 	return rows
+end
+
+-- THE ONE THE TOOLTIP SHOWS (Josh 2026-12-23, of a row for every bracket:
+-- "Maybe only show the current bracket... this is pretty spammy"): the
+-- bracket your level is in, nil before its first match. The others are still
+-- counted.
+function M.BracketNow(total)
+	local lo = M.BracketOf(plainOf((ask("UnitLevel", "player"))))
+	for _, row in ipairs(M.BracketRows(total)) do
+		if lo and row.lo == lo then
+			return row
+		end
+	end
+	return nil
 end
 
 -- the match you are in has ended: counted once, in a battleground only
@@ -962,7 +1074,7 @@ function M.AskRank(unit, opts)
 	if not pcall(_G.NotifyInspect, unit) then
 		return false
 	end
-	M.asking = { guid = guid, at = now }
+	M.asking = { guid = guid, at = now, unit = unit }
 	M.asked[guid], M.askAt = now, now
 	said.sent = said.sent + 1
 	return true
@@ -1052,6 +1164,56 @@ function M.SpecFor(unit)
 	end
 	local guid = plainOf((ask("UnitGUID", unit)))
 	return type(guid) == "string" and M.specs[guid] or nil
+end
+
+-- AND THEIR ITEM LEVEL (Josh 2026-12-26: "Can we add ilvl to the tooltips of
+-- level 60 players?"). The same answer has their gear, and the game's own
+-- average of it is C_PaperDollInfo.GetInspectItemLevel, which Teams has read
+-- for teammates since November (197 of them at level 60, 45 to 64). It wants
+-- a unit and not a GUID, so it is read through whichever unit is still them
+-- when the answer comes. [guid] = item level, for this session only: gear
+-- changes.
+M.gear = {}
+
+-- the asked player's item level kept; whether it is news, and whether a unit
+-- was still them
+function M.ReadGear(a)
+	local unit
+	for _, u in ipairs({ a.unit or "mouseover", "mouseover", "target", "focus" }) do
+		if plainOf((ask("UnitGUID", u))) == a.guid then
+			unit = u
+			break
+		end
+	end
+	local paper = _G.C_PaperDollInfo
+	if not unit then
+		return false, false
+	elseif not (type(paper) == "table" and type(paper.GetInspectItemLevel) == "function") then
+		return false, true
+	end
+	local ok, v = pcall(paper.GetInspectItemLevel, unit)
+	v = ok and plainNumber(v) or nil
+	if not v or v <= 0 then
+		return false, true
+	end
+	local news = M.gear[a.guid] ~= v
+	M.gear[a.guid] = v
+	return news, true
+end
+
+-- a unit's item level as last heard; your own as the character sheet has it,
+-- which is the same count
+function M.GearFor(unit)
+	if type(unit) ~= "string" then
+		return nil
+	end
+	if plainOf((ask("UnitIsUnit", unit, "player"))) == true then
+		local _, worn = ask("GetAverageItemLevel")
+		worn = plainNumber(worn)
+		return worn and worn > 0 and worn or nil
+	end
+	local guid = plainOf((ask("UnitGUID", unit)))
+	return type(guid) == "string" and M.gear[guid] or nil
 end
 
 -- their tooltip, still up, written again with what was heard
@@ -1148,7 +1310,12 @@ function M.Ready(guid)
 	M.specs[a.guid] = spec
 	local said = M.askSaid
 	said.specs = (said.specs or 0) + (spec and 1 or 0)
-	if spec and not (had and had.name == spec.name) then
+	local newGear, there = M.ReadGear(a)
+	-- the pointer had left them: asked again the next time, not in half an hour
+	if not there then
+		M.asked[a.guid] = nil
+	end
+	if newGear or (spec and not (had and had.name == spec.name)) then
 		retip(a.guid)
 	end
 	-- a teammate's item level, read before the game is told it may forget
@@ -1214,8 +1381,9 @@ end
 -- The line and the bar
 -- ---------------------------------------------------------------------------
 
--- the rank on the left; on the right, rank points where the game has them,
--- and this week's honor where it has that
+-- the rank on the left; on the right, the time to the next rank, as
+-- Experience has it to the next level (M.ToRank). Until there is one, rank
+-- points where the game has them, and this week's honor where it has that
 function M.Lines(p)
 	-- A TITLE FIRST (Josh 2026-09-29), as the Expedition's line has, and no
 	-- count after it: "PvP · Sergeant", or "PvP · Civilian" before the first
@@ -1227,7 +1395,10 @@ function M.Lines(p)
 		left = ("PvP %s"):format(WORDS:format("· " .. (p.title or "no rank yet")))
 	end
 	local right = ""
-	if p.fromTab then
+	local secs = M.ToRank(p)
+	if secs then
+		right = ("%s %s"):format(BT.Session.Duration(secs), WORDS:format(("to rank %d"):format(p.number + 1)))
+	elseif p.fromTab then
 		right = ("%s / %s %s"):format(big(p.points), big(p.cap), WORDS:format("pts"))
 	elseif p.week and (p.week.honor or 0) > 0 then
 		right = ("%s %s"):format(big(p.week.honor), WORDS:format("honor"))
@@ -1307,6 +1478,10 @@ function M.Tip()
 			t:Bar(p.progress, c)
 			if p.nextName then
 				t:Scale(("Next rank: %s"):format(p.nextName))
+				-- the game keeps everyone to a rank that rises each week
+				if M.Capped(p) then
+					t:Note(("Rank %d is the highest you can reach this week."):format(p.weekCap))
+				end
 			end
 		elseif p.nextName then
 			t:Headline(math.floor(p.progress * 100) .. "%", ("to %s"):format(p.nextName))
@@ -1345,9 +1520,10 @@ function M.Tip()
 			for _, row in ipairs(rows) do
 				t:ListRow(row.name, M.MatchWords(row))
 			end
-			-- by bracket, where "All" was (Josh 2026-11-26)
-			for _, row in ipairs(M.BracketRows(total)) do
-				t:ListRow(row.name, M.MatchWords(row))
+			-- then the bracket you are in, where "All" was (Josh 2026-11-26)
+			local now = M.BracketNow(total)
+			if now then
+				t:ListRow(("Level %s"):format(now.name), M.MatchWords(now))
 			end
 		end
 		if p.fromTab then
@@ -1485,6 +1661,8 @@ function M:OnBind()
 end
 
 function M:OnDisable()
+	-- points gained while this is off are not one match's (M.NotePoints)
+	M.missed = true
 	M.Show(false)
 end
 

@@ -18964,11 +18964,46 @@ if ok then
 							end,
 						}
 						assert(not pvp.Ready("Player-1-0000CCCC"), "word of somebody else's talents is not ours")
+						-- THEIR ITEM LEVEL, with the same answer (Josh 2026-12-26)
+						local hadPaper, hadMean = _G.C_PaperDollInfo, rawget(_G, "GetAverageItemLevel")
+						local gear = 58.7
+						_G.C_PaperDollInfo = { GetInspectItemLevel = function(u) return u == "target" and gear or 0 end }
+						rawset(_G, "GetAverageItemLevel", function() return 66, 63.4, 63.4 end)
+						pvp.gear = {}
 						local mine, spec = pvp.Ready("Player-1-0000BBBB")
 						assert(mine and spec.name == "Retribution" and table.concat(spec.spent, "/") == "5/8/25",
 							"the tree with the most points, and each tree's points in order")
 						assert(pvp.asking == nil and cleared == 1, "both answers in: the game told it may forget them")
 						assert(pvp.SpecFor("target").name == "Retribution", "kept for their tooltip")
+						do
+							local words = tips.GearLine("target")
+							assert(words and words:find("|t 58 ", 1, true) and words:find("ilvl", 1, true), "their item level: " .. tostring(words))
+							assert(tips.GearLine("nameplate2") == nil, "nothing heard of a player, no line")
+							local hadLevel = _G.UnitLevel
+							_G.UnitLevel = function() return 12 end
+							assert(tips.GearLine("target") == words, "at any level")
+							_G.UnitLevel = hadLevel
+							assert(tips.GearLine("player"):find("|t 63 ", 1, true), "your own, of what you wear")
+							-- the pointer gone before the answer: read through another unit
+							-- that is them, or asked again on the next hover
+							local who = "Player-1-0000BBBB"
+							gear = 60
+							assert(pvp.ReadGear({ guid = who, unit = "mouseover" }) and pvp.gear[who] == 60, "read through the target")
+							assert(not pvp.ReadGear({ guid = who, unit = "target" }), "the same again is no news")
+							gear = 0
+							local news, there = pvp.ReadGear({ guid = who, unit = "target" })
+							assert(not news and there and pvp.gear[who] == 60, "no number from the game: the last one stays")
+							local keep = { pvp.asking, pvp.asked, _G.UnitGUID, cleared }
+							pvp.asked = { [who] = now }
+							pvp.asking = { guid = who, at = now, unit = "mouseover" }
+							_G.UnitGUID = function() return nil end
+							pvp.Ready(who)
+							assert(pvp.asked[who] == nil, "nobody there is them any more: asked again next time")
+							pvp.asking, pvp.asked, _G.UnitGUID, cleared = keep[1], keep[2], keep[3], keep[4]
+							_G.C_PaperDollInfo = hadPaper
+							rawset(_G, "GetAverageItemLevel", hadMean)
+							pvp.gear = {}
+						end
 						-- and their tooltip, still up, is drawn again a frame later
 						do
 							local T = BT.UnitTip
@@ -20034,6 +20069,26 @@ if ok then
 					_, all = mod.MatchRows()
 					rows = mod.BracketRows(all)
 					assert(#rows == 3 and rows[1].won == 1 and rows[2].won == 2, "moved once: a later match goes where it was played")
+					-- the tooltip shows your own bracket alone (Josh 2026-12-23:
+					-- "Maybe only show the current bracket"), none before its first match
+					do
+						local function hover()
+							mod.Tip()
+							local words = table.concat(BT.Tip.Texts(), " | ")
+							BT.Tip.Hide()
+							return words
+						end
+						local words = hover()
+						assert(words:find("Level 40-49", 1, true) and words:find("2 won · 0 lost · 100%", 1, true)
+							and not words:find("30-39", 1, true) and not words:find("Level 60", 1, true),
+							"your bracket and no other: " .. words)
+						level = 60
+						assert(hover():find("Level 60", 1, true), "60 by itself")
+						level = 55
+						words = hover()
+						assert(words:find("Warsong Gulch", 1, true) and not words:find("Level ", 1, true),
+							"no match in your bracket, no row: " .. words)
+					end
 					assert(mod.BracketOf(19) == 10 and mod.BracketOf(20) == 20 and mod.BracketOf(nil) == nil, "ten levels a bracket")
 					BT.settings.pvpMatches, BT.settings.pvpBrackets = nil, nil
 					mod.counted = nil
@@ -20127,6 +20182,100 @@ if ok then
 			mod.Update()
 			assert(mod.Read().number == 3, "a secret rank from the call, so the label's: " .. tostring(mod.Read().number))
 			_G.issecretvalue = hadSecret
+			-- TIME TO THE NEXT RANK (Josh 2026-12-26), as Experience has to a level
+			do
+				local hadPlace, hadNow, hadPace = _G.GetInstanceInfo, BT.Util.Now, BT.settings.pvpPace
+				local clock, kind = 5000000, "none"
+				local rank, points, cap, week = 2, 295, 1050, 0
+				_G.GetInstanceInfo = function() return "Somewhere", kind end
+				BT.Util.Now = function() return clock end
+				_G.C_MajorFactions = { GetMajorFactionProgressionInfo = function()
+					return { renownLevel = rank, renownReputationEarned = points, renownLevelThreshold = cap,
+						maxLevel = 14, currentWeekProgressiveMaxLevel = week }
+				end }
+				BT.settings.pvpPace = nil
+				local function gains() return mod.PaceBook().list end
+				local function says()
+					mod.Update()
+					local _, words = mod.Lines(mod.Read())
+					return words
+				end
+				local function hover()
+					mod.Tip()
+					local words = table.concat(BT.Tip.Texts(), " | ")
+					BT.Tip.Hide()
+					return words
+				end
+				-- a match: in, the points at its end, out again
+				local function match(gain, mins)
+					kind = "pvp"
+					mod.Update()
+					clock = clock + mins * 60
+					points = points + gain
+					mod.Update()
+					kind = "none"
+				end
+				assert(says():find("295 / 1,050", 1, true) and #gains() == 0, "the first reading is no gain")
+				points = points + 5
+				assert(#(says() and gains()) == 0, "points out in the world are not a battleground's")
+				match(35, 10)
+				match(150, 20)
+				assert(says():find("485 / 1,050", 1, true), "two matches: still the points: " .. says())
+				match(35, 20)
+				-- 185 points in the 40 minutes after the first: 277.5 an hour, 530 to go
+				local words = says()
+				assert(#gains() == 3 and words:find("^1h 55m") and words:find("to rank 3", 1, true) and not words:find("pts", 1, true),
+					"three matches: the time to the next rank: " .. words)
+				-- a second lump a moment later is the same match's
+				clock = clock + 5
+				points = points + 10
+				mod.Update()
+				assert(#gains() == 3 and gains()[3].points == 45, "a bonus right after is one gain with it")
+				-- a weekly quest: nearer the rank, the same rate
+				clock = clock + 600
+				local rate = BT.Session.PaceRate(gains(), mod)
+				points = points + 500
+				words = says()
+				assert(#gains() == 3 and BT.Session.PaceRate(gains(), mod) == rate and words:find("^4m "),
+					"a quest's points count to the rank and not the rate: " .. words)
+				-- a night away counts as half an hour
+				clock = clock + 9 * 3600
+				match(10, 10)
+				assert(mod.PaceBook().list[4].points == 10 and math.abs(BT.Session.PaceRate(gains(), mod)
+					- (150 + 45 + 10) * 3600 / (2400 + mod.BREAK)) < 0.01, "a night away is a gap of half an hour")
+				-- a rank gained in a match: what was left of the old and what there is of the new
+				kind = "pvp"
+				mod.Update()
+				clock = clock + 1200
+				local left = cap - points
+				rank, points, cap, week = 3, 100, 1200, 3
+				words = says()
+				assert(gains()[5].points == left + 100, "a rank gained mid-match is counted whole")
+				-- THE WEEK'S LIMIT: no time to a rank you can't have yet
+				assert(words:find("100 / 1,200", 1, true), "at this week's highest rank, the points: " .. words)
+				assert(hover():find("Rank 3 is the highest you can reach this week.", 1, true), "and the tooltip says why")
+				week = 5
+				assert(says():find("to rank 4", 1, true) and not hover():find("this week", 1, true), "the limit up, the time is back")
+				-- points gained while the line was off, and a new season, are no gain
+				local n = #gains()
+				mod.missed = true
+				points = points + 400
+				clock = clock + 600
+				mod.Update()
+				rank, points, cap = 0, 0, 750
+				mod.Update()
+				rank, points, cap = 3, 500, 1200
+				mod.Update()
+				assert(#gains() == n, "nothing booked for what was not seen, or for a rank that went away and came back")
+				-- the last rank has no next
+				rank, points, cap, week = 14, 0, 0, 0
+				assert(not says():find("to rank", 1, true) and mod.ToRank(mod.Read()) == nil, "rank 14: no time")
+				_G.GetInstanceInfo, BT.Util.Now, BT.settings.pvpPace = hadPlace, hadNow, hadPace
+				mod.missed = nil
+				_G.C_MajorFactions = { GetMajorFactionProgressionInfo = function()
+					return { renownLevel = level, renownReputationEarned = 1125, renownLevelThreshold = 1500 }
+				end }
+			end
 			-- Civilian from the call
 			level = 0
 			mod.Update()
@@ -23978,7 +24127,7 @@ if ok then
 
 				mod.Update()
 				local block = O.frame
-				assert(block and block:IsShown() and mod.top == 50 + 5 * 13 + 6 and section.wantHeight == mod.top + 78,
+				assert(block and block:IsShown() and mod.top == 48 + 5 * 12 + 6 and section.wantHeight == mod.top + 78,
 					"the bases above the card, and the section as tall as both: " .. tostring(section.wantHeight))
 				assert(O.head:GetText() == "ARATHI BASIN" and O.clock:GetText() == "25:35", "its name and the match's clock")
 				assert(O.alliance:GetText() == "Alliance 1,020" and O.horde:GetText() == "Horde 1,170", "the score")
@@ -24025,7 +24174,7 @@ if ok then
 				mod.Update()
 				assert(O.head:GetText() == "WARSONG GULCH" and not O.alliance:IsShown() and not O.wins:IsShown()
 					and O.rows[1].name:GetText() == "Alliance flag" and O.rows[1].state:GetText() == "At base"
-					and O.rows[2].name:GetText() == "Horde flag" and mod.top == 20 + 2 * 13 + 6,
+					and O.rows[2].name:GetText() == "Horde flag" and mod.top == 20 + 2 * 12 + 6,
 					"Warsong Gulch: two flags at base, and no score lines: " .. tostring(mod.top))
 				assert(O.Chat("The Alliance Flag was picked up by Das!", now), "a line about a flag is taken")
 				mod.Update()
@@ -24056,6 +24205,13 @@ if ok then
 				mod.Update()
 				assert(O.rows[1].name:GetText() == "Stonehearth Bunker" and O.rows[1].state:GetText() == "Horde in 5:00",
 					"a bunker under attack falls in five minutes: " .. tostring(O.rows[1].state:GetText()))
+				-- a long tower name stops short of the words beside it (Josh
+				-- 2026-12-23: "the text is too large and overlaps")
+				do
+					local at = O.rows[1].name._points.TOPRIGHT
+					assert(at and at.rel == O.rows[1].state and at.relPoint == "TOPLEFT" and at.x < 0,
+						"a point's name ends before what is said beside it")
+				end
 
 				-- Darkspear Islands: the win time from how fast the scores rise
 				_G.GetInstanceInfo = function() return "Darkspear Islands", "pvp", 0, "", 10, 0, false, 2997 end

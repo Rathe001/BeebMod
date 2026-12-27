@@ -42,6 +42,7 @@ end
 --   journal the Expedition's page of a character (joinJournal)
 BT.BY_CHARACTER = {
 	{ "xp", "newer" }, { "clock", "newer" }, { "currency", "newer" }, { "rep", "newer" }, { "pvp", "newer" },
+	{ "pvpPace", "newer" },
 	{ "purses", "newer" }, { "xpPace", "append" }, { "pickpocket", "sum" },
 	{ "expedition", "journal", "chars" }, { "expedition", "newer", "sessions" },
 }

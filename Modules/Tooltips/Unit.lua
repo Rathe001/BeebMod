@@ -639,6 +639,24 @@ function M.SpecLine(unit)
 	return line
 end
 
+-- THEIR ITEM LEVEL, UNDER THE TALENTS (Josh 2026-12-26: "Can we add ilvl to
+-- the tooltips of level 60 players?"). "58 ilvl", as the dock writes yours.
+-- At every level (the same day: "maybe we should remove the level 60
+-- restriction and just show it on all players"). Known once the game has answered about them (Modules/PvP/PvP.lua, M.GearFor).
+M.GEAR_ICON = "Interface\\Icons\\INV_Chest_Chain"
+function M.GearLine(unit)
+	local pvp = BT.GetModule and BT.GetModule("pvp")
+	if not (pvp and pvp.GearFor) then
+		return nil
+	end
+	local ok, v = pcall(pvp.GearFor, unit)
+	if not (ok and type(v) == "number") then
+		return nil
+	end
+	return ("|T%s:%d:%d:0:%d:64:64:5:59:5:59|t %d %s"):format(M.GEAR_ICON, M.SPEC_ICON, M.SPEC_ICON, M.SPEC_NUDGE,
+		math.floor(v), M.SPEC_SPLIT:format("ilvl"))
+end
+
 function M.RankIcon(unit)
 	local pvp = BT.GetModule and BT.GetModule("pvp")
 	if not (pvp and pvp.UnitRank and pvp.RankArt) then
@@ -748,6 +766,7 @@ function M.Compose(tip, unit)
 	-- of the player", off the nameplate). A tag after their race.
 	local rankLine = isPlayer and M.RankLine(unit) or nil
 	local specLine = isPlayer and M.SpecLine(unit) or nil
+	local gearLine = isPlayer and M.GearLine(unit) or nil
 	-- and what state it is in, after what it is
 	if dead then
 		addTag(tags, "Dead", "quiet")
@@ -860,7 +879,7 @@ function M.Compose(tip, unit)
 	end
 	-- a player's PvP rank, under their guild (M.RankLine)
 	local function rankRow(below)
-		for _, row in ipairs({ { rankLine, M.RANK_INK }, { specLine, M.SPEC_INK } }) do
+		for _, row in ipairs({ { rankLine, M.RANK_INK }, { specLine, M.SPEC_INK }, { gearLine, M.SPEC_INK } }) do
 			if row[1] then
 				tip:AddLine(row[1], row[2][1], row[2][2], row[2][3])
 				local at = BT.Pill.Number(tip:NumLines(), 2)
