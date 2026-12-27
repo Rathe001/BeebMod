@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.35.0
 
 - **Gear tiles count the weapon in your off hand.** They used to treat that
   hand as empty, so any weapon for it showed as a large gain, even a worse
