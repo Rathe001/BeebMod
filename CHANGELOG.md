@@ -3,7 +3,7 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
-## Unreleased
+## 1.35.1
 
 - **Long names in the character window no longer cover the line below.** A
   currency such as Tarnished Undermine Real takes two lines, and its count
