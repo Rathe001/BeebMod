@@ -302,31 +302,36 @@ function M.TakeTab()
 end
 
 -- TIME TO THE NEXT RANK (Josh 2026-12-26: "Possible to add a \"time to next
--- rank\" similar to what we have to level?"). The same sum as Experience's
--- (Core/Session.lua), with rules of its own, because rank points come in a
--- lump at the end of a match and a win gives far more than a loss:
+-- rank\" similar to what we have to level?"). In matches, not on the clock
+-- (Josh 2026-12-27: "should calculate using in-match time only, rather than
+-- game time ... a flat average across all bg durations"): the points left,
+-- over what a match gives you, times how long a match lasts. Both are plain
+-- averages of your last M.KEEP matches, every battleground together. It was
+-- the time from one gain to the next, which had the queues in it.
 --
---   a gap counts for up to half an hour, a queue and a match. Experience's
---   five minutes would make every match look five minutes long.
---   the last six hours of that, so one win or one loss moves it little.
---   points that land within a minute of each other are one match's.
+-- A match's length is the game's own, sent as it ends. Its points come about
+-- then too, before or after, so the two are put together (M.NoteMatch,
+-- M.NotePoints). A match that gave no points counts as one that gave none.
 --
 -- ONLY POINTS FROM A BATTLEGROUND make the pace. A weekly quest gives 500 at
 -- a stroke and can't be done again that week; counted, it would halve the
 -- time for the next few hours. Its points still count towards the rank. What
 -- the game says as points change is only the new total, so where you are says
 -- which they were: in a battleground, or out of one for less than M.AFTER.
-M.BREAK = 1800
-M.WINDOW = 6 * 3600
-M.MIN_GAINS = 3
-M.MIN_TIME = 120
-M.KEEP = 100
-M.FIELD = "points"
+M.MIN_MATCHES = 3
+-- a match's length until one of yours has been timed. A guess, and the line
+-- says so with a "~" (Josh 2026-12-27: "I still dont see the time to next rank")
+M.TYPICAL = 15 * 60
+M.KEEP = 20
+-- points this soon after others, or this soon before the match's end, are its
 M.SAME_MATCH = 60
+-- and this long after its end: the scoreboard stays up for two minutes
+M.AFTER_END = 300
 M.AFTER = 180
 
 -- this character's: { number, points, cap } as last read, inAt when last in
--- a battleground, and the gains in `list`
+-- a battleground, and the matches in `list`, oldest first: { t, points, secs }
+-- (one from before 2026-12-27 has no secs, and still counts for its points)
 function M.PaceBook()
 	if not BT.settings then
 		return nil
@@ -374,11 +379,56 @@ function M.NotePoints(t, now)
 		return
 	end
 	local last = book.list[#book.list]
-	if last and now - (last.t or 0) <= M.SAME_MATCH then
+	if last and now - (last.t or 0) <= (last.secs and M.AFTER_END or M.SAME_MATCH) then
 		last.points = (last.points or 0) + gained
 	else
-		BT.Session.PaceAdd(book.list, gained, now, M)
+		M.AddMatch(book, { t = now, points = gained })
 	end
+end
+
+function M.AddMatch(book, match)
+	book.list[#book.list + 1] = match
+	while #book.list > M.KEEP do
+		table.remove(book.list, 1)
+	end
+end
+
+-- a match has ended after `secs`; only while its points can bring a rank
+function M.NoteMatch(secs)
+	secs = plainNumber(secs)
+	if not secs and C_PvP and C_PvP.GetActiveMatchDuration then
+		local ok, clock = pcall(C_PvP.GetActiveMatchDuration)
+		secs = ok and plainNumber(clock) or nil
+	end
+	local book, p = M.PaceBook(), M.Read()
+	if not (book and secs and secs > 0 and p and M.Ranking(p)) then
+		return
+	end
+	local now = BT.Util.Now and BT.Util.Now() or 0
+	local last = book.list[#book.list]
+	if last and not last.secs and now - (last.t or 0) <= M.SAME_MATCH then
+		last.t, last.secs = now, secs
+	else
+		M.AddMatch(book, { t = now, points = 0, secs = secs })
+	end
+end
+
+-- what a match gives you and how long it lasts, on average, and whether that
+-- length is a guess; nil before there are enough of them
+function M.MatchAverage()
+	local book = M.PaceBook()
+	local list = book and book.list or {}
+	local points, secs, timed = 0, 0, 0
+	for _, match in ipairs(list) do
+		points = points + (match.points or 0)
+		if match.secs then
+			secs, timed = secs + match.secs, timed + 1
+		end
+	end
+	if #list < M.MIN_MATCHES or points <= 0 then
+		return nil
+	end
+	return points / #list, timed > 0 and secs / timed or M.TYPICAL, timed == 0
 end
 
 -- whether this week's limit keeps you from the next rank
@@ -386,14 +436,22 @@ function M.Capped(p)
 	return (p.weekCap or 0) > 0 and p.number >= p.weekCap
 end
 
--- seconds of battlegrounds to the next rank, or nil: too few matches yet, no
--- next rank, or not this week
+-- whether there is a next rank, and it can be had this week
+function M.Ranking(p)
+	return (p.fromTab and p.nextName and p.cap > 0 and not M.Capped(p)) and true or false
+end
+
+-- seconds in battlegrounds to the next rank and whether that is a guess, or
+-- nil: too few matches yet, no next rank, or not this week
 function M.ToRank(p)
-	if not (p.fromTab and p.nextName and p.cap > 0) or M.Capped(p) then
+	if not M.Ranking(p) then
 		return nil
 	end
-	local book = M.PaceBook()
-	return BT.Session.TimeFor(p.cap - p.points, BT.Session.PaceRate(book and book.list, M))
+	local points, secs, guess = M.MatchAverage()
+	if not points then
+		return nil
+	end
+	return math.max(0, p.cap - p.points) / points * secs, guess
 end
 
 -- The game writes the tab's labels whenever your rank or points change
@@ -700,7 +758,7 @@ function M.BracketNow(total)
 end
 
 -- the match you are in has ended: counted once, in a battleground only
-function M.MatchOver(winner)
+function M.MatchOver(winner, secs)
 	if M.counted then
 		return nil
 	end
@@ -711,6 +769,9 @@ function M.MatchOver(winner)
 	end
 	local result = M.Tally(name, winner, M.Team())
 	M.counted = result ~= nil
+	if M.counted then
+		M.NoteMatch(secs)
+	end
 	M.lastMatch = ("%s: winner %s, team %s, %s"):format(tostring(name), tostring(winner), tostring(M.Team()),
 		tostring(result))
 	return result
@@ -1395,9 +1456,9 @@ function M.Lines(p)
 		left = ("PvP %s"):format(WORDS:format("· " .. (p.title or "no rank yet")))
 	end
 	local right = ""
-	local secs = M.ToRank(p)
+	local secs, guess = M.ToRank(p)
 	if secs then
-		right = ("%s %s"):format(BT.Session.Duration(secs), WORDS:format(("to rank %d"):format(p.number + 1)))
+		right = ("%s%s %s"):format(guess and "~" or "", BT.Session.Duration(secs), WORDS:format(("to rank %d"):format(p.number + 1)))
 	elseif p.fromTab then
 		right = ("%s / %s %s"):format(big(p.points), big(p.cap), WORDS:format("pts"))
 	elseif p.week and (p.week.honor or 0) > 0 then
@@ -1578,7 +1639,7 @@ pcall(M.events.RegisterEvent, M.events, "UPDATE_BATTLEFIELD_SCORE")
 pcall(M.events.RegisterEvent, M.events, "INSPECT_HONOR_UPDATE")
 pcall(M.events.RegisterEvent, M.events, "INSPECT_READY")
 M.SCORE_EVERY = 5
-M.events:SetScript("OnEvent", function(_, event, unit)
+M.events:SetScript("OnEvent", function(_, event, unit, secs)
 	if not BT.Enabled("pvp") then
 		-- an answer Teams asked for is still put away, so the next can be asked
 		if BT.Enabled("teams") and M.asking then
@@ -1590,13 +1651,15 @@ M.events:SetScript("OnEvent", function(_, event, unit)
 		end
 		return
 	end
-	-- a match ended (its winner is the event's first word); a new place, and
+	-- a match ended (its winner is the event's first word, how long it lasted
+	-- the second); a new place, and
 	-- the next match is a new one
 	if event == "PVP_MATCH_COMPLETE" then
-		local ok, err = pcall(M.MatchOver, unit)
+		local ok, err = pcall(M.MatchOver, unit, secs)
 		if not ok then
 			BT.Err("pvp.match: " .. tostring(err))
 		end
+		M.Update()
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then

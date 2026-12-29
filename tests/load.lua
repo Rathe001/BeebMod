@@ -20185,6 +20185,8 @@ if ok then
 			-- TIME TO THE NEXT RANK (Josh 2026-12-26), as Experience has to a level
 			do
 				local hadPlace, hadNow, hadPace = _G.GetInstanceInfo, BT.Util.Now, BT.settings.pvpPace
+				local hadMatches, hadCounted = BT.settings.pvpMatches, mod.counted
+				BT.settings.pvpMatches = nil
 				local clock, kind = 5000000, "none"
 				local rank, points, cap, week = 2, 295, 1050, 0
 				_G.GetInstanceInfo = function() return "Somewhere", kind end
@@ -20206,43 +20208,67 @@ if ok then
 					BT.Tip.Hide()
 					return words
 				end
-				-- a match: in, the points at its end, out again
-				local function match(gain, mins)
+				-- a match: in, its end and its points, out again
+				local function match(gain, mins, pointsFirst)
 					kind = "pvp"
+					mod.counted = nil
 					mod.Update()
 					clock = clock + mins * 60
+					if not pointsFirst then
+						mod.events:GetScript("OnEvent")(mod.events, "PVP_MATCH_COMPLETE", 1, mins * 60)
+						clock = clock + 100
+					end
 					points = points + gain
 					mod.Update()
+					if pointsFirst then
+						clock = clock + 2
+						mod.events:GetScript("OnEvent")(mod.events, "PVP_MATCH_COMPLETE", 1, mins * 60)
+					end
 					kind = "none"
 				end
 				assert(says():find("295 / 1,050", 1, true) and #gains() == 0, "the first reading is no gain")
 				points = points + 5
 				assert(#(says() and gains()) == 0, "points out in the world are not a battleground's")
 				match(35, 10)
-				match(150, 20)
+				clock = clock + 3600
+				match(150, 20, true)
 				assert(says():find("485 / 1,050", 1, true), "two matches: still the points: " .. says())
-				match(35, 20)
-				-- 185 points in the 40 minutes after the first: 277.5 an hour, 530 to go
+				clock = clock + 9 * 3600
+				match(25, 30)
+				-- IN MATCHES, NOT ON THE CLOCK (Josh 2026-12-27): 70 points and 20
+				-- minutes a match, 540 to go, whatever was between them
 				local words = says()
-				assert(#gains() == 3 and words:find("^1h 55m") and words:find("to rank 3", 1, true) and not words:find("pts", 1, true),
-					"three matches: the time to the next rank: " .. words)
-				-- a second lump a moment later is the same match's
-				clock = clock + 5
-				points = points + 10
-				mod.Update()
-				assert(#gains() == 3 and gains()[3].points == 45, "a bonus right after is one gain with it")
-				-- a weekly quest: nearer the rank, the same rate
-				clock = clock + 600
-				local rate = BT.Session.PaceRate(gains(), mod)
+				assert(#gains() == 3 and gains()[2].points == 150 and gains()[2].secs == 1200 and gains()[3].points == 25,
+					"points before a match's end or after it are that match's")
+				assert(words:find("^2h 34m") and words:find("to rank 3", 1, true) and not words:find("pts", 1, true),
+					"three matches: the time in battlegrounds to the next rank: " .. words)
+				clock = clock + 5 * 3600
+				assert(says() == words, "and time out of them changes nothing")
+				-- a weekly quest: nearer the rank, the same average
 				points = points + 500
 				words = says()
-				assert(#gains() == 3 and BT.Session.PaceRate(gains(), mod) == rate and words:find("^4m "),
-					"a quest's points count to the rank and not the rate: " .. words)
-				-- a night away counts as half an hour
-				clock = clock + 9 * 3600
-				match(10, 10)
-				assert(mod.PaceBook().list[4].points == 10 and math.abs(BT.Session.PaceRate(gains(), mod)
-					- (150 + 45 + 10) * 3600 / (2400 + mod.BREAK)) < 0.01, "a night away is a gap of half an hour")
+				assert(#gains() == 3 and words:find("^11m "), "a quest's points count to the rank and not the average: " .. words)
+				-- a match that gave nothing is one all the same
+				match(0, 20)
+				local each, long = mod.MatchAverage()
+				assert(#gains() == 4 and each == 52.5 and long == 1200, "a match with no points brings the average down")
+				-- those from before matches were timed count for their points
+				gains()[1].secs = nil
+				each, long = mod.MatchAverage()
+				assert(each == 52.5 and math.abs(long - 1400) < 0.01, "an untimed match is left out of the length only")
+				for _, m in ipairs(gains()) do m.secs = nil end
+				assert(says():find("^~11m "), "none timed yet: a typical length, marked as a guess: " .. says())
+				gains()[1].secs = 1200
+				-- no length with the event: the match's own clock
+				do
+					local had = _G.C_PvP
+					_G.C_PvP = { GetActiveMatchDuration = function() return 777 end }
+					clock = clock + 3600
+					mod.NoteMatch(nil)
+					_G.C_PvP = had
+					assert(gains()[5].secs == 777, "the game's match clock stands in: " .. tostring(gains()[5].secs))
+					table.remove(gains())
+				end
 				-- a rank gained in a match: what was left of the old and what there is of the new
 				kind = "pvp"
 				mod.Update()
@@ -20271,6 +20297,7 @@ if ok then
 				rank, points, cap, week = 14, 0, 0, 0
 				assert(not says():find("to rank", 1, true) and mod.ToRank(mod.Read()) == nil, "rank 14: no time")
 				_G.GetInstanceInfo, BT.Util.Now, BT.settings.pvpPace = hadPlace, hadNow, hadPace
+				BT.settings.pvpMatches, mod.counted = hadMatches, hadCounted
 				mod.missed = nil
 				_G.C_MajorFactions = { GetMajorFactionProgressionInfo = function()
 					return { renownLevel = level, renownReputationEarned = 1125, renownLevelThreshold = 1500 }
@@ -21144,7 +21171,10 @@ if ok then
 			local banner = art(header, "common-button-list-collapseExpand")
 			local tab = _G.CreateFrame("Frame", nil, frame)
 			local tabBg = art(tab, "common-sidetab")
+			tabBg.GetParent = function() return tab end
 			tab.SelectedTexture = art(tab, "common-sidetab-selected")
+			tab.Icon = tab:CreateTexture()
+			tab.SetChecked = function(self, on) self.SelectedTexture:SetShown(on) end
 			local bar = _G.CreateFrame("Frame", nil, frame)
 			local well = art(bar, "common-stat-bar-BG")
 			local classBg = art(frame, "UI-Character-Info-Mage-BG")
@@ -21171,13 +21201,25 @@ if ok then
 			row.Content.ReputationBar = _G.CreateFrame("Frame", nil, row.Content)
 			row.Content.ReputationBar:SetSize(160, 29)
 			row.Content.ReputationBar.Text = row.Content.ReputationBar:CreateFontString()
+			-- (the game's: 6 in from each end)
+			local fillArea = _G.CreateFrame("Frame", nil, row.Content.ReputationBar)
+			fillArea:SetPoint("TOPLEFT", row.Content.ReputationBar, "TOPLEFT", 6, 0)
+			fillArea:SetPoint("BOTTOMRIGHT", row.Content.ReputationBar, "BOTTOMRIGHT", -6, 0)
+			row.Content.ReputationBar.FillArea = fillArea
 			row:SetHeight(30)
 			local faction = _G.CreateFrame("Button", nil, rep.ScrollBox.ScrollTarget)
 			faction:SetHeight(28)
 			faction.Name = faction:CreateFontString()
 			faction.Name:SetText("Alliance")
 			-- the list measures its own rows
-			local view = { GetElementExtent = function() return 30 end }
+			-- (as the client's does: a template's height, kept for each row in
+			-- the list, then handed out from what it kept)
+			local view = { kept = {} }
+			function view:GetExtentFromInfo(info) return info.height end
+			function view:GetTemplateExtent() return self:GetExtentFromInfo({ height = 30 }) end
+			function view:GetTemplateExtentFromElementData() return self:GetTemplateExtent() end
+			function view:GetElementExtent(i) return self.kept[i] end
+			function view:Recalculate() self.kept[1] = self:GetTemplateExtentFromElementData({}) end
 			rep.ScrollBox.GetView = function() return view end
 			rep.ScrollBox.FullUpdate = function(self) self._relaid = (self._relaid or 0) + 1 end
 			-- a details pane drawn for 205 pixels
@@ -21187,6 +21229,27 @@ if ok then
 			detail.Title:SetWidth(195)
 			detail.StandingBar = _G.CreateFrame("Frame", nil, detail)
 			detail.StandingBar:SetSize(180, 29)
+			detail.StandingBar.FillArea = _G.CreateFrame("Frame", nil, detail.StandingBar)
+			detail.StandingBar.FillArea:SetPoint("TOPLEFT", detail.StandingBar, "TOPLEFT", 6, 0)
+			-- the game's fill: a crop of its picture, set again with every value
+			do
+				local b = detail.StandingBar
+				b.Fill = b:CreateTexture()
+				local track = art(b, "common-stat-bar-BG")
+				b.Track = track
+				for _, t in ipairs({ b.Fill, track }) do
+					t._snap, t._bias = true, 1
+					t.IsSnappingToPixelGrid = function(self) return self._snap end
+					t.GetTexelSnappingBias = function(self) return self._bias end
+					t.SetSnapToPixelGrid = function(self, v) self._snap = v end
+					t.SetTexelSnappingBias = function(self, v) self._bias = v end
+				end
+				b.SetFillPercent = function(self, p)
+					self.fillPercent = p
+					self.Fill:SetTexCoord(0, p, 1, 0)
+				end
+				b:SetFillPercent(0.5)
+			end
 			detail.Description = _G.CreateFrame("Frame", nil, detail)
 			local words = detail.Description:CreateFontString()
 			words:SetWidth(191)
@@ -21255,6 +21318,39 @@ if ok then
 			_G.CharacterFrameTitleText = title
 			_G.CharacterFrame = frame
 
+			-- the currency pane: a name, and its count under it
+			local token = _G.CreateFrame("Frame", nil, frame)
+			frame.TokenFrame = token
+			local coin = _G.CreateFrame("Frame", nil, token)
+			token.TokenDetailFrame = coin
+			coin.Title, coin.Subtitle = coin:CreateFontString(), coin:CreateFontString()
+			coin.Divider = coin:CreateTexture()
+			coin.Description = _G.CreateFrame("Frame", nil, coin)
+			coin.Description.ScrollBox = _G.CreateFrame("Frame", nil, coin.Description)
+			local coinWords = _G.CreateFrame("Frame", nil, coin.Description.ScrollBox)
+			coin.Description.ScrollBox.FontStringContainer = coinWords
+			coin.Description.GetFontStringContainer = function() return coinWords end
+			coinWords.FontString = coinWords:CreateFontString()
+			coinWords.FontString.GetStringHeight = function() return 44 end
+			coin.Content = _G.CreateFrame("Frame", nil, coin)
+			coin.Content:SetSize(156, 16)
+			for _, key in ipairs({ "InactiveCheckbox", "BackpackCheckbox" }) do
+				coin[key] = _G.CreateFrame("CheckButton", nil, coin)
+				coin[key]:SetSize(26, 26)
+				coin[key].Label = coin[key]:CreateFontString()
+			end
+			-- filled as the game fills it: the name, the words, then the rows
+			coin.SetDescription = function(self, words) self.Description:SetShown(words ~= "") end
+			coin.LayoutRows = function() end
+			local function fill(name, count, words)
+				coin.Title:SetText(name)
+				coin.Subtitle:SetText(count or "")
+				coin.Subtitle:SetShown(count ~= nil)
+				coin:SetDescription(words or "")
+				coin:LayoutRows()
+			end
+			fill("")
+
 			-- the skills pane's words are the game's scrolling text: the game
 			-- makes them as wide as their box and their holder as tall as they
 			-- are, four lines at its own size (Josh 2026-10-15)
@@ -21317,6 +21413,19 @@ if ok then
 			mod.RelayoutLists()
 			assert((skills.ScrollBox.fulls or 0) == 0, "and is never laid out by us")
 			assert(view.beebsCompact, "the reputation list is still compact")
+			-- THE LIST COUNTS WHAT IT DRAWS (Josh 2026-12-27: "I cant scroll down
+			-- all the way, so the last item is being cut off")
+			do
+				view:Recalculate()
+				assert(view:GetElementExtent(1) == mod.ROW_H, "a row is counted as tall as it is drawn: " .. tostring(view:GetElementExtent(1)))
+				local late = _G.CreateFrame("Button", nil, rep.ScrollBox.ScrollTarget)
+				late.GetParent = function() return { GetParent = function() return rep.ScrollBox end } end
+				late.GetElementData = function() return {} end
+				late:SetHeight(view:GetElementExtent(1))
+				late.Content = _G.CreateFrame("Frame", nil, late)
+				mod.CompactRow(late)
+				assert(late._height == mod.ROW_H, "a row made since is not made shorter twice: " .. tostring(late._height))
+			end
 			BT.settings.charsheet = BT.settings.charsheet or {}
 			BT.settings.charsheet.theme = nil
 			assert(mod.Themed(), "on unless you turn it off")
@@ -21325,6 +21434,27 @@ if ok then
 				"the metal frame and the portrait come off")
 			assert(banner._alpha == 0, "a list header's banner comes off")
 			assert(tabBg._alpha == 0 and tab.SelectedTexture._alpha == 0, "and a tab's art")
+			-- THE TAB YOU ARE ON (Josh 2026-12-27: "are we able to give the active
+			-- tab a style so we can see which is open?")
+			do
+				local painted
+				local paint = BT.Pill.PaintSurface
+				BT.Pill.PaintSurface = function(s, f, fill, ...)
+					if f == tab then painted = fill end
+					return paint(s, f, fill, ...)
+				end
+				tab:SetChecked(true)
+				assert(painted == BT.Widgets.ACCENT and tab.Icon._alpha == 1 and tab.Icon._grey == false,
+					"chosen: on a plate of the accent and in colour, at once")
+				tab:SetChecked(false)
+				assert(painted == BT.Widgets.FILL and tab.Icon._alpha == mod.TAB_DIM and tab.Icon._grey == true,
+					"another chosen: no plate, and grey")
+				tab:GetScript("OnEnter")(tab)
+				assert(tab.Icon._grey == false and painted == BT.Widgets.FILL, "pointed at: in colour, with no plate")
+				tab:GetScript("OnLeave")(tab)
+				assert(tab.Icon._grey == true, "and grey after")
+				BT.Pill.PaintSurface = paint
+			end
 			assert(classBg._alpha == 0, "the class's backdrop behind the stats too")
 			assert(well._vertex and well._vertex[1] < 0.5 and well._atlasSet == nil,
 				"a bar's track is tinted to the theme's well, and keeps its art: the game reads it back")
@@ -21359,8 +21489,23 @@ if ok then
 			assert(row._height == 22, "a row is 22 tall, not the game's 30: " .. tostring(row._height))
 			assert(faction._height == 20 and faction.Name._text == "ALLIANCE",
 				"a header 20 tall, its words in capitals")
-			assert(view.GetElementExtent() == 22, "and the list measures its rows that way, so they close up")
+			view:Recalculate()
+			assert(view:GetElementExtent(1) == 22, "and the list measures its rows that way, so they close up")
 			assert((rep.ScrollBox._relaid or 0) >= 1, "laid out again once it does")
+			-- THE FILL FROM END TO END (Josh 2026-12-27: "All the skill/rep bars
+			-- seem to have a left margin on the black 100% bar")
+			do
+				local b = detail.StandingBar
+				local function middle() return b.Fill._texCoord[1] == mod.FILL_FROM and b.Fill._texCoord[2] == mod.FILL_TO end
+				assert(middle(), "only the evenly coloured middle of the fill's picture is drawn")
+				b:SetFillPercent(0.75)
+				assert(middle(), "and still, once the game has set a new value")
+				assert(b.Fill._snap == false and b.Track._snap == false, "fill and track share their edges, neither rounded by itself")
+			end
+			for what, area in pairs({ row = fillArea, pane = detail.StandingBar.FillArea }) do
+				local p = area._points
+				assert(p.TOPLEFT.x == 0 and p.BOTTOMRIGHT and p.BOTTOMRIGHT.x == 0, "the " .. what .. "'s fill has the whole track")
+			end
 			assert(detail.Title._width == 156 and detail.StandingBar._width == 152,
 				"a details pane's pieces fit the pane: " .. tostring(detail.Title._width))
 			assert(words._width == 148, "and the words inside them keep a margin, so nothing runs past the edge")
@@ -21380,6 +21525,64 @@ if ok then
 			assert(detail.Title._width == 156, "the pane fits again: " .. tostring(detail.Title._width))
 			assert(head._width == 37, "and nothing else in the window is touched")
 			mod.Layout()
+			-- A NAME ON TWO LINES KEEPS CLEAR OF ITS COUNT (Josh 2026-12-27,
+			-- Tarnished Undermine Reel: "We have some overlapping text here")
+			-- "165 sometimes drops to the bottom... kind of like it is being
+			-- absolutely positioned": each piece hangs from the one over it,
+			-- laid out while the pane is still empty or after it is filled
+			local function hung(when)
+				local s, w, c = coin.Subtitle._points, coin.Description._points, coin.Content._points
+				assert(s.TOPLEFT and s.TOPLEFT.rel == coin.Title and coin.Subtitle._justify == "LEFT", when .. ": the count from the name")
+				assert(w.TOPLEFT and w.TOPLEFT.rel == coin.Subtitle and not w.BOTTOMRIGHT, when .. ": the words from the count")
+				assert(c.TOPLEFT and c.TOPLEFT.rel == coin.Description and not c.BOTTOMLEFT and not c.BOTTOMRIGHT,
+					when .. ": the maximum from the words")
+			end
+			hung("empty")
+			do
+				local queued, hadAfter = {}, _G.C_Timer.After
+				_G.C_Timer.After = function(_, fn) queued[#queued + 1] = fn end
+				fill("Tarnished Undermine Reel", "59")
+				hung("with no words")
+				coin.Description:SetHeight(90)
+				fill("Tarnished Undermine Reel", "59", "Slowly being phased out of circulation.")
+				hung("with words")
+				assert(coin.Description._height == 46, "the words' box as tall as four lines of them, not the game's 90: "
+					.. tostring(coin.Description._height))
+				_G.C_Timer.After = hadAfter
+				assert(#queued == 1, "and once more on the next frame, once: " .. #queued)
+				queued[1]()
+				hung("a frame later")
+			end
+			-- where the pieces are placed by sums, a long name counts for its lines
+			assert(rep.ReputationDetailFrame == detail and detail.Description._points.TOPLEFT.y == -38,
+				"a short name: " .. tostring(detail.Description._points.TOPLEFT.y))
+			detail.Title.GetStringHeight = function() return 28 end
+			mod.LayoutPages()
+			assert(detail.Description._points.TOPLEFT.y == -52, "a name on two lines moves what is under it down one: "
+				.. tostring(detail.Description._points.TOPLEFT.y))
+			detail.Title.GetStringHeight = nil
+			mod.LayoutPages()
+			-- THE SWITCHES AS REPUTATION'S (Josh, the same day: "The checkboxes
+			-- are also too large and need left margin")
+			for i, key in ipairs({ "BackpackCheckbox", "InactiveCheckbox" }) do
+				local box = coin[key]
+				assert(box._width == 16 and box._points.BOTTOMLEFT.x == 8 and box._points.BOTTOMLEFT.y == 8 + (i - 1) * 22,
+					key .. " is small, with a margin")
+			end
+			-- A FAULT IN ONE PANE LEAVES THE OTHERS LAID OUT
+			do
+				local errs = BT.Err
+				local said = {}
+				BT.Err = function(msg) said[#said + 1] = msg end
+				local hadShown = detail.StandingBar.SetHeight
+				detail.StandingBar.SetHeight = function() error("a piece the build changed") end
+				coin.Content:ClearAllPoints()
+				mod.LayoutPages()
+				detail.StandingBar.SetHeight, BT.Err = hadShown, errs
+				assert(#said == 1 and said[1]:find("pane rep", 1, true), "the pane at fault is named: " .. tostring(said[1]))
+				hung("with a fault in another pane")
+				mod.LayoutPages()
+			end
 			-- THE PVP REWARDS IN THE PANE (Josh 2026-09-29: "the next pvp reward
 			-- is still not moved"): on the pane's floor, as tall as the list's
 			-- last line reaches, and the words above them
@@ -21417,6 +21620,9 @@ if ok then
 			assert(boxAt and math.abs(boxAt.x - 4 / s) < 1e-6, "and its edge where it was: " .. tostring(boxAt and boxAt.x))
 			-- off, it is the game's size again; filled, the scale waits for a login
 			mod.Undress()
+			assert(detail.StandingBar.Fill._texCoord[1] == 0 and detail.StandingBar.Fill._texCoord[2] == 0.75
+				and detail.StandingBar.Fill._snap == true and detail.StandingBar.Track._snap == true,
+				"the theme off, a bar's fill is the game's again")
 			assert((stats.ScrollBox._scale or 1) == 1 and mod.StatScale() == 1, "off, the list is the game's size")
 			stats.ScrollBox.GetDataProvider = function() return {} end
 			mod.Dress()
@@ -21527,7 +21733,8 @@ if ok then
 				"a reputation header's chevron goes too, not only the stats'")
 			assert(frame._width == 631 and head._width == 37 and b._height == 29,
 				"and every size: the game's own layout again")
-			assert(row._height == 30 and view.GetElementExtent() == 30, "the rows the game's height again")
+			view:Recalculate()
+			assert(row._height == 30 and view:GetElementExtent(1) == 30, "the rows the game's height again")
 			assert(well._vertex[1] == 1, "the track its own colour again")
 			-- THE WINDOW'S OWN SIZE IS THE GAME'S TO GIVE BACK (2026-10-17,
 			-- audit): where the game can size it, it is asked to, not handed
@@ -23064,6 +23271,33 @@ if ok then
 			assert(type(sized.scale) == "number",
 				"the size setting is applied to item tooltips too")
 		end },
+		{ "a price two addons both give is shown once", function()
+			-- (Josh 2026-12-29) Auctionator's and FojjiCore's "Auction" rows,
+			-- each with its own coins
+			local mod = BT.GetModule("tooltips")
+			local gold = "|TInterface\\MoneyFrame\\UI-GoldIcon:10:10|t"
+			local fojji = "|cffffffff1|r|TInterface\\MoneyFrame\\UI-GoldIcon:10:10|t"
+			local rows = {}
+			for _, r in ipairs({
+				{ text = "Auction", right = "1 " .. gold },
+				{ text = "|cffffd100Auction|r", right = fojji },
+				{ text = "Disenchant", right = "|cffffffffUnknown  |r" },
+				{ text = "Disenchant", right = fojji },
+				{ text = "Disenchant", right = "Unknown" },
+				{ text = "Auction x5", right = "5 " .. gold },
+				{ text = "Surv", right = "4" },
+				{ text = "Surv", right = "2" },
+				{ text = "Boss: Magmus" },
+			}) do
+				mod.AddOther(rows, r)
+			end
+			local said = {}
+			for _, r in ipairs(rows) do
+				said[#said + 1] = r.text .. "=" .. tostring(r.right)
+			end
+			assert(table.concat(said, ", ") == "Auction=1 " .. gold .. ", Disenchant=" .. fojji .. ", Auction x5=5 " .. gold
+				.. ", Surv=4, Surv=2, Boss: Magmus=nil", "each price once, the rest as they were: " .. table.concat(said, ", "))
+		end },
 		{ "the data processor's post calls reach the unit, item, spell, buff and macro fills", function()
 			-- (2026-10-17, audit) These tests have no TooltipDataProcessor, so
 			-- Core/Tooltip.lua took the old script hooks at load, and the post
@@ -23093,6 +23327,24 @@ if ok then
 			local T = own.UnitTip
 			assert(T ~= BT.UnitTip and T.path == "processor" and T.itemPath == "processor" and T.spellPath == "processor",
 				"every hook on the processor: " .. tostring(T.path) .. " " .. tostring(T.itemPath) .. " " .. tostring(T.spellPath))
+			-- THE ITEM'S IS ADDED LAST (Josh 2026-12-29, rows of Core Loot
+			-- Manager and FojjiCore under the card's foot): not as the file
+			-- loads, but once the world is entered, after an addon that adds
+			-- its own then
+			assert(hooks[DT.Item] == nil, "no item call as the file loads")
+			local late = function() end
+			local timer, waiting = _G.C_Timer, {}
+			_G.C_Timer = { After = function(_, fn) waiting[#waiting + 1] = fn end }
+			local entering = T.itemEntering
+			entering._scripts.OnEvent(entering, "PLAYER_ENTERING_WORLD")
+			_G.TooltipDataProcessor.AddTooltipPostCall(DT.Item, late)
+			for _, fn in ipairs(waiting) do
+				fn()
+			end
+			_G.C_Timer = timer
+			assert(#waiting == 1 and #hooks[DT.Item] == 2 and hooks[DT.Item][1] == late, "the item's call comes after the late addon's")
+			assert(T.JoinItems() == false and #hooks[DT.Item] == 2, "and is added once")
+			table.remove(hooks[DT.Item], 1)
 			assert(#hooks[DT.Unit] == 1 and #hooks[DT.Item] == 1 and #hooks[DT.Spell] == 1 and #hooks[DT.UnitAura] == 1
 				and #hooks[DT.Macro] == 1, "one post call for each kind")
 			local items, spells = {}, {}

@@ -952,6 +952,43 @@ function M.OthersLines(tip, data)
 	return out
 end
 
+-- ONE PRICE FROM TWO ADDONS (Josh 2026-12-29, a Tapered Greatsword with
+-- "Auction 1g 89s 40c" from Auctionator and "Auction 1g 89s" from FojjiCore).
+-- Two rows with the same words on the left and coins on the right say one
+-- thing, so the first is kept. Where an addon has no price ("Auction
+-- Unknown") and another has one, the price is kept. Rows without coins are
+-- left alone: two addons may each have a "Rank". Adds `row` to `rows`, or
+-- doesn't; whether it was added.
+local function coinsIn(text)
+	if type(text) ~= "string" then
+		return false
+	end
+	-- (the coin pictures: Interface\MoneyFrame\UI-GoldIcon, or the "coin-gold" atlas)
+	local low = text:lower()
+	return low:find("moneyframe", 1, true) ~= nil or low:find("|acoin", 1, true) ~= nil
+end
+local function labelOf(row)
+	return (M.Bare(row.text):gsub("^%s+", ""):gsub("[%s:]+$", ""):lower())
+end
+function M.AddOther(rows, row)
+	if row.right then
+		local label, coins = labelOf(row), coinsIn(row.right)
+		for i, had in ipairs(rows) do
+			if had.right and labelOf(had) == label then
+				local hadCoins = coinsIn(had.right)
+				if hadCoins and (coins or not M.Bare(row.right):find("%d")) then
+					return false
+				elseif coins and not M.Bare(had.right):find("%d") then
+					rows[i] = row
+					return false
+				end
+			end
+		end
+	end
+	rows[#rows + 1] = row
+	return true
+end
+
 -- WHAT A POTION, BANDAGE OR DRINK DOES, AS A FIGURE (Josh 2026-10-17, choosing
 -- "Give potions, food and bandages the spell figures"): from its Use line, as
 -- a spell's from its description. One that works over time, a second of it

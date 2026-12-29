@@ -496,6 +496,62 @@ local function isBare(f)
 end
 M.IsBare = isBare
 
+-- THE TAB YOU ARE ON (Josh 2026-12-27: "are we able to give the active tab a
+-- style so we can see which is open?"). Its surface was a shade lighter, behind
+-- a picture that covers it, so nothing showed. A line down its side and the
+-- others dimmed was not enough either ("Still really hard to see which tab is
+-- active"): the line read as part of the picture. It stands on a plate of the
+-- accent, which shows all round its picture. The others are grey, and take
+-- their colour back while pointed at.
+M.TAB_DIM = 0.6
+local function tabPicture(f, bright)
+	local icon = f.Icon
+	if not (icon and icon.SetAlpha) then
+		return
+	end
+	icon:SetAlpha(bright and 1 or M.TAB_DIM)
+	if icon.SetDesaturated then
+		icon:SetDesaturated(not bright)
+	end
+end
+
+local function markTab(f)
+	local o = dressed[f]
+	if not (o and o.kind == "tab" and o.surface) then
+		return
+	end
+	local on = M.Selected(f)
+	local accent = BT.Widgets.ACCENT
+	BT.Pill.PaintSurface(o.surface, f, on and accent or FILL, on and accent or RIM)
+	if not o.marked then
+		o.marked = true
+		if f.HookScript then
+			f:HookScript("OnEnter", function(self)
+				o.over = true
+				if M.Themed() then
+					M.MarkTab(self)
+				end
+			end)
+			f:HookScript("OnLeave", function(self)
+				o.over = nil
+				if M.Themed() then
+					M.MarkTab(self)
+				end
+			end)
+		end
+		-- the moment the game chooses one, not at the next dressing
+		if type(hooksecurefunc) == "function" and type(f.SetChecked) == "function" then
+			pcall(hooksecurefunc, f, "SetChecked", function(self)
+				if M.Themed() then
+					M.MarkTab(self)
+				end
+			end)
+		end
+	end
+	tabPicture(f, on or o.over)
+end
+M.MarkTab = markTab
+
 -- a surface of ours on a button whose own art has come off
 local function surface(f, kind)
 	local o = dressed[f]
@@ -503,8 +559,11 @@ local function surface(f, kind)
 		o = { kind = kind, surface = BT.Pill.Surface(f, "BACKGROUND", -7) }
 		dressed[f] = o
 	end
-	local lit = kind == "tab" and M.Selected(f)
-	BT.Pill.PaintSurface(o.surface, f, lit and BT.Widgets.RAISED or FILL, RIM)
+	if kind == "tab" then
+		markTab(f)
+	else
+		BT.Pill.PaintSurface(o.surface, f, FILL, RIM)
+	end
 	BT.Pill.ShowSurface(o.surface, true)
 	return o
 end
@@ -1026,6 +1085,85 @@ local function justified(fs, how)
 	fs:SetJustifyH(how)
 end
 
+-- A BAR'S FILL STARTS WHERE ITS TRACK DOES (Josh 2026-12-27: "All the
+-- skill/rep bars seem to have a left margin on the black 100% bar"). The game
+-- keeps the fill 6 in from each end, for the rounded ends of its own track,
+-- and works out its width from the room between. Our track is flat from end to
+-- end, so the fill began short of it and a full bar stopped short of it too.
+--
+-- AND IT IS ONE BRIGHTNESS TO ITS ENDS (Josh 2026-12-27: "hover and active
+-- skill bars still have a left margin"). The game's picture is shaded nearly
+-- to black at both ends, which on a lighter row read as a gap. Only its middle
+-- is drawn. Fill and track were also each rounded to whole pixels by
+-- themselves, so the fill could start one pixel after the track: neither is
+-- rounded now, and they share their edges. The game sets the picture and its
+-- crop again with every value, so ours follow each time. (Fixed numbers, with
+-- nothing worked out from the value: it can be secret in a fight.)
+M.FILL_FROM, M.FILL_TO = 0.1, 0.9
+local evened = setmetatable({}, { __mode = "k" }) -- bar -> its textures' own snapping
+local evenHooked = setmetatable({}, { __mode = "k" })
+
+local function unsnap(own, tex)
+	if not (tex and tex.SetSnapToPixelGrid and tex.SetTexelSnappingBias) then
+		return
+	end
+	if not own[tex] then
+		local okS, snap = pcall(tex.IsSnappingToPixelGrid, tex)
+		local okB, bias = pcall(tex.GetTexelSnappingBias, tex)
+		own[tex] = { not okS or snap ~= false, okB and type(bias) == "number" and bias or 1 }
+	end
+	tex:SetSnapToPixelGrid(false)
+	tex:SetTexelSnappingBias(0)
+end
+
+local function evenFill(bar)
+	local own = evened[bar]
+	if not (own and bar.Fill) then
+		return
+	end
+	bar.Fill:SetTexCoord(M.FILL_FROM, M.FILL_TO, 1, 0)
+	unsnap(own, bar.Fill)
+	for _, r in ipairs({ bar:GetRegions() }) do
+		local ok, atlas = pcall(function() return r:GetAtlas() end)
+		if ok and type(atlas) == "string" and atlas:lower() == "common-stat-bar-bg" then
+			unsnap(own, r)
+		end
+	end
+end
+
+local function fillWhole(bar)
+	if not bar then
+		return
+	end
+	if bar.FillArea then
+		place(bar.FillArea, { { "TOPLEFT", bar, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0 } })
+	end
+	evened[bar] = evened[bar] or {}
+	if not evenHooked[bar] and type(hooksecurefunc) == "function" then
+		evenHooked[bar] = true
+		for _, name in ipairs({ "SetFillPercent", "SetFillTextureByColorType" }) do
+			if type(bar[name]) == "function" then
+				pcall(hooksecurefunc, bar, name, evenFill)
+			end
+		end
+	end
+	evenFill(bar)
+end
+
+-- the game's own picture back, whole, when the theme goes off
+local function unevenFills()
+	for bar, own in pairs(evened) do
+		evened[bar] = nil
+		for tex, was in pairs(own) do
+			tex:SetSnapToPixelGrid(was[1])
+			tex:SetTexelSnappingBias(was[2])
+		end
+		if bar.SetFillPercent and bar.fillPercent ~= nil then
+			pcall(bar.SetFillPercent, bar, bar.fillPercent)
+		end
+	end
+end
+
 local function scaled(f, scale)
 	if not (f and f.SetScale) then
 		return
@@ -1206,11 +1344,30 @@ local function inSkills(row)
 	return target ~= nil and row.GetParent ~= nil and row:GetParent() == target
 end
 
+-- what the game would give this row, asked of its list with our answer off
+local asGame = false
+local function gameExtent(row)
+	local ok, h = pcall(function()
+		local view = row:GetParent():GetParent():GetView()
+		local data = row:GetElementData()
+		if not (view.beebsCompact and data) then
+			return nil
+		end
+		asGame = true
+		return view:GetTemplateExtentFromElementData(data)
+	end)
+	asGame = false
+	return ok and type(h) == "number" and h > 0 and h or nil
+end
+
 local function shorter(row)
 	if inSkills(row) then
 		return
 	end
 	resizing(row)
+	-- the game's own height for it: a row made since the list was told ours is
+	-- already compact, and was made shorter a second time
+	placed[row].h = gameExtent(row) or placed[row].h
 	local h = placed[row].h
 	if h and h > 0 then
 		row:SetHeight(compactExtent(h))
@@ -1278,6 +1435,7 @@ local function compactRow(row)
 	-- stood thick out of the row and into the next one.
 	if bar and bar.Fill and placed[bar] then
 		bar.Fill:SetHeight(M.BarThickness(content))
+		evenFill(bar)
 	end
 	if not first then
 		if bar and name then
@@ -1318,6 +1476,7 @@ local function compactRow(row)
 		{ "BOTTOMLEFT", content, "BOTTOMLEFT", 6, M.ROW_BAR_Y + lift },
 		{ "BOTTOMRIGHT", content, "BOTTOMRIGHT", -6, M.ROW_BAR_Y + lift },
 	}, nil, thick)
+	fillWhole(bar)
 	if bar.Fill then
 		resizing(bar.Fill)
 		bar.Fill:SetHeight(thick)
@@ -1872,16 +2031,20 @@ local function compactList(box)
 		return false
 	end
 	view.beebsCompact = true
-	for _, method in ipairs({ "GetElementExtent", "GetTemplateExtent" }) do
-		local orig = view[method]
-		if type(orig) == "function" then
-			view[method] = function(self, ...)
-				local h = orig(self, ...)
-				if M.Themed() then
-					return compactExtent(h)
-				end
-				return h
+	-- ONCE, WHERE EVERY HEIGHT COMES FROM (Josh 2026-12-27: "I cant scroll down
+	-- all the way, so the last item is being cut off"). Two of the list's
+	-- answers were made compact, and one is worked out from the other: a
+	-- reputation's 30 came out as 22 and then as 17. The rows were drawn 22
+	-- tall in a list that counted 17 for each, so it stopped short of its end.
+	local method = type(view.GetExtentFromInfo) == "function" and "GetExtentFromInfo" or "GetElementExtent"
+	local orig = view[method]
+	if type(orig) == "function" then
+		view[method] = function(self, ...)
+			local h = orig(self, ...)
+			if M.Themed() and not asGame then
+				return compactExtent(h)
 			end
+			return h
 		end
 	end
 	return true
@@ -2281,28 +2444,40 @@ local function layoutTitle(frame)
 	end
 end
 
-local function layoutPages(frame, left, right)
-	for _, key in ipairs({ "ReputationFrame", "SkillsFrame", "StatisticsFrame", "TokenFrame" }) do
-		local page = pick(frame, key)
-		if page and page.ScrollBox then
-			place(page.ScrollBox, {
-				{ "TOPLEFT", left, "TOPLEFT", 6, -6 },
-				{ "BOTTOMRIGHT", left, "BOTTOMRIGHT", -14, 6 },
-			})
-			if page.ScrollBar then
-				place(page.ScrollBar, {
-					{ "TOPLEFT", page.ScrollBox, "TOPRIGHT", 3, 0 },
-					{ "BOTTOMLEFT", page.ScrollBox, "BOTTOMRIGHT", 3, 0 },
-				})
-			end
-		end
-	end
-	local details = {
-		pick(pick(frame, "ReputationFrame"), "ReputationDetailFrame"),
-		pick(pick(frame, "SkillsFrame"), "SkillDetailFrame"),
-		pick(pick(frame, "TokenFrame"), "TokenDetailFrame"),
-		pick(frame, "PVPRankFrame") and pick(frame, "PVPRankFrame").DetailFrame,
+-- the pane beside each page's list, by page
+local function detailPanes(frame)
+	return {
+		rep = pick(pick(frame, "ReputationFrame"), "ReputationDetailFrame"),
+		skills = pick(pick(frame, "SkillsFrame"), "SkillDetailFrame"),
+		currency = pick(pick(frame, "TokenFrame"), "TokenDetailFrame"),
+		pvp = pick(frame, "PVPRankFrame") and pick(frame, "PVPRankFrame").DetailFrame,
 	}
+end
+
+-- HOW FAR DOWN A LINE OF THE PANE TAKES THE NEXT ONE (Josh 2026-12-27,
+-- Tarnished Undermine Reel: "We have some overlapping text here"). `step` is
+-- for one line of words set at `size`. A name too long for the pane wraps,
+-- and its count was drawn over its second line, so words taller than one
+-- line take their own height and the same gap under them.
+local function lineStep(fs, size, step)
+	local ok, h = pcall(fs.GetStringHeight, fs)
+	if ok and type(h) == "number" and h > size * 1.5 then
+		return h + step - size
+	end
+	return step
+end
+
+-- a pane's switches, from the bottom up
+M.SWITCHES = {
+	rep = { "WatchFactionCheckbox", "MakeInactiveCheckbox", "AtWarCheckbox" },
+	currency = { "BackpackCheckbox", "InactiveCheckbox" },
+}
+local SWITCH_STEP = 22
+M.WORDS_MAX = 140
+
+-- ONE PANE: `name` is its page (detailPanes), `d` the pane, `right` what it
+-- stands in
+local function layoutPane(name, d, right)
 	-- a details pane's pieces were drawn for 205 pixels; each is the pane's
 	-- width now, so a title centres on it and a bar ends at its edge
 	local inner = M.PANE - 20
@@ -2346,27 +2521,25 @@ local function layoutPages(frame, left, right)
 			end
 		end
 	end
-	for _, d in pairs(details) do
-		fitWords(d, 0)
-		place(d, { { "TOPLEFT", right, "TOPLEFT", 4, -4 }, { "BOTTOMRIGHT", right, "BOTTOMRIGHT", -4, 4 } })
-		for _, key in ipairs({ "Title", "Subtitle", "EmptyText", "Description", "Content", "Footer", "Divider" }) do
-			local piece = d[key]
-			if piece and piece.SetWidth then
-				resizing(piece)
-				piece:SetWidth(inner)
-			end
+	fitWords(d, 0)
+	place(d, { { "TOPLEFT", right, "TOPLEFT", 4, -4 }, { "BOTTOMRIGHT", right, "BOTTOMRIGHT", -4, 4 } })
+	for _, key in ipairs({ "Title", "Subtitle", "EmptyText", "Description", "Content", "Footer", "Divider" }) do
+		local piece = d[key]
+		if piece and piece.SetWidth then
+			resizing(piece)
+			piece:SetWidth(inner)
 		end
-		-- the pane's own heading, a size up from what it holds
-		sized(d.Title, 14)
-		sized(d.Subtitle, 11)
-		for _, key in ipairs({ "StandingBar", "RankBar" }) do
-			local dbar = d[key]
-			if dbar and dbar.SetWidth then
-				resizing(dbar)
-				dbar:SetWidth(inner - 4)
-				if dbar.Text then
-					sized(dbar.Text, 11)
-				end
+	end
+	-- the pane's own heading, a size up from what it holds
+	sized(d.Title, 14)
+	sized(d.Subtitle, 11)
+	for _, key in ipairs({ "StandingBar", "RankBar" }) do
+		local dbar = d[key]
+		if dbar and dbar.SetWidth then
+			resizing(dbar)
+			dbar:SetWidth(inner - 4)
+			if dbar.Text then
+				sized(dbar.Text, 11)
 			end
 		end
 	end
@@ -2376,99 +2549,132 @@ local function layoutPages(frame, left, right)
 	-- standing. Each piece is placed here, top to bottom, with the same
 	-- spacing the mockup has: title, standing, the meter and its numbers, the
 	-- words, and the switches along the bottom.
-	for _, d in pairs(details) do
-		local bar = d.StandingBar or d.RankBar
-		local y = -6
-		-- the name and the standing on the left, as the mockup reads them
-		if d.Title then
-			place(d.Title, { { "TOPLEFT", d, "TOPLEFT", 8, y } })
-			justified(d.Title, "LEFT")
-			y = y - 18
-		end
-		if d.Subtitle and d.Subtitle:IsShown() then
-			place(d.Subtitle, { { "TOPLEFT", d, "TOPLEFT", 8, y } })
-			justified(d.Subtitle, "LEFT")
-			y = y - 14
-		end
-		if bar then
-			resizing(bar)
-			bar:SetHeight(6)
-			if bar.Fill then
-				resizing(bar.Fill)
-				bar.Fill:SetHeight(6)
-				if bar.Mask and bar.Fill.RemoveMaskTexture and not placed[bar.Fill].mask then
-					placed[bar.Fill].mask = bar.Mask
-					pcall(bar.Fill.RemoveMaskTexture, bar.Fill, bar.Mask)
-				end
-			end
-			if bar.Text then
-				-- the numbers on their own line over the meter, right-aligned,
-				-- clear of the title over them and of the meter under them
-				-- (Josh 2026-09-24: they sat on both)
-				place(bar.Text, { { "BOTTOMRIGHT", bar, "TOPRIGHT", 0, 5 } })
-				if bar.Text.SetJustifyH then
-					bar.Text:SetJustifyH("RIGHT")
-				end
-				sized(bar.Text, 11)
-				y = y - 20
-			end
-			place(bar, { { "TOPLEFT", d, "TOPLEFT", 8, y }, { "TOPRIGHT", d, "TOPRIGHT", -8, y } }, nil, 6)
-			y = y - 14
-		end
-		if d.Divider then
-			place(d.Divider, { { "TOP", d, "TOP", 0, y } })
-			y = y - 8
-		end
-		-- THE WORDS FILL WHAT IS LEFT (Josh 2026-09-22). The description is a
-		-- scrolling box, and the game sized it for a 436px pane: anchored only
-		-- by its top it kept that height and cut its own first line off. Top
-		-- AND bottom, so it is exactly the room between the meter and whatever
-		-- sits along the bottom of the pane.
-		local floor = (d == pick(pick(frame, "ReputationFrame"), "ReputationDetailFrame")) and (8 + 3 * 22) or 8
-		local function up(piece)
-			return piece and piece.IsShown and piece:IsShown()
-		end
-		if up(d.Description) and up(d.Content) then
-			-- BOTH, AS THE PVP PANE HAS (Josh 2026-09-29: "the next pvp reward is
-			-- still not moved"): the words, and under them the next rank's
-			-- rewards. The game hangs the rewards from the pane's bottom edge,
-			-- which put them under the window; they stand on the pane's floor
-			-- instead, as tall as what is in them, and the words take the rest.
-			local tall = M.ContentHeight(d.Content)
-			place(d.Content, {
-				{ "BOTTOMLEFT", d, "BOTTOMLEFT", 8, floor },
-				{ "BOTTOMRIGHT", d, "BOTTOMRIGHT", -8, floor },
-			}, nil, tall)
-			place(d.Description, {
-				{ "TOPLEFT", d, "TOPLEFT", 8, y },
-				{ "BOTTOMRIGHT", d.Content, "TOPRIGHT", 0, 8 },
-			})
-		else
-			for _, key in ipairs({ "Description", "Content" }) do
-				local piece = d[key]
-				if up(piece) then
-					place(piece, {
-						{ "TOPLEFT", d, "TOPLEFT", 8, y },
-						{ "BOTTOMRIGHT", d, "BOTTOMRIGHT", -8, floor },
-					})
-					break
-				end
-			end
-		end
-		if d.EmptyText and d.EmptyText.IsShown and d.EmptyText:IsShown() then
-			place(d.EmptyText, { { "TOP", d, "TOP", 0, y - 10 } })
-		end
-		fitDescription(d.Description)
+	local bar = d.StandingBar or d.RankBar
+	local y = -6
+	-- the name and the standing on the left, as the mockup reads them
+	if d.Title then
+		place(d.Title, { { "TOPLEFT", d, "TOPLEFT", 8, y } })
+		justified(d.Title, "LEFT")
+		y = y - lineStep(d.Title, 14, 18)
 	end
+	if d.Subtitle then
+		-- (placed while hidden too, so it is never first seen centred, where
+		-- the game has it)
+		-- (hung from the name, so a name on two lines moves it by itself)
+		place(d.Subtitle, d.Title and { { "TOPLEFT", d.Title, "BOTTOMLEFT", 0, -4 } } or { { "TOPLEFT", d, "TOPLEFT", 8, y } })
+		justified(d.Subtitle, "LEFT")
+		if d.Subtitle:IsShown() then
+			y = y - lineStep(d.Subtitle, 11, 14)
+		end
+	end
+	if bar then
+		resizing(bar)
+		bar:SetHeight(6)
+		if bar.Fill then
+			resizing(bar.Fill)
+			bar.Fill:SetHeight(6)
+			if bar.Mask and bar.Fill.RemoveMaskTexture and not placed[bar.Fill].mask then
+				placed[bar.Fill].mask = bar.Mask
+				pcall(bar.Fill.RemoveMaskTexture, bar.Fill, bar.Mask)
+			end
+		end
+		if bar.Text then
+			-- the numbers on their own line over the meter, right-aligned,
+			-- clear of the title over them and of the meter under them
+			-- (Josh 2026-09-24: they sat on both)
+			place(bar.Text, { { "BOTTOMRIGHT", bar, "TOPRIGHT", 0, 5 } })
+			if bar.Text.SetJustifyH then
+				bar.Text:SetJustifyH("RIGHT")
+			end
+			sized(bar.Text, 11)
+			y = y - 20
+		end
+		place(bar, { { "TOPLEFT", d, "TOPLEFT", 8, y }, { "TOPRIGHT", d, "TOPRIGHT", -8, y } }, nil, 6)
+		fillWhole(bar)
+		y = y - 14
+	end
+	if d.Divider then
+		place(d.Divider, { { "TOP", d, "TOP", 0, y } })
+		y = y - 8
+	end
+	-- THE WORDS FILL WHAT IS LEFT (Josh 2026-09-22). The description is a
+	-- scrolling box, and the game sized it for a 436px pane: anchored only
+	-- by its top it kept that height and cut its own first line off. Top
+	-- AND bottom, so it is exactly the room between the meter and whatever
+	-- sits along the bottom of the pane.
+	local floor = 8 + (M.SWITCHES[name] and #M.SWITCHES[name] or 0) * SWITCH_STEP
+	-- (the currency pane's Transfer button, where the game shows it, stands
+	-- under the switches)
+	local under = d.CurrencyTransferToggleButton
+	local lift = under and under.IsShown and under:IsShown() and 28 or 0
+	if lift > 0 then
+		place(under, { { "BOTTOMLEFT", d, "BOTTOMLEFT", 8, 8 } })
+	end
+	floor = floor + lift
+	local function up(piece)
+		return piece and piece.IsShown and piece:IsShown()
+	end
+	if name == "currency" and d.Subtitle and d.Description and d.Content then
+		-- EACH PIECE HUNG FROM THE ONE OVER IT (Josh 2026-12-27: "165 sometimes
+		-- drops to the bottom... kind of like it is being absolutely
+		-- positioned"). It was: so far down from the pane's top, by what was
+		-- showing when the layout ran. The game fills this pane after that as
+		-- it opens, so the maximum stood over the count and the words had no
+		-- height at all until something laid it out again. Hung like this, as
+		-- the game's own are, nothing here depends on when it is laid out.
+		-- The words' box is as tall as the words, up to M.WORDS_MAX (they
+		-- scroll past that); the game makes it 90 at each filling, and 1 tall
+		-- with no words.
+		if d.Divider then
+			place(d.Divider, { { "TOPLEFT", d.Subtitle, "BOTTOMLEFT", 0, -4 } })
+		end
+		place(d.Description, { { "TOPLEFT", d.Subtitle, "BOTTOMLEFT", 0, -10 } }, inner - 4)
+		place(d.Content, { { "TOPLEFT", d.Description, "BOTTOMLEFT", 0, -6 } })
+		fitDescription(d.Description)
+		local holder = d.Description.ScrollBox and d.Description.ScrollBox.FontStringContainer
+		local okH, tall = pcall(function() return holder and holder:GetHeight() end)
+		if up(d.Description) and okH and type(tall) == "number" and tall > 1 then
+			resizing(d.Description)
+			d.Description:SetHeight(math.min(M.WORDS_MAX, tall + 2))
+		end
+	elseif up(d.Description) and up(d.Content) then
+		-- BOTH, AS THE PVP PANE HAS (Josh 2026-09-29: "the next pvp reward is
+		-- still not moved"): the words, and under them the next rank's
+		-- rewards. The game hangs the rewards from the pane's bottom edge,
+		-- which put them under the window; they stand on the pane's floor
+		-- instead, as tall as what is in them, and the words take the rest.
+		local tall = M.ContentHeight(d.Content)
+		place(d.Content, {
+			{ "BOTTOMLEFT", d, "BOTTOMLEFT", 8, floor },
+			{ "BOTTOMRIGHT", d, "BOTTOMRIGHT", -8, floor },
+		}, nil, tall)
+		place(d.Description, {
+			{ "TOPLEFT", d, "TOPLEFT", 8, y },
+			{ "BOTTOMRIGHT", d.Content, "TOPRIGHT", 0, 8 },
+		})
+	else
+		for _, key in ipairs({ "Description", "Content" }) do
+			local piece = d[key]
+			if up(piece) then
+				place(piece, {
+					{ "TOPLEFT", d, "TOPLEFT", 8, y },
+					{ "BOTTOMRIGHT", d, "BOTTOMRIGHT", -8, floor },
+				})
+				break
+			end
+		end
+	end
+	if d.EmptyText and d.EmptyText.IsShown and d.EmptyText:IsShown() then
+		place(d.EmptyText, { { "TOP", d, "TOP", 0, y - 10 } })
+	end
+	fitDescription(d.Description)
 	-- the switches, along the bottom of the pane where nothing else is
-	local repDetail2 = pick(pick(frame, "ReputationFrame"), "ReputationDetailFrame")
-	local boxes = repDetail2 and { repDetail2.WatchFactionCheckbox, repDetail2.MakeInactiveCheckbox,
-		repDetail2.AtWarCheckbox } or {}
-	for i, box in ipairs(boxes) do
+	for i, key in ipairs(M.SWITCHES[name] or {}) do
+		local box = d[key]
 		if box and box.SetSize then
 			resizing(box)
 			box:SetSize(16, 16)
-			place(box, { { "BOTTOMLEFT", repDetail2, "BOTTOMLEFT", 8, 8 + (i - 1) * 22 } }, 16, 16)
+			place(box, { { "BOTTOMLEFT", d, "BOTTOMLEFT", 8, 8 + lift + (i - 1) * SWITCH_STEP } }, 16, 16)
 		end
 		local label = box and box.Label
 		if label and label.SetTextColor then
@@ -2479,6 +2685,34 @@ local function layoutPages(frame, left, right)
 			end
 			sized(label, 11)
 			place(label, { { "LEFT", box, "RIGHT", 6, 0 } })
+		end
+	end
+end
+
+local function layoutPages(frame, left, right)
+	for _, key in ipairs({ "ReputationFrame", "SkillsFrame", "StatisticsFrame", "TokenFrame" }) do
+		local page = pick(frame, key)
+		if page and page.ScrollBox then
+			place(page.ScrollBox, {
+				{ "TOPLEFT", left, "TOPLEFT", 6, -6 },
+				{ "BOTTOMRIGHT", left, "BOTTOMRIGHT", -14, 6 },
+			})
+			if page.ScrollBar then
+				place(page.ScrollBar, {
+					{ "TOPLEFT", page.ScrollBox, "TOPRIGHT", 3, 0 },
+					{ "BOTTOMLEFT", page.ScrollBox, "BOTTOMRIGHT", 3, 0 },
+				})
+			end
+		end
+	end
+	-- EACH PANE ON ITS OWN (Josh 2026-12-27: the currency pane was left as the
+	-- game had it). They were one run, so a fault in one left the panes after
+	-- it as they were, with nothing said about which.
+	for name, d in pairs(detailPanes(frame)) do
+		M.HookPane(name, d)
+		local ok, err = pcall(layoutPane, name, d, right)
+		if not ok then
+			BT.Err("charsheet pane " .. name .. ": " .. tostring(err))
 		end
 	end
 	local rank = pick(frame, "PVPRankFrame")
@@ -2616,6 +2850,52 @@ function M.LayoutPages()
 		return false
 	end
 	return true
+end
+
+-- THE GAME FILLED A PANE: that pane laid out again, there and then. Its name
+-- can be a line longer than the last one, and its count or its description
+-- can have come or gone. And once more on the next frame, for what the game
+-- sets after its rows (the switches, the Transfer button).
+local paneLate = false
+function M.PaneFilled(name, d)
+	local frame = _G.CharacterFrame
+	if laying or not (frame and M.Themed()) then
+		return
+	end
+	local right = pick(frame, "CharacterFrameRightPaneHost") or pick(frame, "CharacterFrameLeftPaneHost")
+	if not right then
+		return
+	end
+	laying = true
+	local ok, err = pcall(layoutPane, name, d, right)
+	laying = false
+	if not ok then
+		BT.Err("charsheet pane " .. name .. ": " .. tostring(err))
+	end
+	if paneLate or not (C_Timer and C_Timer.After) then
+		return
+	end
+	paneLate = true
+	C_Timer.After(0, function()
+		paneLate = false
+		M.LayoutPages()
+	end)
+end
+
+-- Every filling of a pane ends in one of these two, after its name is set.
+local hookedPanes = setmetatable({}, { __mode = "k" })
+function M.HookPane(name, d)
+	if hookedPanes[d] or type(hooksecurefunc) ~= "function" then
+		return
+	end
+	hookedPanes[d] = true
+	for _, method in ipairs({ "SetDescription", "LayoutRows" }) do
+		if type(d[method]) == "function" then
+			pcall(hooksecurefunc, d, method, function()
+				M.PaneFilled(name, d)
+			end)
+		end
+	end
 end
 
 function M.Unlayout()
@@ -2771,10 +3051,8 @@ function M.Dress()
 		M.DressSlot(_G["Character" .. name .. "Slot"])
 	end
 	-- the tabs' lit state, now that their surfaces exist
-	for f, o in pairs(dressed) do
-		if o.kind == "tab" and o.surface then
-			BT.Pill.PaintSurface(o.surface, f, M.Selected(f) and BT.Widgets.RAISED or FILL, RIM)
-		end
+	for f in pairs(dressed) do
+		markTab(f)
 	end
 	M.Layout()
 	return true
@@ -2782,6 +3060,7 @@ end
 
 function M.Undress()
 	M.Unlayout()
+	unevenFills()
 	-- every row dressed afresh when the theme comes back (compactRow)
 	for row in pairs(compacted) do
 		compacted[row] = nil
@@ -2826,6 +3105,9 @@ function M.Undress()
 	for f, o in pairs(dressed) do
 		if o.surface then
 			BT.Pill.ShowSurface(o.surface, false)
+		end
+		if o.marked then
+			tabPicture(f, true)
 		end
 		if o.rule then o.rule:Hide() end
 		if o.cross then o.cross:Hide() end
@@ -3040,6 +3322,10 @@ local function watchTheme()
 		end
 	end
 	hookLists(frame, 0)
+	-- and the pane beside a list, each time the game fills it
+	for name, pane in pairs(detailPanes(frame)) do
+		M.HookPane(name, pane)
+	end
 	-- the side tabs and the stats/titles/sets buttons light as they are chosen
 	local tabs = pick(frame, "CharacterFrameModeTabs")
 	for i = 1, 8 do

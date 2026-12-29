@@ -99,8 +99,7 @@ function S.Rate(amount, since, now)
 end
 
 -- A PACE FROM ONE GAIN TO THE NEXT, not from the login (Josh 2026-09-28, of
--- Experience; Modules/XP/XP.lua says why). It lived there until PvP's rank
--- points wanted the same sum (2026-12-26). `list` is the gains, oldest first,
+-- Experience; Modules/XP/XP.lua says why). `list` is the gains, oldest first,
 -- { t = when, [rules.FIELD] = how much }. `rules` is the module's own:
 -- BREAK, the most a gap counts as; WINDOW, how much counted time is kept;
 -- MIN_GAINS and MIN_TIME, how much there must be before there is a pace;

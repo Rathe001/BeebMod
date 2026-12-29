@@ -1185,14 +1185,44 @@ elseif GameTooltip and GameTooltip.HookScript then
 	T.path = "script"
 end
 
+-- LAST IN LINE FOR AN ITEM (Josh 2026-12-29: "Seeing some duplicate info in
+-- tooltips after installing Core Loot Manager addon"). The game runs these
+-- calls in the order they were added. The item card takes in the rows other
+-- addons have written by the time its turn comes (M.OthersLines). Added as
+-- this file loaded, it ran before every addon later in the alphabet and
+-- before those that add theirs at login (FojjiCore) or on entering the world
+-- (AtlasForever), and their rows were left loose under the card's foot. So
+-- it is added a frame after the world is entered, once.
 if processor and Enum.TooltipDataType.Item then
-	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
-		if not T.ItemTip(tip) then
-			return
+	local added = false
+	function T.JoinItems()
+		if added then
+			return false
 		end
-		T.Watch(tip)
-		T.FillItem(tip, data)
-	end)
+		added = true
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
+			if not T.ItemTip(tip) then
+				return
+			end
+			T.Watch(tip)
+			T.FillItem(tip, data)
+		end)
+		return true
+	end
+	local entering = CreateFrame("Frame")
+	if pcall(entering.RegisterEvent, entering, "PLAYER_ENTERING_WORLD") then
+		entering:SetScript("OnEvent", function(self)
+			self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+			if C_Timer and C_Timer.After then
+				C_Timer.After(0, T.JoinItems)
+			else
+				T.JoinItems()
+			end
+		end)
+		T.itemEntering = entering
+	else
+		T.JoinItems()
+	end
 	T.itemPath = "processor"
 elseif GameTooltip and GameTooltip.HookScript then
 	GameTooltip:HookScript("OnTooltipSetItem", function(tip)

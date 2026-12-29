@@ -1485,7 +1485,7 @@ function M.RebuildItem(tip, data)
 		elseif note then
 			item.notes[#item.notes + 1] = row.text
 		else
-			item.rest[#item.rest + 1] = row
+			M.AddOther(item.rest, row)
 		end
 	end
 	local id = type(data) == "table" and data.id or nil

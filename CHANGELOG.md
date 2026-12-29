@@ -3,6 +3,32 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Long names in the character window no longer cover the line below.** A
+  currency such as Tarnished Undermine Real takes two lines, and its count
+  now sits under both. Reputation, Skills and PvP do the same.
+- **The Currency details pane keeps its order.** The description shows as
+  soon as you open it, with the maximum under it. Before, the maximum could
+  cover the count or drop to the bottom. The two checkboxes are smaller and
+  have a margin, like Reputation's.
+- **The open tab in the character window is marked.** It has a
+  plate in your accent colour, and the other tabs are grey until you point at
+  them. Stats, Titles and Sets have it as well.
+- **Time to your next PvP rank counts time in battlegrounds only.** Queues and
+  breaks used to be in it. It now comes from your average points and match
+  length over your last 20 battlegrounds. Until you finish one after this
+  update, it assumes 15 minutes a match and shows a "~".
+- **The Reputation list scrolls to its end.** It stopped a few rows early and
+  cut off the last ones.
+- **Reputation and skill bars fill from end to end.** They used to start a
+  little in from the left, and a full bar stopped short of the right. The
+  dark shading at the ends of the colour is gone too.
+- **Rows from other addons stay inside the item tooltip.** Core Loot Manager,
+  FojjiCore and AtlasForever used to write theirs under the durability and
+  vendor price. If two addons show the same price, such as "Auction" from
+  Auctionator and FojjiCore, you see it once.
+
 ## 1.35.0
 
 - **Gear tiles count the weapon in your off hand.** They used to treat that
