@@ -29,7 +29,8 @@
 -- there is one (the filter is "HARMFUL|RAID", which on this client means
 -- "one the player can dispel" - RAID_PLAYER_DISPELLABLE means anyone in the
 -- raid could, the other way round from how it reads) and paints the colour;
--- we only made the textures.
+-- we only made the textures. The filter also asks that the debuff can be
+-- dispelled at all, where the client has the word (A.DispelFilter).
 --
 -- THE RULES (from the client's source and from Dander's Frames, which found
 -- most of them the hard way):
@@ -321,6 +322,26 @@ function A.MineFilters(filter)
 		return mine, rest
 	end
 	return nil
+end
+
+-- ONLY WHAT CAN COME OFF (Josh 2026-12-31: "there are some debuffs that
+-- cannot be dispelled ... we shouldn't highlight it as dispellable"). "RAID"
+-- is the client's word for a debuff you can dispel, and "DISPELLABLE" its
+-- word for one that is dispellable at all (AuraUtil.AuraFilters). Both are
+-- asked. A list of spells to leave out cannot be used instead: the client
+-- passes over spell ids for a debuff on somebody you can help
+-- (AuraContainerUtil.CanApplyIdentityCandidateFilters).
+-- NOT SEEN IN GAME YET: that the client leaves such a debuff out by this.
+function A.DispelFilter()
+	local base, both = "HARMFUL|RAID", "HARMFUL|RAID|DISPELLABLE"
+	local valid = _G.AuraUtil and _G.AuraUtil.IsValidFilterString
+	if type(valid) == "function" then
+		local ok, yes = pcall(valid, both)
+		if ok and yes == true then
+			return both
+		end
+	end
+	return base
 end
 
 -- ---------------------------------------------------------------------------
@@ -744,7 +765,7 @@ function A.Attach(b, kind)
 		-- tall as the cell hung over the power bar)
 		local power = b.bmSpec.power or 0
 		local w, h = b.bmSpec.w - (b.bmSpec.levelTab or 0), b.bmSpec.h - (power > 0 and power + 1 or 0)
-		local ok, slot = pcall(set.debuffs.AddAuraSlot, set.debuffs, "dispel", "HARMFUL|RAID", {
+		local ok, slot = pcall(set.debuffs.AddAuraSlot, set.debuffs, "dispel", A.DispelFilter(), {
 			initializeFrame = dispelButton(w, h, (b:GetFrameLevel() or 1) + A.DISPEL_LEVEL),
 		})
 		-- A SLOT THE GAME KEEPS FROM ADDONS (Josh 2026-11-23, in a battleground:
@@ -851,6 +872,39 @@ function A.Refresh(b)
 	end
 	set.host:Hide()
 	set.host:Show()
+	return true
+end
+
+-- SOMEBODY WHO LEFT AND CAME BACK (Josh 2026-12-31: "These icons are wrong").
+-- A party member out of range had each of their auras twice under the target
+-- frame, and the tooltip of one said another's: Boosted Rest, the Camp Tent's
+-- debuff with the "Bonus XP" picture, said "Leader of the Pack". The client
+-- numbers a unit's auras. Out of your sight a group member's are sent another
+-- way and numbered again, and a container starts over only when it is told of
+-- a full update, so the old ones can stay beside the new. So the rows are
+-- read again when somebody goes out of sight or comes back, and once more
+-- A.SIGHT_AGAIN later, when the rest of theirs have come.
+-- NOT SEEN IN GAME YET: that this is when they go stale.
+A.SIGHT_AGAIN = 1
+function A.Sight(b, unit)
+	local set = b and b.bmAuras
+	if not (set and unit) or type(UnitIsVisible) ~= "function" then
+		return false
+	end
+	local ok, seen = pcall(UnitIsVisible, unit)
+	if not ok or (issecretvalue and issecretvalue(seen)) then
+		return false
+	end
+	seen = seen and true or false
+	local was = set.seen
+	set.seen = seen
+	if was == nil or was == seen then
+		return false
+	end
+	A.Refresh(b)
+	if C_Timer and C_Timer.After then
+		C_Timer.After(A.SIGHT_AGAIN, function() A.Refresh(b) end)
+	end
 	return true
 end
 

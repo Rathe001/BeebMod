@@ -132,11 +132,11 @@ local POINTS = { avoidance = true }
 local function price(s, kit)
 	return {
 		tank = R.Survival(s, kit), healer = R.Healing(s, kit), dps = R.Damage(s, kit),
-		threat = R.Threat(s, kit), sustain = R.Sustain(s, kit), fight = R.FightHealing(s, kit),
+		threat = R.Threat(s, kit), sustain = R.Sustain(s, kit), fight = R.HealerFights(s, kit),
 		aoe = R.Damage(s, kit, { enemies = R.AoeEnemies(kit) }),
 		-- (what Shift names under the tiles, and no tile's own number)
 		effective = R.EffectiveHealth(s, kit), avoidance = R.Avoidance(s, kit),
-		perMana = R.HealingPerMana(s, kit), mana = R.FightMana(s),
+		perMana = R.HealingPerMana(s, kit), mana = R.HealerMana(s),
 		dpsPerMana = R.DamagePerMana(s, kit),
 	}
 end
@@ -150,7 +150,9 @@ function T.Compare(link)
 	if not n then
 		return nil
 	end
-	local before = price(n.state, n.kit)
+	-- (what you have on is priced once for each reading of it)
+	n.before = n.before or price(n.state, n.kit)
+	local before = n.before
 	local out = {}
 	for _, swap in ipairs(Rd.Swaps(link)) do
 		-- the new piece as it is priced: its stats, what its "Use:" gives,
@@ -333,7 +335,9 @@ for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "
 	-- (a fight's end, review 2026-12-12: a change made in a fight set no
 	-- timer, and the next fight stood on the sheet from before it)
 	"PLAYER_REGEN_ENABLED" }) do
-	pcall(stale.RegisterEvent, stale, event)
+	-- (yours alone: they were heard for every unit in range, each buff on
+	-- each player in a city)
+	BT.Util.Hear(stale, event, "player")
 end
 stale:SetScript("OnEvent", function(_, _, unit)
 	if unit == nil or unit == "player" or type(unit) ~= "string" then
@@ -365,6 +369,14 @@ stale:SetScript("OnEvent", function(_, _, unit)
 		end
 	end
 end)
+
+-- an item's words that came in late (Read.lua, Rd.Lines)
+local late = CreateFrame("Frame")
+if pcall(late.RegisterEvent, late, "TOOLTIP_DATA_UPDATE") then
+	late:SetScript("OnEvent", function(_, _, id)
+		Rd.LinesChanged(id)
+	end)
+end
 
 -- The cells for BeebMod's item card: { shown words, plain words } each.
 -- NOT ON WHAT YOU ARE WEARING (Josh 2026-11-16: "I don't think the equipped
@@ -446,6 +458,10 @@ function T.Cells(tip, data, shopping)
 		if not found then
 			return missed(l, "your totals could not be read")
 		end
+		-- (no swap is an answer too, and is kept like the rest: it was worked
+		-- out again on every redraw)
+		found.at = t
+		kept[key] = found
 		if #found == 0 then
 			-- (what you are wearing has no swap and is no miss)
 			local okS, slots = pcall(Rd.Slots, Rd.Where(l), Rd.Where(GetInventoryItemLink("player", 17)))
@@ -457,8 +473,9 @@ function T.Cells(tip, data, shopping)
 			return missed(l, "no swap (kind " .. tostring(Rd.Where(l)) .. ", slots "
 				.. (okS and slots and table.concat(slots, ",") or "none") .. ")")
 		end
-		found.at = t
-		kept[key] = found
+	end
+	if #found == 0 then
+		return nil
 	end
 	local cells = {}
 	if #found > 1 then

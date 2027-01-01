@@ -144,6 +144,13 @@ end
 -- from its first line.
 -- NO HEADINGS AND NO TILES ANY MORE (Josh 2026-10-18, picking option 1 for
 -- the items: the spell card's look): the items were the last to use them.
+-- (shown by us: the game sizes the tooltip to what is on it)
+function M.ShowTip(tip)
+	BT.UnitTip.PutSizes(tip)
+	M.composing = true
+	pcall(tip.Show, tip)
+	M.composing = false
+end
 local function card(tip)
 	local T, I = BT.UnitTip, M.ITEM
 	local b = M.ItemBits(tip)
@@ -153,6 +160,8 @@ local function card(tip)
 	-- the name this card writes, once its header does (M.CardShown)
 	b.name = nil
 	b.holder:Show()
+	-- (set together by M.ShowTip)
+	T.HoldSizes(tip)
 	local c = { b = b, off = 0 }
 	function c.last()
 		return BT.Pill.Number(tip:NumLines(), 1)
@@ -274,9 +283,7 @@ local function card(tip)
 			local head = math.min(HEAD_MAX_W, c.headNeeds or 0)
 			pcall(tip.SetMinimumWidth, tip, math.floor(math.max(floor, math.min(MAX_W, needs), head)))
 		end
-		M.composing = true
-		pcall(tip.Show, tip)
-		M.composing = false
+		M.ShowTip(tip)
 		local inner = BT.Pill.Number(tip.GetWidth and tip:GetWidth(), floor) - I.INSET
 		inner = math.max(floor - I.INSET, inner)
 		-- the tall icon from the name's top to the tags' foot, where the client
@@ -301,7 +308,7 @@ local function card(tip)
 			local at, g = T.LineOf(tip, i, "TextRight"), b.figs[i]
 			if f and at and g then
 				local size = BT.Fonts.Size(i == 1 and I.HEADLINE or I.FIG_SMALL)
-				if not (number and pcall(g.num.SetFont, g.num, number, size, "")) then
+				if not (number and BT.Fonts.Put(g.num, number, size, "")) then
 					BT.Fonts.Set(g.num, "text", i == 1 and I.HEADLINE or I.FIG_SMALL)
 				end
 				BT.Fonts.Set(g.label, "name", I.FIG_LABEL)
@@ -454,7 +461,7 @@ function M.TileBack(b, i)
 	return f
 end
 function M.PaintTileBack(f, fill)
-	if f.surface and pcall(BT.Pill.PaintSurface, f.surface, f, fill, { 0, 0, 0, 0 }) then
+	if f.surface and pcall(BT.Pill.PaintSurfaceOnce, f.surface, f, fill, { 0, 0, 0, 0 }) then
 		return
 	end
 	if not f.flat then
@@ -618,7 +625,7 @@ local function bSay(b, text, rgb, size, number, role)
 		b.bFs[b.nFs] = fs
 	end
 	local face = number and BT.Tip and BT.Tip.NUMBER
-	if not (face and pcall(fs.SetFont, fs, face, BT.Fonts.Size(size), "")) then
+	if not (face and BT.Fonts.Put(fs, face, BT.Fonts.Size(size), "")) then
 		BT.Fonts.Set(fs, role or "text", size)
 	end
 	fs:SetText(text)
@@ -1137,19 +1144,17 @@ function M.WriteItemB(tip, item, icon, level)
 	if lost > 0 and c.last() > headEnd then
 		T.Indent(tip, headEnd + 1, 0, nil, lost)
 	end
-	local inner = c.finish(floor, math.max(math.min(cap, needs), c.headNeeds or 0))
 	-- LESS UNDER THE FOOT (Josh 2026-11-16: "Need less padding on the bottom
 	-- of the footer"). The room under the foot's words is the tooltip's own
 	-- lower padding, which the card does not draw. So where there is a foot,
-	-- the tooltip is asked for B.FOOT_TRIM less of it, and shown again so
-	-- that the strip below is measured against where the edge now is.
-	if stripFrom and skins[tip] and M.Repad then
-		skins[tip].extraBottom = B.FOOT_TRIM
+	-- the tooltip is asked for B.FOOT_TRIM less of it.
+	-- (BEFORE IT IS SIZED, 2027-01-01: asked for after, the tooltip had to be
+	-- sized a second time for the strip to be measured against its edge)
+	if skins[tip] and M.Repad then
+		skins[tip].extraBottom = stripFrom and B.FOOT_TRIM or nil
 		M.Repad(tip, skins[tip], true)
-		M.composing = true
-		pcall(tip.Show, tip)
-		M.composing = false
 	end
+	local inner = c.finish(floor, math.max(math.min(cap, needs), c.headNeeds or 0))
 	local one = BT.Pill.Px(b.holder, 1) or 1
 
 	-- the band behind the name and the line under it, in the quality's colour
@@ -1478,7 +1483,10 @@ function M.RebuildItem(tip, data)
 	-- NOT THE PRICE TWICE (Josh's screenshots, 2026-10-18): the client adds its
 	-- own "Sell Price:" line after its data, and the card already says the
 	-- price in its footer, so that one is not carried
-	for _, row in ipairs(M.OthersLines(tip, data) or {}) do
+	local id = type(data) == "table" and data.id or nil
+	local okQ, quests = pcall(M.ItemQuestRows, plainLine(id))
+	quests = okQ and quests or {}
+	for _, row in ipairs(M.WithoutQuests(M.OthersLines(tip, data), quests) or {}) do
 		local note = isFootnote(row.text)
 		if note == "price" then
 			-- (the footer's coins say it)
@@ -1488,13 +1496,11 @@ function M.RebuildItem(tip, data)
 			M.AddOther(item.rest, row)
 		end
 	end
-	local id = type(data) == "table" and data.id or nil
 	item.class = M.ItemClass(id)
 	-- WHICH QUEST IT IS FOR (Josh 2026-11-28: "Are we able to add to the
 	-- quest item tooltip which quest the item is for?"), over whatever else
 	-- the client said: Modules/BagWindow/QuestItems.lua, Q.RowsFor
-	local okQ, quests = pcall(M.ItemQuestRows, plainLine(id))
-	for i, row in ipairs(okQ and quests or {}) do
+	for i, row in ipairs(quests) do
 		table.insert(item.rest, i, row)
 	end
 	-- cells another addon has for this item (BT.OnItemCells), asked before
@@ -1537,8 +1543,10 @@ function M.RebuildItem(tip, data)
 	-- the new card is said on the Testing page and the old card is written
 	local level = levelOf(tip)
 	local ok, err = false, nil
+	local new = false
 	if M.TILES_LOOK and M.WriteItemB then
 		ok, err = pcall(M.WriteItemB, tip, item, M.ItemIcon(id), level)
+		new = ok
 		if not ok then
 			BT.Err("tooltips.WriteItemB: " .. tostring(err))
 		end
@@ -1555,7 +1563,8 @@ function M.RebuildItem(tip, data)
 		BT.Err("tooltips.item: " .. tostring(err))
 		return "failed"
 	end
-	return true
+	-- (and whether it is the new card, which has sized the tooltip already)
+	return true, new
 end
 
 function M.ComposeItem(tip, data)
@@ -1593,7 +1602,11 @@ function M.ComposeItem(tip, data)
 			M.LeftBar(s)
 		end
 	end
-	spine()
+	-- ONCE, NOT BEFORE AND AFTER (2027-01-01, lag): a tooltip that has its skin
+	-- is dressed after the rebuild, below. This is for one that has none yet.
+	if not skins[tip] then
+		spine()
+	end
 	-- THE ITEM'S NAME IS LEFT ALONE (Josh 2026-09-20). It used to be blown up
 	-- to header size, on the grounds that the first line of a tooltip is its
 	-- heading. On a unit that is true and we rebuild the whole thing around
@@ -1608,8 +1621,9 @@ function M.ComposeItem(tip, data)
 	-- that does not know, its lines in the unit tooltip's style where they
 	-- are; then the footnotes quiet
 	M.Seen("item", data)
-	local rebuilt = M.RebuildItem(tip, data)
+	local rebuilt, sized = M.RebuildItem(tip, data)
 	if rebuilt == false then
+		spine()
 		-- the client's lines restyled where they are: no card, so none of a
 		-- card's parts (M.CardShown)
 		M.HideItemBits(tip)
@@ -1621,7 +1635,9 @@ function M.ComposeItem(tip, data)
 		-- client's own background back (GameTooltip_ClearStyle).
 		spine()
 	end
-	quietFooter(tip)
+	-- (a card that broke part way was never shown by M.ShowTip)
+	BT.UnitTip.PutSizes(tip)
+	local quieted = quietFooter(tip)
 	shadowTitle(tip)
 	-- before the Show below, which measures the tooltip with it in; a rebuilt
 	-- one has its level as a figure (M.ItemFigures)
@@ -1633,10 +1649,10 @@ function M.ComposeItem(tip, data)
 	-- of how an item tooltip came out with its words outside its own panel.
 	-- The two-pixel difference between a header's ink and the body's is worth
 	-- less than a tooltip that fits.
-	if tip.Show then
-		M.composing = true
-		pcall(tip.Show, tip)
-		M.composing = false
+	-- (NOT FOR A NEW CARD WITH NO FOOTNOTE, 2027-01-01, lag: it was sized as it
+	-- was written, and nothing on it has changed size since)
+	if tip.Show and not (sized and quieted == 0) then
+		M.ShowTip(tip)
 	end
 	repad(tip, skins[tip], true)
 end
@@ -2023,6 +2039,14 @@ if TooltipComparisonManager and TooltipComparisonManager.SetItemTooltip and hook
 			end
 		end
 	end)
+end
+
+-- what a card's time goes on, for the Testing page's CPU row (Core/Cpu.lua)
+for name, label in pairs({ ReadItem = "reading the item's lines", OthersLines = "reading other addons' lines",
+	ItemQuestRows = "its quests", Dress = "the tooltip's background", PaintTileBack = "the tiles' and boxes' backgrounds",
+	ShowTip = "the game sizing the tooltip", HideItemBits = "taking the last card off", WriteItemB = "writing the card, all of it",
+	ComposeItem = "all BeebMod does to one" }) do
+	M[name] = BT.Cpu.Part(M[name], label)
 end
 
 -- for the files after this one (M.shared, Tooltips.lua)

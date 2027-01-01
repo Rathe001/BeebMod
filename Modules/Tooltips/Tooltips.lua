@@ -204,7 +204,7 @@ local function applyEdge(tip, s)
 	-- OUTWARD (Josh 2026-09-22). A rare's two and an elite's four used to
 	-- grow into the tooltip and eat its padding; the inner edge now stays
 	-- where the hairline's is and the rest is drawn outside the frame
-	BT.Pill.PaintSurface(s.surface, tip, SKIN_FILL, colour, w, true)
+	BT.Pill.PaintSurfaceOnce(s.surface, tip, SKIN_FILL, colour, w, true)
 	-- THE SPINE IS THE LEFT EDGE (Josh 2026-09-22). On a plain edge the
 	-- rim's left bar gives way to it: a hairline beside a three-pixel bar of
 	-- colour read as a border with a stripe stuck on. A rare's silver and an

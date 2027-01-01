@@ -3,6 +3,96 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **The dock marks a number that needs you.** It turns amber or red behind the
+  number:
+  - Bags nearly full.
+  - Gear at half durability or below. A broken piece says so.
+  - Food or water down to 5. Everything you can use counts together.
+  - Class reagents running low, and ammo at 200 or fewer.
+  - FPS under 30, or latency of 250 ms or more.
+- **Less lag with an item comparison open.** The tooltips do less work while
+  they stay up.
+- **Less work in crowded places.** BeebMod draws friendly nameplates a few at a
+  time when many players appear. It also listens to fewer events from players
+  around you. A Ledger with thousands of characters puts less load on the
+  game.
+- **Class reagents stay in the dock at 0.** They used to disappear when you
+  ran out.
+- **Nesingwary's Expedition is gone.** The journal of kills, its cards, its
+  line in the dock and your kills on an enemy's tooltip are removed. FojjiCore
+  already covers most of it. BeebMod no longer counts kills. The kills it had
+  counted are deleted from your saved file the next time you log in.
+- **The boss notes are gone too.** FojjiCore's Dungeon Journal has notes for
+  each boss. The quest tracker still shows a dungeon's own quests while you
+  are in it.
+- **FojjiCore's small windows stand in the dock.** They are its dungeon bar,
+  speedrun timer, Group XP window and guild queue for battlegrounds. They used
+  to float beside it. They are under the quests, above the menu buttons. They
+  work as before, and FojjiCore still decides when they show. Campfires open
+  under Group XP. To have them float again, switch off FojjiCore on the Dock's
+  page.
+- **More is left to FojjiCore.** With FojjiCore on, BeebMod no longer shows
+  these, because FojjiCore has them. Without it nothing changes:
+  - The score, bases, flags and capture timers in a battleground. Both teams'
+    levels and your team's item level stay.
+  - The spells to train on the Experience tooltip.
+  - Double right-click to fish. In FojjiCore, turn on "One-key fishing" and
+    set "Fishing key" to "Double right-click".
+- **FojjiCore's minimap pins stay where they belong.** Its waypoint, boats and
+  gathering icons could be moved into the row along the bottom of the minimap
+  and fade until you pointed at it.
+- **FojjiCore's gear score can read a player BeebMod is reading too.** Both
+  addons ask the game about the player you point at. They now share one
+  answer.
+- **A quest item names its quest once.** FojjiCore's "Needed for" line is left
+  out of the tooltip when BeebMod already shows that quest.
+- **Item comparisons count spell crit from an "Equip:" line.** Eye of the
+  Beast gives 1% crit with spells. The game leaves that off its list of the
+  item's stats, so the Healer and DPS tiles priced the trinket as if it had no
+  crit. Spell hit from such a line counts now as well.
+- **The Healer tile stands between a dungeon and a raid.** It priced every
+  fight at three minutes, which favored mana regeneration. Half of it is now a
+  pull of one minute. A paladin's Infusion of Light counts too.
+- **Buffs and debuffs of a group member who left and came back.** The target
+  frame could show each one twice, and pointing at one could name another. The
+  frames now read them again when somebody goes out of sight or returns.
+- **See who is being resurrected.** While someone in your group casts a
+  resurrection, the icon pulses on the dead player's party or raid frame.
+  It stays still once the offer is waiting for them. It goes by the caster's
+  target, so a mouseover cast by someone else doesn't show.
+- **Your own incoming heal is green.** Other healers' heals stay a faint
+  class colour after it. Both used to be the same colour, so two heals on one
+  player looked like one big heal of yours.
+- **The dispel highlight leaves out debuffs nobody can dispel.** It goes by
+  the game's own mark for them. Before, it lit up for any debuff of a type
+  your class can remove.
+- **Dungeon pins are gone from the world map.** Other addons, such as
+  FojjiCore and OpenMap, already show where dungeons are. The switch and the
+  line in the map's filter menu went with them. The XP tooltip still lists
+  dungeons for your level.
+- **Role icons on the raid frames.** Each member's shield, cross or sword is
+  before their name, as on the party frames. It is a little smaller there.
+- **Raid markers can sit above players in dungeons and raids.** The game draws
+  friendly nameplates there and puts the marker left of the health bar. Turn
+  on "Only names in dungeons and raids" under Nameplates to have it on top.
+  Those nameplates then lose their health bar, level and buffs. It is off to
+  begin with.
+- **One repair message with FojjiCore.** Both addons repaired at a vendor and
+  both said so in chat. If FojjiCore is set to repair or to sell grey items,
+  BeebMod now leaves that to it.
+- **One item level on a player's tooltip with FojjiCore.** FojjiCore's line
+  now shows only the gear score, since BeebMod already has the item level
+  above it.
+- **Addon buttons that appear late join the row.** Core Loot Manager makes its
+  minimap button several seconds after you log in, and it could stay on the
+  minimap.
+- **Stack bars no longer go missing after a login or `/reload`.** Seal stacks
+  and the other stacks on the personal resource display could be gone for the
+  whole session if the game was slow to load your talents. Stacks on enemy
+  nameplates had the same problem.
+
 ## 1.35.1
 
 - **Long names in the character window no longer cover the line below.** A

@@ -16,7 +16,7 @@
 -- a player straight from the game's right-click menu on them, with no window
 -- open (Modules/Ledger/Menu.lua). It is also where tags are made and deleted.
 --
--- IN THE JOURNALS' WINDOW (Josh 2026-10-05, the "Sister journals" canvas):
+-- IN THE JOURNAL'S WINDOW (Josh 2026-10-05, the "Sister journals" canvas):
 -- the page's rail is what to show - everyone, your notes, or one tag, each
 -- with how many - and the search box is on the toolbar over the cards, as
 -- the Field Journal's is.
@@ -1146,6 +1146,11 @@ B.BOOK_EVERY = 10
 function B.Tick()
 	if not (panel and BT.Enabled("ledger") and B.Showing()) then
 		return false
+	end
+	-- a big book is folded while you play: its rows made ready for a search
+	-- while this page is up (Core/DB.lua)
+	if BT.DB and BT.DB.Warm then
+		BT.DB.Warm(BT.db)
 	end
 	local notes, book = N.rev, bookRev()
 	if notes == seenNotes and book == seenBook then

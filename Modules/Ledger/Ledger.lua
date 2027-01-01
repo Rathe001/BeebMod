@@ -69,7 +69,7 @@ end
 
 function M:OnDisable()
 	BT.Find.CloseEditor()
-	-- and its window, as the Expedition's goes with it (2026-10-05, audit): left
+	-- and its window (2026-10-05, audit): left
 	-- open, its cards still wrote notes and tags with the Ledger switched off
 	if BT.CensusWindow and BT.CensusWindow.Hide then
 		BT.CensusWindow.Hide()

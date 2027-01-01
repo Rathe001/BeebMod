@@ -236,6 +236,17 @@ function U.Throttle(window)
 	end
 end
 
+-- ONE UNIT'S NEWS, NOT EVERYBODY'S (Josh 2027-01-01: "lag when many players
+-- are around in major cities"). A unit event asked for plainly is heard for
+-- every unit in range: in a city, each buff on each player. Asked for through
+-- here it is heard for `unit` alone; any other event is asked for as ever.
+function U.Hear(frame, event, unit)
+	if unit and event:find("^UNIT_") and frame.RegisterUnitEvent and pcall(frame.RegisterUnitEvent, frame, event, unit) then
+		return true
+	end
+	return (pcall(frame.RegisterEvent, frame, event))
+end
+
 -- How old an answer is allowed to be before we stop repeating it as if it
 -- were true. Nothing refreshes these but meeting the character again.
 U.STALE = { level = 43200 }

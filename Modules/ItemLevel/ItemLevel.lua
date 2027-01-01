@@ -254,7 +254,7 @@ end
 M.events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED",
 	"PLAYER_AVG_ITEM_LEVEL_UPDATE", "GET_ITEM_INFO_RECEIVED", "UNIT_INVENTORY_CHANGED" }) do
-	pcall(M.events.RegisterEvent, M.events, event)
+	BT.Util.Hear(M.events, event, "player")
 end
 local queued = false
 M.events:SetScript("OnEvent", function(_, event, unit)

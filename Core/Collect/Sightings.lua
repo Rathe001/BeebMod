@@ -284,7 +284,8 @@ function C.Backfill(budget)
 	-- written after the walk: a rename can add a row and empty this one, and
 	-- adding to the table being walked is an "invalid key to next"
 	local renames = {}
-	for key, row in pairs(DB.Players(BT.db)) do
+	-- (the rows out of the fold: one with no class is never in it, DB.Fold)
+	for key, row in pairs(DB.Loose(BT.db)) do
 		-- A PACKED ROW IS A TIDY ONE (Josh 2026-09-24): only a real GUID
 		-- goes into the string, so a packed row with a class has nothing
 		-- to put right, and one without is unpacked to be filled in. The
@@ -570,16 +571,19 @@ handlers.PLAYER_LOGOUT = function()
 	if not (BT.DB and type(BeebModDB) == "table" and type(BeebModDB.realms) == "table") then
 		return
 	end
-	pcall(function()
-		local packed = 0
-		for key, book in pairs(BeebModDB.realms) do
-			if type(book) == "table" and type(book.players) == "table" then
+	-- EACH BOOK BY ITSELF (Josh 2027-01-01): this also takes a folded book out
+	-- of its strings (DB.Open), and one that failed must not keep the next
+	-- from it. A book that stays folded is opened at the next login.
+	local packed = 0
+	for key, book in pairs(BeebModDB.realms) do
+		if type(book) == "table" and type(book.players) == "table" then
+			pcall(function()
 				book.realm = book.realm or key:match("^(.-)|")
 				packed = packed + DB.PackAll(book)
-			end
+			end)
 		end
-		BeebModDB.packedAtLogout = packed
-	end)
+	end
+	BeebModDB.packedAtLogout = packed
 end
 
 -- the tests reach the login handler through this rather than through an event
@@ -617,4 +621,13 @@ end
 -- the census's share of every loading screen, once the core has bound
 BT.OnWorld(function(initial, reloading)
 	C.World(initial, reloading)
+	-- THEN THE BOOK IS FOLDED (Core/DB.lua, DB.Fold), behind the loading
+	-- screen and after everything above that walks all of it. Once: a book
+	-- already folded is left alone.
+	if type(BeebModDB) == "table" then
+		local ok, err = pcall(DB.FoldAll, BeebModDB.realms)
+		if not ok then
+			BT.Err("census.fold: " .. tostring(err))
+		end
+	end
 end)

@@ -904,20 +904,34 @@ local function hereZone()
 end
 
 -- the dungeon or raid you are in, as a zone key, and every key its quests
--- may be filed under; nil outside one (Modules/Encounter/Encounter.lua,
--- which answers whether its notes are on or not)
+-- may be filed under - the instance's name and the zone's, which may not be
+-- spelled alike; nil outside one
 --
 -- A BATTLEGROUND IS LISTED THE SAME WAY (Josh 2026-11-26: "I'd like to have a
 -- pvp mode for the dock though, so it shows less clutter (similar to in a
 -- dungeon). Only show quests relevent to the battleground"): the quests the
 -- log files under the battleground's name, and the rest folded under one
 -- line (Modules/PvP/Teams.lua, T.Place).
+local function answer(fn)
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, a, b = pcall(fn)
+	if not ok or (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then
+		return nil
+	end
+	return a, b
+end
 local function dungeonHere()
-	local E = BT.Encounter
-	if E and E.Here then
-		local key, _, _, keys = E.Here()
-		if key then
-			return key, keys
+	local inside, kind = answer(rawget(_G, "IsInInstance"))
+	if inside and (kind == "party" or kind == "raid") then
+		local a = Q.ZoneKey(answer(rawget(_G, "GetInstanceInfo")))
+		local b = Q.ZoneKey(answer(rawget(_G, "GetRealZoneText")))
+		if a or b then
+			local keys = {}
+			if a then keys[a] = true end
+			if b then keys[b] = true end
+			return a or b, keys
 		end
 	end
 	local T = BT.Teams

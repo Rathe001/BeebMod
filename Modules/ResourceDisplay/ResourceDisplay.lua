@@ -542,8 +542,7 @@ end
 -- WHAT IS MEASURED: your target, or with none the enemy the game has soft-
 -- targeted (Josh 2026-10-18, on controllers: with one, the game picks the
 -- enemy in front of you, "softenemy", and your attacks go to it without a
--- target of yours). The Expedition counts its kills the same way
--- (Modules/Expedition/Kills.lua).
+-- target of yours).
 function M.ReachUnit()
 	if seen("target") then
 		return "target"
@@ -905,7 +904,7 @@ function M.StackSpecs(chips)
 	if kept and kept.all == all then
 		return kept.specs, kept.sig
 	end
-	local talents, read = M.Talents()
+	local talents, read, whole = M.Talents()
 	M.stackSaid.talents = read
 	local out, names = {}, {}
 	for _, spec in ipairs(all) do
@@ -916,7 +915,11 @@ function M.StackSpecs(chips)
 		end
 	end
 	local sig = table.concat(names, ",")
-	specCache[key] = { all = all, specs = out, sig = sig }
+	-- (no talents may only mean the game has not loaded them, and one it can't
+	-- name yet may be the one that gives a bar: T.Talents)
+	if (read or 0) > 0 and whole ~= false then
+		specCache[key] = { all = all, specs = out, sig = sig }
+	end
 	return out, sig
 end
 
@@ -1887,6 +1890,17 @@ function M.Watch()
 		return M.events
 	end
 	M.events = CreateFrame("Frame")
+	-- talents the game had not loaded when the rows were first asked for
+	local T = timers()
+	if T and T.OnTalents then
+		T.OnTalents(function()
+			M.DropSpecs()
+			if BT.Enabled("resourcedisplay") then
+				pcall(M.Stack)
+				pcall(M.Chips)
+			end
+		end)
+	end
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
 		"PLAYER_TARGET_CHANGED", "UPDATE_SHAPESHIFT_FORM", "CVAR_UPDATE", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED",
 		"PLAYER_REGEN_DISABLED",

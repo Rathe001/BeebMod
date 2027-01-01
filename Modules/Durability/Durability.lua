@@ -113,7 +113,14 @@ function M.Cell(d)
 	elseif d.pct <= 50 then
 		state = "warn"
 	end
-	return { icon = ANVIL, text = d.pct .. "%", state = state }
+	-- A BROKEN PIECE SAYS SO: "90%" in red would not say why
+	local gone = 0
+	for _, item in ipairs(d.items or {}) do
+		if item.cur <= 0 then
+			gone = gone + 1
+		end
+	end
+	return { icon = ANVIL, text = gone > 0 and (gone .. " broken") or (d.pct .. "%"), state = state }
 end
 
 function M.Update()

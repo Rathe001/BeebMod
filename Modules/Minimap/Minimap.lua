@@ -1069,16 +1069,38 @@ function M.Keepers(frame, map, plain)
 	-- it. Questie put each one back in its place a moment later; the fade
 	-- stayed. A pin, and anything hanging off one, is passed over: not
 	-- moved, not sized, not faded, not put away.
-	local line = BT.MapButtons
-	local function pinned(f)
-		if not (line and line.IsMapPin) then
+	--
+	-- NOR IS A NAMELESS FRAME AN ADDON HUNG ON THE MAP (2027-01-01, going
+	-- through FojjiCore). Its waypoint arrow, boats, gathering icons and
+	-- skyborne spots are plain frames with no name, children of the map. They
+	-- were given a slot in the row, scaled to it and faded. Everything the
+	-- game hangs on the map itself has a name or a key there
+	-- (Blizzard_Minimap/Mainline/Minimap.xml), and an addon's button is a
+	-- Button. What BeebMod brought to the map (moved) is not a pin.
+	local keyed = {}
+	pcall(function()
+		for _, v in pairs(map) do
+			if type(v) == "table" then
+				keyed[v] = true
+			end
+		end
+	end)
+	local function nameless(f)
+		if keyed[f] or moved[f] or hidden[f] or not isFrame(f) or nameOf(f) ~= "" then
 			return false
 		end
+		local ok, kind = pcall(function()
+			return f:GetParent() == map and f:GetObjectType()
+		end)
+		return ok and kind == "Frame"
+	end
+	local line = BT.MapButtons
+	local function pinned(f)
 		for _ = 1, 4 do
 			if type(f) ~= "table" or f == map or f == frame or f == UIParent then
 				return false
 			end
-			if line.IsMapPin(f) then
+			if nameless(f) or (line and line.IsMapPin and line.IsMapPin(f)) then
 				return true
 			end
 			f = f.GetParent and f:GetParent()

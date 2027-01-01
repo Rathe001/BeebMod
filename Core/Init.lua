@@ -42,7 +42,7 @@ BT.SCHEMA = 14
 -- Bumped by hand whenever something changes that must be reloaded to take
 -- effect. What loaded, on the Testing page, prints it, so "did the reload
 -- take?" is never a guess.
-BT.BUILD = "2026-12-29-item-last"
+BT.BUILD = "2027-01-01-fojji-dock"
 
 -- A COPY TO WORK ON, OR A COPY TO PLAY WITH (Josh 2026-10-05: "is there a way
 -- to disable it in production builds so normal users don't see it?"). The
@@ -168,7 +168,14 @@ end
 -- bag bar now, and since 2026-09-29 its key as well (Core/Rename.lua), so
 -- "bags" is off this list: every release until then dropped the restyle's
 -- leftovers at each bind, and from here on the name is a live module's.
-BT.RETIRED = {}
+-- "entrances" was the dungeon pins on the world map (Josh 2026-12-31: "Many
+-- other addons already do this").
+-- "encounter" was the boss notes beside the dock (Josh 2026-12-31: "I think
+-- we can remove the dungeon notes feature completely ... Many of these are
+-- already handled by Fojji"). Nesingwary's Expedition went the same day, and
+-- its record of kills with it (asked whether to delete it: "Yes").
+BT.RETIRED = { "entrances", "encounter", "expedition", "expeditionUI", "expeditionLine",
+	"expeditionToasts", "expeditionSound", "expeditionDiscover", "expeditionShows" }
 
 function BT.DropRetired()
 	local s = BT.settings
@@ -183,6 +190,9 @@ function BT.DropRetired()
 			end
 			if type(s.modules) == "table" and s.modules[key] ~= nil then
 				s.modules[key], n = nil, n + 1
+			end
+			if type(s.features) == "table" and s.features[key] ~= nil then
+				s.features[key], n = nil, n + 1
 			end
 			if type(s.order) == "table" then
 				for i = #s.order, 1, -1 do
@@ -332,21 +342,21 @@ end
 -- Each is a switch of its own over every module in it. Switching a feature
 -- off takes all of its modules with it and remembers each one's own switch,
 -- so switching it back on brings back exactly what you had. A feature with
--- one page (the Ledger, the Expedition) IS its module: switched on, the
+-- one page (the Ledger) IS its module: switched on, the
 -- module is on too.
 --
 -- The dock's logo and cog are none of these: they are always there, the way
 -- back into the settings whatever is switched off (UI/Dock.lua).
 -- ---------------------------------------------------------------------------
--- THE SETTINGS CANVAS (Josh 2026-10-04, locked the same day): five
--- features in two groups - what changes your interface, and the two
--- journals - each with a line under its page's title that says plainly what
+-- THE SETTINGS CANVAS (Josh 2026-10-04, locked the same day): the
+-- features in two groups - what changes your interface, and the
+-- journal - each with a line under its page's title that says plainly what
 -- it is (`blurb`). Its keeper's words under it (`quote`, `by`) went on
 -- 2026-10-18 (Josh: "The RP is a bit too cheesy I think").
 -- NOT TONGUE IN CHEEK (Josh 2026-10-18: "Yes, let's ditch the tongue in
 -- cheek style"): the interface features' lines were jokes ("Even the
 -- seventeen quests you swear you'll finish") and are as plain as the
--- journals' now, the welcome window's words (UI/Welcome.lua, BT.Welcome.ABOUT).
+-- journal's now, the welcome window's words (UI/Welcome.lua, BT.Welcome.ABOUT).
 -- The first login has its own words for each, and its pictures. The Census
 -- is a part of the Ledger now (BT.MergeCensus), and Interface is called Game
 -- frames.
@@ -362,22 +372,12 @@ BT.FEATURES = {
 	-- gold. Is there something we could use that would be more of the 'big
 	-- brother is watching' vibe, but still keep the WoW RP?"). The house of
 	-- Lord Jorach Ravenholdt, neutral spies and assassins in the Alterac
-	-- Mountains, keeping a file on everyone, as the Expedition is
-	-- Nesingwary's. It was the Steamwheedle Ledger for a day (2026-10-04).
+	-- Mountains, keeping a file on everyone. It was the Steamwheedle Ledger for a day (2026-10-04).
 	-- "Ledger" where there is no room. Its colour is a raven's violet, not
 	-- the Alliance's blue nor the Horde's red.
 	{ key = "ledger", title = "Ravenholdt Ledger", short = "Ledger", group = "journals", color = { 0.61, 0.50, 0.82 },
 		single = "ledger",
 		blurb = "A record of every player you meet" },
-	-- NESINGWARY'S EXPEDITION (Josh 2026-09-27: "make the player feel like
-	-- they are part of the nesingwary expidition"). Its key, module, files and
-	-- saved journal took the name too on 2026-09-29 (Core/Rename.lua).
-	-- HEMET, NOT JUNIOR (Josh 2026-10-05: "I think we should drop Jr."): in
-	-- 1.12 the camp in Stranglethorn is Hemet Nesingwary's own. His son took
-	-- it over in The Burning Crusade.
-	{ key = "expedition", title = "Nesingwary's Expedition", short = "Expedition", group = "journals",
-		color = { 0.44, 0.64, 0.80 }, single = "expedition",
-		blurb = "A journal of every enemy you kill" },
 }
 local featureByKey = {}
 for _, f in ipairs(BT.FEATURES) do
@@ -807,12 +807,11 @@ end
 -- probably be a different game client, so it might happen automatically,
 -- but we should make sure"). A launch client in a game folder of its own
 -- starts with an empty saved file, but a player who copies the old WTF
--- folder across brings the beta's file with it. Everything the census, the
--- Ledger and the Expedition keep is filed under a realm's name, and the beta
+-- folder across brings the beta's file with it. Everything the census and
+-- the Ledger keep is filed under a realm's name, and the beta
 -- realms have "Beta" in theirs ("Classic Beta PvE 2"). So on the first login
 -- to a realm without it, every record filed under a beta realm goes: the
--- characters seen, the notes, tags and commendations, each character's
--- kills, and the enemies only those characters had killed. And every other
+-- characters seen, the notes, tags and commendations. And every other
 -- record a beta character has (Josh, the same day: "all character records
 -- should be dropped"): the XP, reputation, gold, clock, PvP and pickpocket
 -- figures, each a table in the settings keyed "Name@Realm" (U.MeKey).
@@ -840,7 +839,7 @@ function BT.DropBeta(realm)
 		return nil
 	end
 	local gone = BT.IsBetaRealm
-	local out = { books = 0, characters = 0, ledger = 0, people = 0, journals = 0, enemies = 0, records = 0 }
+	local out = { books = 0, characters = 0, ledger = 0, people = 0, records = 0 }
 	for key, book in pairs(type(BeebModDB.realms) == "table" and BeebModDB.realms or {}) do
 		if gone(type(key) == "string" and key:match("^(.-)|") or key) then
 			for _ in pairs(type(book) == "table" and type(book.players) == "table" and book.players or {}) do
@@ -853,9 +852,6 @@ function BT.DropBeta(realm)
 	if BT.Notes and BT.Notes.DropRealms then
 		out.ledger, out.people = BT.Notes.DropRealms(gone)
 	end
-	if BT.Expedition and BT.Expedition.DropRealms then
-		out.journals, out.enemies = BT.Expedition.DropRealms(gone)
-	end
 	for _, store in pairs(type(BeebModDB.settings) == "table" and BeebModDB.settings or {}) do
 		if type(store) == "table" then
 			for who in pairs(store) do
@@ -866,7 +862,7 @@ function BT.DropBeta(realm)
 			end
 		end
 	end
-	if out.books == 0 and out.ledger == 0 and out.journals == 0 and out.records == 0 then
+	if out.books == 0 and out.ledger == 0 and out.records == 0 then
 		return nil
 	end
 	-- AND WHAT A BETA CHARACTER FILED UNDER ITS NAME ALONE (2026-10-17,
@@ -885,30 +881,14 @@ function BT.DropBeta(realm)
 			end
 		end
 	end
-	-- AND WHAT THE ENCOUNTER NOTES KEEP BY CHARACTER (2026-11-11, audit): the
-	-- dungeon run, the panel shut and the role picked are filed under a
-	-- character's GUID, which says no realm, so the pass above never found
-	-- them. A launch character has none yet on the login that finds the
-	-- beta's records, so all of them go.
-	local enc = type(BeebModDB.settings) == "table" and BeebModDB.settings.encounter
-	if type(enc) == "table" then
-		for _, k in ipairs(BT.BETA_BY_GUID) do
-			if type(enc[k]) == "table" then
-				for _ in pairs(enc[k]) do
-					out.records = out.records + 1
-				end
-				enc[k] = nil
-			end
-		end
-	end
 	if out.books > 0 and BT.DB then
 		BT.DB.rev = (BT.DB.rev or 0) + 1
 	end
 	BT.betaDropped = out
 	-- SAID, ONCE (2026-10-17, audit): a player's copy has no Testing page,
-	-- and the journals came up empty at launch with no word why
+	-- and the Ledger came up empty at launch with no word why
 	if BT.Util and BT.Util.Print then
-		BT.Util.Print("Cleared the Ledger, Expedition and character records from the beta realms. "
+		BT.Util.Print("Cleared the Ledger and character records from the beta realms. "
 			.. "Your settings and tags stay.")
 	end
 	return out
@@ -916,8 +896,6 @@ end
 
 -- the settings that hold one record a character, keyed "Name@Realm" now
 BT.BETA_BARE = { "xp", "xpPace", "rep", "currency", "clock", "pvp", "pickpocket" }
--- the encounter notes' tables that hold one record a character, keyed by GUID
-BT.BETA_BY_GUID = { "runs", "shut", "roles" }
 
 -- ---------------------------------------------------------------------------
 -- THE BOOK
@@ -1005,10 +983,8 @@ function BT.BootReport()
 		r.schema = BeebModDB.schema
 		r.settings = type(BeebModDB.settings) == "table"
 		for key, book in pairs(BeebModDB.realms or {}) do
-			local n = 0
-			for _ in pairs(book.players or {}) do
-				n = n + 1
-			end
+			-- (counted where they are: a book can come back folded, Core/DB.lua)
+			local n = BT.DB and BT.DB.Count and (BT.DB.Count(book)) or 0
 			r.books[#r.books + 1] = { key = key, n = n }
 			r.total = r.total + n
 		end
@@ -1062,6 +1038,11 @@ function BT.Rebind(realm, faction)
 end
 
 function BT.Bind(realm, faction)
+	-- a book saved folded, by a logout that could not finish (Core/DB.lua):
+	-- opened before anything counts it or decides it came up empty
+	if BT.DB and BT.DB.OpenAll and type(BeebModDB) == "table" then
+		BT.DB.OpenAll(BeebModDB.realms)
+	end
 	BT.boot = BT.boot or BT.BootReport()
 	if type(BeebModDB) ~= "table" then
 		BeebModDB = {}
@@ -1079,6 +1060,9 @@ function BT.Bind(realm, faction)
 	-- and its rows under "Name@Realm"; every key of every book, the Ledger's
 	-- too, is folded back to the name alone below, and the list goes.
 	BeebModDB.servers = nil
+	-- the record of the security module, taken out before it was released
+	-- (Josh 2026-12-30)
+	BeebModDB.securityLog = nil
 	-- records more than a day old (BT.DropOldRecords). The record of enemy
 	-- casts, from the abilities list that is gone, was dropped here at every
 	-- load; it was older than a day long ago, and the key is the looks
@@ -1225,9 +1209,7 @@ function BT.AcceptLateBook()
 	local n = 0
 	for key, book in pairs(BeebModDB.realms) do
 		if type(key) == "string" and key:match("^(.-)|") == sc.realm and type(book) == "table" and book ~= BT.db then
-			for _ in pairs(book.players or {}) do
-				n = n + 1
-			end
+			n = n + (BT.DB.Count(book))
 		end
 	end
 	if n == 0 then
@@ -1349,10 +1331,7 @@ function BT.OtherBooks()
 	local out = {}
 	for key, book in pairs(BeebModDB and BeebModDB.realms or {}) do
 		if key ~= (BT.scope and BT.scope.key) and type(book) == "table" then
-			local n = 0
-			for _ in pairs(book.players or {}) do
-				n = n + 1
-			end
+			local n = (BT.DB.Count(book))
 			local realm, side = tostring(key):match("^(.-)|(.*)$")
 			local name = realm and (side == BT.ALL_SIDES and realm or (realm .. " " .. side)) or tostring(key)
 			out[#out + 1] = { key = key, name = name, n = n }

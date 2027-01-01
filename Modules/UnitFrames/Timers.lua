@@ -367,22 +367,42 @@ end
 -- the whole tree whenever the spellbook changed: mounting, a druid's form.
 -- They are read once and kept until a talent moves (T.DropTalents, on
 -- TRAIT_CONFIG_UPDATED and PLAYER_TALENT_UPDATE).
+--
+-- NONE IS NOT KEPT (Josh 2026-12-30: "my 3 seal bars arent showing on
+-- personal resource display"). At a login or a /reload the game may have no
+-- talents to give yet. That was kept as "no talents", and with no talent
+-- moving nothing asked again, so the rows were missing for the whole
+-- session. An answer with nothing in it, or with a talent the game could not
+-- name, stands for a second. T.TALENT_LOOKS are the seconds after a loading
+-- screen at which it is asked again, until there is a whole one, and then
+-- those who show things by talent are told (T.OnTalents). They are told once
+-- after each loading screen, whoever it was that read them whole: a nameplate
+-- asking between two looks used to end the looks with nobody told (review,
+-- 2027-01-01).
 local talents, talentCount
+local talentsAt -- when an answer that may not be the whole one was read
 
 local function hidden(v)
 	return issecretvalue and issecretvalue(v) or false
 end
 
 function T.DropTalents()
-	talents, talentCount = nil, nil
+	talents, talentCount, talentsAt = nil, nil, nil
 end
 
+-- whether the talents have been read whole
+function T.TalentsRead()
+	return talents ~= nil and talentsAt == nil
+end
+
+-- your talents by name, how many, and whether that is all of them
 function T.Talents()
-	if talents then
-		return talents, talentCount
+	local at = type(GetTime) == "function" and GetTime() or 0
+	if talents and not (talentsAt and at - talentsAt >= 1) then
+		return talents, talentCount, talentsAt == nil
 	end
-	local found, n = {}, 0
-	pcall(function()
+	local found, n, unnamed = {}, 0, false
+	local whole = pcall(function()
 		local config = C_ClassTalents.GetActiveConfigID()
 		local info = config and C_Traits.GetConfigInfo(config)
 		for _, tree in ipairs(info and info.treeIDs or {}) do
@@ -399,18 +419,24 @@ function T.Talents()
 							names[#names + 1] = C_Spell.GetSpellName(id) or false
 						end
 					end
+					local named = false
 					for _, name in ipairs(names) do
-						if type(name) == "string" and not hidden(name) and name ~= "" and not found[name] then
-							found[name] = true
-							n = n + 1
+						if type(name) == "string" and not hidden(name) and name ~= "" then
+							named = true
+							if not found[name] then
+								found[name] = true
+								n = n + 1
+							end
 						end
 					end
+					unnamed = unnamed or not named
 				end
 			end
 		end
 	end)
 	talents, talentCount = found, n
-	return found, n
+	talentsAt = (not whole or n == 0 or unnamed) and at or nil
+	return found, n, talentsAt == nil
 end
 
 -- whether you have what gives a buff or a debuff, by the line's name
@@ -441,7 +467,36 @@ do
 	for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD" }) do
 		pcall(watch.RegisterEvent, watch, event)
 	end
-	watch:SetScript("OnEvent", T.DropTalents)
+	T.TALENT_LOOKS = { 1, 3, 8, 20 }
+	local told, run = {}, 0
+	function T.OnTalents(fn)
+		told[#told + 1] = fn
+	end
+	-- asked again until they are read whole; `run` ends the looks of a
+	-- loading screen before this one
+	local function look(mine, i)
+		if mine ~= run then
+			return
+		end
+		T.Talents()
+		if T.TalentsRead() then
+			for _, fn in ipairs(told) do
+				pcall(fn)
+			end
+		elseif T.TALENT_LOOKS[i + 1] then
+			C_Timer.After(T.TALENT_LOOKS[i + 1] - T.TALENT_LOOKS[i], function() look(mine, i + 1) end)
+		end
+	end
+	T.talentWatch = watch
+	watch:SetScript("OnEvent", function(_, event)
+		T.DropTalents()
+		if event == "PLAYER_ENTERING_WORLD" and C_Timer and C_Timer.After then
+			run = run + 1
+			local mine = run
+			T.Talents()
+			C_Timer.After(T.TALENT_LOOKS[1], function() look(mine, 1) end)
+		end
+	end)
 end
 
 -- NOT FOUND IS NOT FINAL (Josh 2026-09-24: no bar at all on the first

@@ -1,12 +1,11 @@
-BeebMod is a UI addon for WoW: Forever. It has five parts:
+BeebMod is a UI addon for WoW: Forever. It has four parts:
 
 - **Dock:** a panel at the side of your screen with your minimap, XP, quests and stats
 - **Unit frames:** new player, party, target and raid frames, plus nameplates
 - **Game frames:** the game's own bars, bags, chat and tooltips, restyled to match
 - **Ravenholdt Ledger:** a record of every player you meet
-- **Nesingwary's Expedition:** a journal of every enemy you kill
 
-Use all five or only the ones you like. On your first login BeebMod asks which ones you want. Anything you switch off goes back to the default UI.
+Use all four or only the ones you like. On your first login BeebMod asks which ones you want. Anything you switch off goes back to the default UI.
 
 If something breaks, please report it on GitHub (link at the bottom).
 
@@ -20,12 +19,14 @@ If something breaks, please report it on GitHub (link at the bottom).
 - Other addons' minimap buttons gathered in one row
 - XP bar with time to level at your current XP per hour
 - Zones and dungeons for your level in the XP tooltip
-- PvP rank, reputation and journal ranks
+- PvP rank, reputation and Ledger rank
 - Gold, bag space, durability, item level, speed, FPS and latency
 - Best drop to farm in your zone and in the world, with gold per hour
 - Quest list grouped by zone
-- In a dungeon, its own quests and notes for each boss by role
-- In a battleground, its own quests, both teams' levels, the score, bases and capture timers
+- In a dungeon, its own quests
+- FojjiCore's dungeon bar, speedrun timer, Group XP window and guild queue, if you have FojjiCore
+- In a battleground, its own quests, both teams' levels and your team's item level
+- Battleground score, bases and capture timers, if you don't have FojjiCore
 - The game's menu buttons
 - Drag the rows into any order you like
 
@@ -79,20 +80,6 @@ A record of every player you come across. It's saved on your computer only.
 
 ![A note on a player's tooltip](https://raw.githubusercontent.com/Rathe001/BeebMod/main/docs/screens/ledger3.jpg)
 
-### Nesingwary's Expedition
-
-![A page for every enemy](https://raw.githubusercontent.com/Rathe001/BeebMod/main/docs/screens/expedition1.jpg)
-
-A bestiary that fills in as you play.
-
-- A page for every enemy with its model, lore and abilities
-- A map of where you killed it
-- Bronze, Silver, Gold and Platinum mastery for each enemy at 10, 50, 150 and 500 kills (fewer for elites and rares)
-- Commendations for kills, creature types, rares, elites, world bosses and zones
-- Ranks from Greenhorn to Expedition Leader
-
-![Every enemy you've killed](https://raw.githubusercontent.com/Rathe001/BeebMod/main/docs/screens/expedition3.jpg)
-
 ## How to use
 
 Click the cog on the dock or type `/bt` to open the settings. Each feature has its own page. The search box at the top finds any setting by name.
@@ -111,7 +98,7 @@ Yes. Every feature has its own switch. So do most of the parts inside it. Whatev
 **Does the Ledger share anything with other players?**
 No. It only saves what the game already shows you. Everything stays on your computer.
 
-**Will my Ledger and Expedition carry over from the beta?**
+**Will my Ledger carry over from the beta?**
 No. The first time you log in on a launch realm, BeebMod clears what it recorded on the beta realms. Your settings stay.
 
 **Does it work on Classic Era or Retail?**
@@ -125,7 +112,6 @@ If the game showed an error, please paste the whole text.
 
 ## Credits
 
-- Enemy lore from the Warcraft Wiki
-- Enemy abilities, which enemies drop each quest item, and which quests each quest item is for, from the VMaNGOS database
+- Which enemies drop each quest item, and which quests each quest item is for, from the VMaNGOS database
 - Which quests the quest items new to WoW: Forever are for, from QuestieDB (Questie)
 - Built with Claude Code

@@ -123,14 +123,47 @@ end
 -- change them, and handed straight back when the tooltip goes away. Weak keys:
 -- a FontString the client throws away takes its entry with it.
 local before = setmetatable({}, { __mode = "k" })
+-- whose lines are among them, so that a tooltip with none is not looked for
+-- through everyone's (T.RestoreFonts is asked several times a redraw)
+local touched = setmetatable({}, { __mode = "k" })
 
 -- `tip` is whose line it is: each tooltip's lines go back when that tooltip
 -- goes, and not when another one beside it does (a comparison tooltip is up
 -- while the item tooltip it sits beside is written again)
-local function remember(fs, tip)
-	if before[fs] ~= nil then
-		return
+-- `place` and `lines`: where it sits and how many lines it may take are
+-- written down only by what changes them (2027-01-01, lag). Most lines only
+-- change size, and each was hung in its place again on every clear.
+local function remember(fs, tip, place, lines)
+	local was = before[fs]
+	if was == nil then
+		was = T.Look(fs, tip)
+		before[fs] = was
+		if tip then
+			touched[tip] = true
+		end
 	end
+	if lines and was.maxLines == nil and fs.GetMaxLines then
+		was.maxLines = fs:GetMaxLines()
+	end
+	-- and where it sits, for anything that nudges a line sideways
+	if place and not was.placed and fs.GetPoint then
+		was.placed = true
+		local ok, point, rel, relPoint, x, y = pcall(fs.GetPoint, fs, 1)
+		-- A SECRET OFFSET IS NO PLACE (Josh 2026-11-04, launch day: the unit
+		-- tooltip lost its quest rows, kills row and width, and its tags ran
+		-- past the edge). The client may hand a line's offsets back secret,
+		-- and T.Indent's sum threw on the first line under the name, ending
+		-- the rebuild there. Such a line is left where the client put it.
+		local secret = issecretvalue and (issecretvalue(point) or issecretvalue(rel)
+			or issecretvalue(relPoint) or issecretvalue(x) or issecretvalue(y))
+		if ok and point and not secret then
+			was.at = { point, rel, relPoint, x or 0, y or 0 }
+		end
+	end
+end
+
+-- a line's font, alignment and shadow, as they are now
+function T.Look(fs, tip)
 	local face, size, flags = fs:GetFont()
 	-- AND THE FONT OBJECT IT FOLLOWS (2026-10-17, audit): a line given its
 	-- face back with SetFont stops following GameTooltipText, so an addon
@@ -143,8 +176,6 @@ local function remember(fs, tip)
 	local was = {
 		face = face, size = size, flags = flags, object = object,
 		justify = fs.GetJustifyH and fs:GetJustifyH() or nil,
-		-- how many lines it may wrap to (T.MaxLines)
-		maxLines = fs.GetMaxLines and fs:GetMaxLines() or nil,
 		owner = tip,
 	}
 	-- the shadow too, so a line we gave one to gives it back
@@ -160,21 +191,7 @@ local function remember(fs, tip)
 			was.shadowAt = { x, y }
 		end
 	end
-	-- and where it sits, for anything that nudges a line sideways
-	if fs.GetPoint then
-		local ok, point, rel, relPoint, x, y = pcall(fs.GetPoint, fs, 1)
-		-- A SECRET OFFSET IS NO PLACE (Josh 2026-11-04, launch day: the unit
-		-- tooltip lost its quest rows, kills row and width, and its tags ran
-		-- past the edge). The client may hand a line's offsets back secret,
-		-- and T.Indent's sum threw on the first line under the name, ending
-		-- the rebuild there. Such a line is left where the client put it.
-		local secret = issecretvalue and (issecretvalue(point) or issecretvalue(rel)
-			or issecretvalue(relPoint) or issecretvalue(x) or issecretvalue(y))
-		if ok and point and not secret then
-			was.at = { point, rel, relPoint, x or 0, y or 0 }
-		end
-	end
-	before[fs] = was
+	return was
 end
 
 -- A BIGGER FONT STARTS FURTHER IN (Josh 2026-09-21). The name is set at
@@ -190,7 +207,7 @@ function T.Indent(tip, i, dx, side, dy)
 	if not (fs and fs.SetPoint and fs.ClearAllPoints) then
 		return nil
 	end
-	remember(fs, tip)
+	remember(fs, tip, true)
 	local was = before[fs]
 	if not (was and was.at) then
 		return fs
@@ -205,9 +222,17 @@ function T.Indent(tip, i, dx, side, dy)
 	return fs
 end
 
--- `role` ("name" or "text") names the face outright; without it, the first
--- line on the left is the name and the rest are text
-function T.SizeLine(tip, i, size, side, role)
+-- EACH LINE OF A CARD IS SIZED ONCE (Josh 2027-01-01, lag: 57 font changes a
+-- card, for half as many lines). A row is given the rows' size as it is
+-- written and often another straight after. Between T.HoldSizes and
+-- T.PutSizes the sizes are only noted, the last one said for a line standing,
+-- and then set together, before the tooltip is shown. A clear forgets them.
+local held = setmetatable({}, { __mode = "k" })
+function T.HoldSizes(tip)
+	held[tip] = { size = {}, role = {} }
+end
+
+local function sizeNow(tip, i, size, side, role)
 	local fs = T.LineOf(tip, i, side)
 	if not (fs and fs.GetFont and fs.SetFont) then
 		return nil
@@ -219,7 +244,7 @@ function T.SizeLine(tip, i, size, side, role)
 	-- it goes back when the tooltip does. Sizes are the game's, moved by the
 	-- face in use (Core/Fonts.lua).
 	role = role or ((i == 1 and side ~= "TextRight") and "name" or "text")
-	-- a note is somebody's words, in the italic the Expedition's lore is set in
+	-- a note is somebody's words, in an italic of its own
 	if role == "quote" then
 		face = T.QUOTE_FACE
 	elseif role == "number" then
@@ -229,10 +254,36 @@ function T.SizeLine(tip, i, size, side, role)
 		face = (BT.Fonts and BT.Fonts.Face(role)) or face
 	end
 	size = BT.Fonts and BT.Fonts.Size(size) or size
-	if face then
+	if face and BT.Fonts and BT.Fonts.Put then
+		BT.Fonts.Put(fs, face, size, flags)
+	elseif face then
 		pcall(fs.SetFont, fs, face, size, flags)
 	end
 	return fs
+end
+
+function T.PutSizes(tip)
+	local h = held[tip]
+	if not h then
+		return
+	end
+	held[tip] = nil
+	-- (a right-hand line is under its number made negative)
+	for key, size in pairs(h.size) do
+		sizeNow(tip, math.abs(key), size, key < 0 and "TextRight" or nil, h.role[key])
+	end
+end
+
+-- `role` ("name" or "text") names the face outright; without it, the first
+-- line on the left is the name and the rest are text
+function T.SizeLine(tip, i, size, side, role)
+	local h = held[tip]
+	if h and (side == nil or side == "TextLeft" or side == "TextRight") then
+		local key = side == "TextRight" and -i or i
+		h.size[key], h.role[key] = size, role
+		return T.LineOf(tip, i, side)
+	end
+	return sizeNow(tip, i, size, side, role)
 end
 
 -- A TITLE ON A COLOURED BAND NEEDS ITS OWN EDGE (Josh 2026-09-21). The name
@@ -274,7 +325,7 @@ end
 function T.MaxLines(tip, i, n, side)
 	local fs = T.LineOf(tip, i, side)
 	if fs and fs.SetMaxLines then
-		remember(fs, tip)
+		remember(fs, tip, false, true)
 		pcall(fs.SetMaxLines, fs, n)
 	end
 	return fs
@@ -302,6 +353,14 @@ end
 -- lines look": the way THAT line actually was, measured before we changed it.
 -- `tip`: only that tooltip's lines; nothing: every tooltip's
 function T.RestoreFonts(tip)
+	for one in pairs(held) do
+		if not tip or one == tip then
+			held[one] = nil
+		end
+	end
+	if tip and not touched[tip] then
+		return
+	end
 	for fs, was in pairs(before) do
 		if not tip or was.owner == tip then
 			if not (was.object and fs.SetFontObject and putObject(fs, was.object)) and was.face and was.size
@@ -333,6 +392,13 @@ function T.RestoreFonts(tip)
 			before[fs] = nil
 		end
 	end
+	if tip then
+		touched[tip] = nil
+	else
+		for one in pairs(touched) do
+			touched[one] = nil
+		end
+	end
 end
 
 -- how many lines are still wearing something of ours, for the tests
@@ -357,6 +423,15 @@ local swatches, holder = { TextLeft = {}, TextRight = {} }, nil
 -- not measure a substring of itself. This one is off-screen and measures
 -- anything at any size.
 local ruler
+-- THE SAME WORDS ARE MEASURED ONCE (Josh 2027-01-01: "The game is very laggy
+-- when I have an item comparison tooltip open"). The game writes an open
+-- tooltip again several times a second, and each card measured its name,
+-- tags and tiles again every time, changing the ruler's font for each. The
+-- answer is kept by the words, the face and the size, so another font in the
+-- settings is another answer. A width of nothing is not kept: the font may
+-- not have loaded yet.
+local widths, widthCount = {}, 0
+T.WIDTHS = 500
 -- `role`: the face it will be drawn in ("text" unless said)
 function T.Measure(text, size, role)
 	if not ruler then
@@ -367,12 +442,23 @@ function T.Measure(text, size, role)
 	-- measured in the face it will be drawn in
 	face = (BT.Fonts and BT.Fonts.Face(role or "text")) or face
 	size = BT.Fonts and BT.Fonts.Size(size) or size
+	local plain = (type(text) == "string" or type(text) == "number") and not (issecretvalue and issecretvalue(text))
+	local key = plain and (tostring(face) .. "|" .. tostring(size) .. "|" .. text) or nil
+	if key and widths[key] then
+		return widths[key]
+	end
 	if face and size then
 		pcall(ruler.SetFont, ruler, face, size, flags)
 	end
 	ruler:SetText(text or "")
-	return BT.Pill.Number(ruler.GetStringWidth and ruler:GetStringWidth(),
-		#(text or "") * ((size or 10) * 0.5))
+	local wide = BT.Pill.Number(ruler.GetStringWidth and ruler:GetStringWidth(), nil)
+	if key and wide and wide > 0 then
+		if widthCount >= T.WIDTHS then
+			widths, widthCount = {}, 0
+		end
+		widths[key], widthCount = wide, widthCount + 1
+	end
+	return wide or #(text or "") * ((size or 10) * 0.5)
 end
 
 -- Several swatches along one line, each at its own offset from the line's
@@ -449,7 +535,7 @@ end
 -- keeps for them, the way the Ledger's tag squares are laid over theirs. A
 -- row's picture is a texture inside its line's text.
 
--- a note is set in the italic the Expedition's lore is (Expedition/Card.lua)
+-- a note is set in an italic of its own
 T.QUOTE_FACE = "Interface\\AddOns\\BeebMod\\Art\\Fonts\\Alegreya-Italic.ttf"
 T.INK = BT.TEXT.ink
 
@@ -1200,12 +1286,27 @@ if processor and Enum.TooltipDataType.Item then
 			return false
 		end
 		added = true
+		-- (timed by the Testing page's CPU row, the item pointed at and the
+		-- comparisons apart: Core/Cpu.lua)
+		local function fill(tip, data)
+			T.Watch(tip)
+			T.FillItem(tip, data)
+		end
+		for name, label in pairs({ Measure = "measuring words", PutSizes = "setting the lines' fonts",
+			RestoreFonts = "putting fonts back", MoreItemCells = "the role numbers" }) do
+			T[name] = BT.Cpu.Part(T[name], label)
+		end
+		local pointed = BT.Cpu.Watch(fill, "item tooltip")
+		local compared = BT.Cpu.Watch(fill, "comparison tooltip")
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
 			if not T.ItemTip(tip) then
 				return
 			end
-			T.Watch(tip)
-			T.FillItem(tip, data)
+			if tip == GameTooltip or tip == _G.ItemRefTooltip then
+				pointed(tip, data)
+			else
+				compared(tip, data)
+			end
 		end)
 		return true
 	end

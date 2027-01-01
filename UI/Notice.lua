@@ -1,20 +1,19 @@
--- The journals' small notices (Josh 2026-10-05).
+-- The Ledger's small notices (Josh 2026-10-05).
 --
 -- BIG FOR RANKS, SMALL FOR THE REST (Josh 2026-10-05: "I worry about
 -- achievements being too spammy. Is there a minor achievement style we could
 -- use for things outside of rank increases?"; the "Notices" board of the
 -- Sister journals canvas). A new rank keeps the toast at the top of the
--- screen (Modules/Expedition/Toast.lua). A commendation or a mastery is said
+-- screen (Modules/Ledger/Toast.lua). A commendation is said
 -- on the journal's own row in the dock instead, for a few seconds, with no
 -- sound, and the row goes back to your rank and points; a click on the row
 -- while it says one opens it. Several at once are one notice ("3
 -- commendations +35"). With the row not in the dock, a small bar at the top
--- of the screen says it. A unique kill, a note, a tag or a hundred more
+-- of the screen says it. A note, a tag or a hundred more
 -- characters is no notice at all: the points on the row go up, with the gain
 -- beside them for a moment.
 --
--- An owner is a journal's dock line (Modules/Expedition/Expedition.lua,
--- Modules/Ledger/Line.lua): a table with `frame`, `text`, `eta`, `badge`,
+-- An owner is a journal's dock line (Modules/Ledger/Line.lua): a table with `frame`, `text`, `eta`, `badge`,
 -- `Update()` and `colour`, and `book` for the bar's line. `Redraw()`, where
 -- it has one, draws the row from what it last worked out, with no counting.
 local _, BT = ...
@@ -83,7 +82,7 @@ function Nt.Merge(items)
 		points = points + (it.points or 0)
 		same = same and it.kind ~= nil and it.kind == kind
 	end
-	local many = { commendation = "commendations", mastery = "masteries" }
+	local many = { commendation = "commendations" }
 	local name = same and many[kind] and ("%d %s"):format(n, many[kind]) or ("%d earned"):format(n)
 	-- a click opens the first of them
 	return { name = name, points = points, onClick = items[1].onClick, kind = same and kind or nil, merged = n }
@@ -95,7 +94,7 @@ local function paintBand(owner, on)
 		return
 	end
 	local band = f.beebsBand
-	-- A SLIM LINE HAS NO BAND (2026-10-05, audit): the journals' lines lost
+	-- A SLIM LINE HAS NO BAND (2026-10-05, audit): the journal's line lost
 	-- theirs when the meters went level-first, and a notice changed the words
 	-- alone. The line gets a wash of its colour for the notice only.
 	if not band then

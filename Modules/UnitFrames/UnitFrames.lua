@@ -1268,7 +1268,7 @@ local SHARED = {
 	"PARTY_LOOT_METHOD_CHANGED", "INCOMING_RESURRECT_CHANGED", "INCOMING_SUMMON_CHANGED",
 	-- into an inn or a city and out again: the Zzz on your own cell
 	"PLAYER_UPDATE_RESTING",
-	-- a role given or changed: the icon before a party member's name
+	-- a role given or changed: the icon before a party or raid member's name
 	"PLAYER_ROLES_ASSIGNED",
 }
 -- YOURS ALONE (Josh 2026-09-23, audit): these were heard for every unit in
@@ -1538,6 +1538,9 @@ local function tickCells(groupFar, ...)
 		if type(child) == "table" and child.bmUnit and child:IsShown() then
 			local src = F.Source(child.bmUnit)
 			F.AlphaFrom(child, src:InRange(), 1, groupFar)
+			if F.Auras then
+				F.Auras.Sight(child, child.bmUnit)
+			end
 			if child.bmTarget and child.bmTarget:IsShown() then
 				F.PaintHealth(child.bmTarget, F.Source(child.bmTarget.bmUnit))
 			end
@@ -1575,6 +1578,9 @@ local function tick()
 	for key, f in pairs(M.singles) do
 		if f:IsShown() then
 			F.AlphaFrom(f, F.Source(key):InRange(), 1, far)
+			if F.Auras then
+				F.Auras.Sight(f, key)
+			end
 		end
 	end
 	for _, h in ipairs(M.headers) do
@@ -1738,7 +1744,7 @@ local SKULL = { name = "Edwin VanCleef", reaction = "hostile", hp = 64, marker =
 -- a priest's white bar, and Ysolde's is on a full bar. The raid's warriors
 -- carry them too, and the made-up target one too big to fit.
 local PARTY = {
-	{ name = "Brannoc", class = "WARRIOR", level = 34, hp = 64, max = 1480, heal = 20, shield = 8, aggro = 3, leader = true, ml = true, role = "TANK",
+	{ name = "Brannoc", class = "WARRIOR", level = 34, hp = 64, max = 1480, heal = 24, mine = 12, shield = 8, aggro = 3, leader = true, ml = true, role = "TANK",
 		aim = SKULL, auras = { debuffs = { { spell = SP.poison, type = "Poison", count = 3 } },
 			mine = { { spell = SP.renew }, { spell = SP.shield } }, dispel = "Poison" } },
 	-- the one with something you could remove, to show the mark
@@ -1884,15 +1890,19 @@ function M.Preview(what)
 			local g, slot = math.floor((i - 1) / 5), (i - 1) % 5
 			-- nobody in group 6
 			if g + 1 ~= 6 then
+				local class = RAID_CLASSES[(i % #RAID_CLASSES) + 1]
 				local d = {
-					name = name, class = RAID_CLASSES[(i % #RAID_CLASSES) + 1], max = 4000 + (i * 137) % 3500,
+					name = name, class = class, max = 4000 + (i * 137) % 3500,
 					hp = (i % 7 == 0) and 22 or (i % 3 == 0 and 71 or 100),
-					dead = i == 39, offline = i == 34, range = not (i == 22 or i == 35), aggro = i == 1 and 3 or nil,
-					heal = i == 1 and 18 or nil, shield = i == 1 and 8 or nil, charmed = i == 2, leader = i == 1,
+					dead = i == 39 or i == 36, offline = i == 34, range = not (i == 22 or i == 35), aggro = i == 1 and 3 or nil,
+					heal = i == 1 and 18 or nil, mine = i == 1 and 9 or nil, shield = i == 1 and 8 or nil, charmed = i == 2, leader = i == 1,
 					target = i == 21, marker = i == 1 and 1 or nil,
 					-- a resurrection on its way to the dead, and a summon in each of
 					-- its states - waiting, taken, turned down - along the last group
-					rez = i == 39, summon = ({ [37] = 1, [38] = 2, [40] = 3 })[i], ml = i == 3,
+					-- (and one being cast on the other dead one)
+					rez = i == 39, raising = i == 36, summon = ({ [37] = 1, [38] = 2, [40] = 3 })[i], ml = i == 3,
+					role = (i == 1 or class == "WARRIOR") and "TANK"
+						or (class == "PRIEST" or class == "DRUID") and "HEALER" or "DAMAGER",
 				}
 				-- EVERY TYPE, SIDE BY SIDE: every third member carries one, the five
 				-- in turn - magic, curse, poison, disease, and a bleed, which nothing

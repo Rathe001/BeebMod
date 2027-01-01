@@ -317,6 +317,32 @@ do
 	} }
 	local who = { healing = 0, spellCrit = 0, mana = 6000, manaPer5 = 0, spiritRegen = 0 }
 	near("one fight: the mix of two heals that uses the time and the mana", R.FightHealing(who, two), 10892.31)
+	-- a dungeon's minute and a raid's three, half each (Josh 2026-12-31)
+	local function rose(change, sum)
+		local after = {}
+		for k, v in pairs(who) do after[k] = v end
+		for k, v in pairs(change) do after[k] = after[k] + v end
+		return sum(after) / sum(who)
+	end
+	local short = rose({ manaPer5 = 6 }, function(s) return R.FightMana(s, 60) end)
+	local long = rose({ manaPer5 = 6 }, function(s) return R.FightMana(s, 180) end)
+	near("mana per 5 is worth the middle of the two fights", rose({ manaPer5 = 6 }, R.HealerMana), (short * long) ^ 0.5)
+	check("which is less than in the long one", rose({ manaPer5 = 6 }, R.HealerMana) < long and short < long)
+	who.mana = 2500
+	-- 1.5x + 2.5y = 48 and 50x + 300y = 2,500: x = 25.077, y = 4.154, and
+	-- 2,507.7 + 1,661.5 = 4,169.2
+	near("a minute: 48 seconds of casting", R.FightHealing(who, two, 60), 4169.23)
+	check("and the tile's sum is between the two", R.HealerFights(who, two) > R.FightHealing(who, two, 60)
+		and R.HealerFights(who, two) < R.FightHealing(who, two))
+	-- Infusion of Light: Flash of Light's crits make Holy Light quicker
+	two.heals[1].key, two.heals[2].key, who.spellCrit = "flashOfLight", "holyLight", 12
+	local slow = R.FightHealing(who, two, 60)
+	two.infusion = { secs = 1, lasts = 15 }
+	local quick = R.FightHealing(who, two, 60)
+	check(("Infusion of Light: more healing in the same minute: %.0f to %.0f"):format(slow, quick), quick > slow)
+	who.spellCrit = 0
+	near("and nothing without a crit", R.FightHealing(who, two, 60), 4169.23)
+	two.infusion = nil
 	who.mana = 100000
 	near("one fight: with mana to spare, the big heal for all the time", R.FightHealing(who, two), 144 / 2.5 * 400)
 	who.mana = 1000
@@ -1234,6 +1260,7 @@ do
 		[1311074] = "Gives your Judgement ability a 100% chance to return 60% of the Mana cost of the judged seal.",
 		[25956] = "Decreases the cooldown of your Judgement ability by 2 sec.",
 		[20210] = "After getting a critical effect from your Flash of Light, Holy Light, Light's Vigil, or Holy Shock heal spell you have a 100% chance to gain Mana equal to 50% of the base cost of the spell.",
+		[426065] = "Your Holy Shock and Flash of Light critical hits reduce the cast time of your Holy Light by 1.0 sec for 15 sec.",
 		[5923] = "Increases the critical strike healing bonus of your Holy spells by 20%.",
 		[20249] = "Increases the critical effect chance of your Flash of Light spell by 6%.",
 	}
@@ -1253,6 +1280,8 @@ do
 	near("Sanctified Judgement: 60% of the seal's mana back", all.judgeBack, 0.6)
 	near("Improved Judgement: 2 seconds off", all.judgement.cooldown, 8)
 	near("Illumination: half a heal's cost back after a crit", all.back, 0.5)
+	local quick = read({ [426065] = true }).infusion
+	check("Infusion of Light: a second off, for 15 seconds", quick and quick.secs == 1 and quick.lasts == 15 and all.infusion == nil)
 	check("Holy Power is on every heal", all.heals[1].critMore == 20 and all.heals[2].critMore == 20)
 	check("Improved Flash of Light is on Flash of Light only", all.heals[2].critAdd == 6 and all.heals[1].critAdd == nil)
 
@@ -1304,6 +1333,76 @@ do
 	check("and crit is worth more to a healer with it",
 		R.FightHealing(sharp, heals({ [20210] = true })) / R.FightHealing(healer, heals({ [20210] = true }))
 			> R.FightHealing(sharp, heals({})) / base)
+	-- EYE OF THE BEAST (Josh 2026-12-31): 1% crit with spells from an "Equip:"
+	-- spell, which the game's list of the item's stats leaves out
+	do
+		local function says(text, listed) return UP.Read.EquipStats({ { leftText = "Trinket" }, { leftText = text } }, listed) end
+		local eye = says("Equip: Improves your chance to get a Critical Strike with Spells by 1.0%.", {})
+		check("the trinket's crit is read from its line", eye.UPGRADES_SPELL_CRIT == 1 and eye.UPGRADES_CRIT == nil)
+		check("one against undead only is not", next(says("Equip: Improves your chance to get a critical strike with spells by 1.0% against undead.", {})) == nil)
+		check("nor a set's line or a \"Use:\"", next(says("Set: Improves your chance to get a critical strike with spells by 1%.", {})) == nil
+			and next(says("Use: Increases your Spell Hit chance by 7% for 20 sec. (5 Min Cooldown)", {})) == nil)
+		local plain = "Equip: Improves your chance to get a critical strike by 1.0%."
+		check("crit the game lists is not counted twice", next(says(plain, { ITEM_MOD_CRIT_RATING_SHORT = 14 })) == nil
+			and says(plain, {}).UPGRADES_CRIT == 1)
+		-- AS THE GAME ANSWERS FOR IT: no list of stats at all, and the line on
+		-- its tooltip (the first fix stopped at the missing list)
+		do
+			local hadItem, hadTip = _G.C_Item, _G.C_TooltipInfo
+			_G.C_Item = setmetatable({ GetItemStats = function() end }, { __index = hadItem })
+			_G.C_TooltipInfo = { GetHyperlink = function()
+				return { lines = { { leftText = "Eye of the Beast" }, { leftText = "|cnGREEN_FONT_COLOR:Equip: Improves your chance to get a Critical Strike\nwith Spells by 1.0%.|r" } } }
+			end }
+			local ok, got = pcall(UP.Read.ItemStats, "|Hitem:13968::::|h[Eye of the Beast]|h")
+			_G.C_Item, _G.C_TooltipInfo = hadItem, hadTip
+			check("an item the game lists no stats for still has its line read: " .. tostring(got), ok and got.UPGRADES_SPELL_CRIT == 1)
+		end
+		-- ITS TOOLTIP IS MADE ONCE (Josh 2027-01-01, lag with a comparison up)
+		do
+			local hadItem, hadTip = _G.C_Item, _G.C_TooltipInfo
+			local asked, id, words = 0, 71, "Equip: Improves your chance to get a critical strike with spells by 1%."
+			_G.C_Item = setmetatable({ GetItemStats = function() end }, { __index = hadItem })
+			_G.C_TooltipInfo = { GetHyperlink = function()
+				asked = asked + 1
+				return { dataInstanceID = id, lines = { { leftText = "A trinket" }, { leftText = words } } }
+			end }
+			local link = "|Hitem:999001::::|h[A trinket]|h"
+			local ok, err = pcall(function()
+				local first = UP.Read.ItemStats(link)
+				first.UPGRADES_SPELL_CRIT = 50 -- a caller's own changes stay its own
+				check("a second reading of a piece makes no second tooltip, and says the same",
+					UP.Read.ItemStats(link).UPGRADES_SPELL_CRIT == 1 and asked == 1)
+				words = "Equip: Improves your chance to get a critical strike with spells by 2%."
+				UP.Read.LinesChanged(70)
+				check("another tooltip's late words do not matter", UP.Read.ItemStats(link).UPGRADES_SPELL_CRIT == 1 and asked == 1)
+				UP.Read.LinesChanged(71)
+				check("its own are read", UP.Read.ItemStats(link).UPGRADES_SPELL_CRIT == 2 and asked == 2)
+				UP.Read.LinesChanged(nil)
+				UP.Read.ItemStats(link)
+				check("and with no number given, every piece's are", asked == 3)
+				-- THE WORDS FIRST, THE STATS AFTER (review, 2027-01-01)
+				local stats
+				_G.C_Item = setmetatable({ GetItemStats = function() return stats end }, { __index = hadItem })
+				words = "Equip: Improves your chance to get a critical strike by 1%."
+				UP.Read.LinesChanged(nil)
+				check("crit from the line while the game lists nothing", UP.Read.ItemStats(link).UPGRADES_CRIT == 1)
+				stats = { ITEM_MOD_CRIT_RATING_SHORT = 14 }
+				local got = UP.Read.ItemStats(link)
+				check("and only the game's own once it does",
+					got.UPGRADES_CRIT == nil and got.ITEM_MOD_CRIT_RATING_SHORT == 14)
+			end)
+			UP.Read.LinesChanged(nil)
+			_G.C_Item, _G.C_TooltipInfo = hadItem, hadTip
+			check("reading it once: " .. tostring(err), ok)
+		end
+		local off = M.Swap(worn, rates, eye, nil)
+		near("taking it off costs the 1%", off.spellCrit, worn.spellCrit - 1)
+		near("and no melee crit", off.crit, worn.crit)
+		local without = copy(healer)
+		without.spellCrit = healer.spellCrit - 1
+		check("which a healer with Illumination loses healing for", R.FightHealing(without, heals({ [20210] = true }))
+			< R.FightHealing(healer, heals({ [20210] = true })))
+	end
 	near("Holy Power: a crit adds 60% in place of 50%", R.Healing(healer, heals({ [5923] = true })), 300 * 1.06 / 2.5)
 	local flash = heals({ [20249] = true })
 	table.remove(flash.heals, 1)
@@ -1723,8 +1822,8 @@ do
 	-- 3 a second from spirit, for the fifth of a fight not spent casting
 	near("and spirit's share of it", R.FightMana(me), 2063)
 	me.spiritRegen = nil
-	near("intellect's mana is in it", R.FightMana(after({ ITEM_MOD_INTELLECT_SHORT = 10 })), 2105)
-	near("and mana per 5 on a piece", R.FightMana(after({ ITEM_MOD_MANA_REGENERATION_SHORT = 5 })), 2135)
+	near("intellect's mana is in it", R.FightMana((after({ ITEM_MOD_INTELLECT_SHORT = 10 }))), 2105)
+	near("and mana per 5 on a piece", R.FightMana((after({ ITEM_MOD_MANA_REGENERATION_SHORT = 5 }))), 2135)
 end
 
 if failed > 0 then

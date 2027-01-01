@@ -76,7 +76,7 @@ function S.Build(parent)
 	-- the dock's, the unit frames', the buffs' and the tooltips' sizes are
 	-- one; every reset of a place is one)
 	local place = stack:Section("Size and place")
-	-- (what it sizes, named: the settings window, the journals and the notice
+	-- (what it sizes, named: the settings window, the Ledger and the notice
 	-- bar keep their own size - 2026-10-17, audit)
 	local size = W.Row(place, "Size", "The dock, unit frames, buffs and tooltips")
 	S.sizeStep = size:SetControl(W.Stepper(size, function(dir)
@@ -93,27 +93,20 @@ function S.Build(parent)
 	-- shape (see Core/Theme.lua)
 
 	-- DOUBLE-CLICK TO FISH (Josh 2026-11-05: "Should be in the general settings
-	-- probably"). The one utility here: it has no panel and no page of its own
-	-- (Modules/Fishing/Fishing.lua).
-	-- ENCOUNTER NOTES (Josh 2026-11-06: "an option to enable/disable the
-	-- encounter note switch in our general options"): its panel hangs off
-	-- the dock's side and has no row of its own on the Dock's page
-	-- (Modules/Encounter/Encounter.lua)
-	local dungeons = stack:Section("Dungeons")
-	S.encounterRow = W.SwitchRow(dungeons, "Encounter notes",
-		"Boss notes for each dungeon in a panel next to the dock",
-		function() return BT.Switched("encounter") end,
-		function(on) BT.SetEnabled("encounter", on) end)
-
-	local fishing = stack:Section("Fishing")
-	S.fishingRow = W.SwitchRow(fishing, "Double-click to fish",
-		"Double right-click to cast Fishing while you have a fishing pole equipped",
-		function() return BT.Switched("fishing") end,
-		function(on) BT.SetEnabled("fishing", on) end)
+	-- probably"): a utility with no panel and no page of its own
+	-- (Modules/Fishing/Fishing.lua). FojjiCore has one too, so with it on there
+	-- is no switch here.
+	if not BT.Fojji.Has("FojjiCore") then
+		local fishing = stack:Section("Fishing")
+		S.fishingRow = W.SwitchRow(fishing, "Double-click to fish",
+			"Double right-click to cast Fishing while you have a fishing pole equipped",
+			function() return BT.Switched("fishing") end,
+			function(on) BT.SetEnabled("fishing", on) end)
+	end
 
 	-- REPAIR AND SELL GREY ITEMS (Josh 2026-11-08: "Let's do the auto repair
-	-- and junk sell feature"). Utilities with no page of their own, like
-	-- fishing (Modules/Vendor/Vendor.lua).
+	-- and junk sell feature"). Utilities with no page of their own
+	-- (Modules/Vendor/Vendor.lua).
 	local vendors = stack:Section("Vendors")
 	S.junkRow = W.SwitchRow(vendors, "Sell grey items",
 		"Sells your grey items at a vendor, unless you hold Shift as you open it",

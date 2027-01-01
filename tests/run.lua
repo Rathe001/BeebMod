@@ -21,8 +21,6 @@ do
 		["0.95, 0.72, 0.30"] = true, -- a warning (Modules/Ledger/Find.lua)
 		["0.86, 0.82, 0.58"] = true, -- a buff's time, in the timers' gold (Modules/UnitFrames/Buffs.lua)
 		["1, 0.80, 0.78"] = true, -- a charmed name (Modules/UnitFrames/Unit.lua)
-		["0.95, 0.90, 0.80"] = true, -- a card's name (Modules/Expedition/Card.lua)
-		["0.66, 0.59, 0.49"] = true, -- a card's faded line (Modules/Expedition/Card.lua)
 	}
 	local hits = {}
 	for line in io.lines("BeebMod.toc") do
@@ -116,9 +114,7 @@ for _, f in ipairs({ "Core/Init.lua", "Core/Rename.lua", "Core/Cpu.lua", "Core/U
 	-- the rest of the tooltips, in the TOC's order (M.shared, Tooltips.lua)
 	"Modules/Tooltips/Quests.lua", "Modules/Tooltips/Unit.lua", "Modules/Tooltips/Items.lua",
 	"Modules/Tooltips/ItemCard.lua", "Modules/Tooltips/Spells.lua", "Modules/Tooltips/Others.lua",
-	"Modules/Tracker/Quests.lua", "Modules/Tracker/Tracker.lua",
-	-- the Expedition's book and its kill rules: no frames in either
-	"Modules/Expedition/Journal.lua", "Modules/Expedition/Kills.lua" }) do
+	"Modules/Tracker/Quests.lua", "Modules/Tracker/Tracker.lua" }) do
 	assert(loadfile(f), "cannot load " .. f)("BeebMod", BT)
 end
 local U, DB, N = BT.Util, BT.DB, BT.Notes
@@ -1124,16 +1120,6 @@ do
 				clock = { ["Ola Bard"] = { played = 9 } },
 				xpPace = { ["Beeb Bob@ClassicBetaPvE2"] = { { t = 1, xp = 10 } } },
 				pickpocket = { ["Beeb Bob@ClassicBetaPvE2"] = { copper = 500 } },
-				expedition = {
-					chars = {
-						["Beeb Bob@ClassicBetaPvE2"] = { kills = { [101] = 3, [102] = 1 }, first = { [101] = 1, [102] = 2 } },
-						["Ola Bard@Whitemane"] = { kills = { [102] = 1 }, first = { [102] = 5 } },
-					},
-					sessions = { ["Beeb Bob@ClassicBetaPvE2"] = { last = 1 }, ["Ola Bard@Whitemane"] = { last = 2 } },
-					enemies = { [101] = { name = "Beta Boar" }, [102] = { name = "Shared Wolf" } },
-					same = { [201] = 101, [202] = 102 },
-					quests = { [9] = { id = 9 } }, questOrder = { 9 },
-				},
 			},
 			realms = {
 				["ClassicBetaPvE2|All"] = { players = {
@@ -1161,14 +1147,17 @@ do
 	local saved = betaFile()
 	BT.Bind("Classic Beta PvE 2", "Alliance")
 	check(BT.betaCheck.realm and not BT.betaDropped and saved.realms["ClassicBetaPvE2|All"]
-		and saved.ledger.realms["ClassicBetaPvE2|All"] and saved.settings.expedition.chars["Beeb Bob@ClassicBetaPvE2"]
+		and saved.ledger.realms["ClassicBetaPvE2|All"]
 		and saved.settings.rep["Beeb Bob"],
 		"on a beta realm every beta record is kept")
 
-	-- (what the encounter notes keep by character is filed under a GUID,
-	-- 2026-11-11, audit: it says no realm, so all of it goes with the rest)
-	saved.settings.encounter = { collapsed = true, runs = { ["Player-1-0000000A"] = { key = "deadmines" } },
-		shut = { ["Player-1-0000000A"] = true }, roles = { ["Player-1-0000000A"] = "tank" } }
+	-- (the boss notes went on 2026-12-31: what they saved goes at any login)
+	saved.settings.encounter = { collapsed = true, runs = { ["Player-1-0000000A"] = { key = "deadmines" } } }
+	saved.settings.modules = saved.settings.modules or {}
+	saved.settings.modules.encounter = false
+	saved.settings.expedition = { chars = { ["Ola Bard@Whitemane"] = { kills = { [102] = 1 } } } }
+	saved.settings.expeditionUI = { view = "journal" }
+	saved.settings.features = { dock = true, expedition = true }
 
 	-- the same file on a launch realm
 	local said, realPrint = {}, _G.print
@@ -1177,44 +1166,32 @@ do
 	_G.print = realPrint
 	local gone = BT.betaDropped
 	check(gone and gone.books == 1 and gone.characters == 2 and gone.ledger == 1 and gone.people == 1
-		and gone.journals == 1 and gone.enemies == 1 and gone.records == 8,
+		and gone.records == 5,
 		("on a launch realm the beta's records go, and are counted (%s)"):format(
-			gone and ("%d %d %d %d %d %d %d"):format(gone.books, gone.characters, gone.ledger, gone.people,
-				gone.journals, gone.enemies, gone.records) or "nothing dropped"))
+			gone and ("%d %d %d %d %d"):format(gone.books, gone.characters, gone.ledger, gone.people,
+				gone.records) or "nothing dropped"))
 	check(saved.settings.xp["Beeb Bob@ClassicBetaPvE2"] == nil and saved.settings.xp["Ola Bard@Whitemane"]
 		and next(saved.settings.xpPace) == nil and next(saved.settings.pickpocket) == nil,
 		"a beta character's XP and pickpocket records go, a launch character's stay")
 	check(saved.settings.rep["Beeb Bob"] == nil and saved.settings.rep["Ola Bard@Whitemane"]
 		and saved.settings.clock["Ola Bard"] == nil,
 		"and so do the ones filed under a name alone, so no launch character of that name takes them over")
-	check(saved.settings.encounter.runs == nil and saved.settings.encounter.shut == nil
-		and saved.settings.encounter.roles == nil and saved.settings.encounter.collapsed == true,
-		"the encounter notes' run, shut panel and role go, and its own setting stays")
-	check(#said == 1 and said[1]:find("Cleared the Ledger, Expedition and character records from the beta realms.", 1, true),
+	check(saved.settings.encounter == nil and saved.settings.modules.encounter == nil,
+		"what the boss notes saved goes with them, their switch too")
+	check(#said == 1 and said[1]:find("Cleared the Ledger and character records from the beta realms.", 1, true),
 		"and one line in chat says so: " .. table.concat(said, " | "))
 	check(saved.realms["ClassicBetaPvE2|All"] == nil and DB.Get(BT.db, "Home Body") ~= nil,
 		"the census's beta book goes, and this realm's stays")
 	check(saved.ledger.realms["ClassicBetaPvE2|All"] == nil and N.Get("Home Body")
 		and N.Get("Home Body").note == "launch note" and saved.ledger.group == nil,
 		"the Ledger's beta book goes with its notes, commendations and group, and this realm's notes stay")
-	local ex = saved.settings.expedition
-	check(ex.chars["Beeb Bob@ClassicBetaPvE2"] == nil and ex.sessions["Beeb Bob@ClassicBetaPvE2"] == nil
-		and ex.chars["Ola Bard@Whitemane"] and ex.sessions["Ola Bard@Whitemane"],
-		"a beta character's kills and session go, a launch character's stay")
-	check(ex.enemies[101] == nil and ex.enemies[102] and ex.same[201] == nil and ex.same[202] == 102
-		and ex.quests[9],
-		"an enemy only beta characters killed goes, one a launch character killed stays, and so do the quests")
+	-- (the Expedition went on 2026-12-31, and its record with it: BT.RETIRED)
+	check(saved.settings.expedition == nil and saved.settings.expeditionUI == nil and saved.settings.features.expedition == nil
+		and saved.settings.features.dock == true,
+		"the Expedition's record of kills, its window's place and its switch go at the next login")
 	check(BT.settings.dockPos.point == "TOPLEFT" and BT.Util.TagByKey("tag3") ~= nil,
 		"the settings stay, and the tags you made with them")
 	check(BT.DropBeta("Whitemane") == nil, "and the next login finds nothing to drop")
-
-	-- only beta characters: the journal is empty, the quests read for lore too
-	saved = betaFile()
-	saved.settings.expedition.chars["Ola Bard@Whitemane"] = nil
-	BT.Bind("Whitemane", "Alliance")
-	ex = saved.settings.expedition
-	check(next(ex.chars) == nil and next(ex.enemies) == nil and next(ex.same) == nil and ex.quests == nil,
-		"with no launch character the Expedition starts empty")
 
 	-- the client says it is the beta: nothing goes, whatever the realm
 	saved = betaFile()
@@ -1222,7 +1199,7 @@ do
 	BT.Bind("Whitemane", "Alliance")
 	_G.IsBetaBuild = nil
 	check(BT.betaCheck.client and not BT.betaDropped and saved.realms["ClassicBetaPvE2|All"]
-		and saved.settings.expedition.chars["Beeb Bob@ClassicBetaPvE2"],
+		and saved.settings.xp["Beeb Bob@ClassicBetaPvE2"],
 		"on a beta client every beta record is kept")
 
 	-- no realm known yet is no answer
@@ -1233,16 +1210,16 @@ do
 end
 
 -- 9b. FEATURES (Josh 2026-09-27: "each of those modules should work
--- independently... Entire modules should have a toggle switch"). Five since
--- 2026-10-04, the Census a part of the Ledger: each a switch over every
+-- independently... Entire modules should have a toggle switch"). Four since
+-- 2026-12-31, when the Expedition went: each a switch over every
 -- module in it.
 do
 	newdb()
 	check(BT.FeatureOf("tracker") == "dock" and BT.FeatureOf("ledger") == "ledger"
 		and BT.FeatureOf("census") == "ledger" and BT.FeatureOf("tooltips") == "interface",
 		"every module is part of a feature (an older group reads as one, the Census the Ledger's)")
-	check(#BT.FEATURES == 5 and BT.Feature("census") == nil and BT.Feature("interface").title == "Game frames",
-		"five features, Interface called Game frames")
+	check(#BT.FEATURES == 4 and BT.Feature("census") == nil and BT.Feature("expedition") == nil and BT.Feature("interface").title == "Game frames",
+		"four features, Interface called Game frames")
 	-- PLAIN WORDS (Josh 2026-10-18: "let's ditch the tongue in cheek style")
 	local plainWords = true
 	for _, f in ipairs(BT.FEATURES) do
@@ -2118,6 +2095,182 @@ do
 	check(both.total == 3 and both.matched == 3 and #both.class == 3, "they stack")
 end
 
+-- A BIG BOOK, FOLDED WHILE YOU PLAY (Josh 2027-01-01; Core/DB.lua): two books
+-- told the same things, one of them folded, and the same book after
+do
+	local P = BT.Pack
+	local T = P.EPOCH + 360 * 86400
+	local hadFrom = DB.FOLD_FROM
+	DB.FOLD_FROM = 50
+	local function name(i)
+		return ("Aa%s Zz%s"):format(string.char(97 + i % 26, 97 + math.floor(i / 26) % 26), string.char(97 + i % 7, 97 + i % 11))
+	end
+	local function fillBook(db)
+		for i = 1, 600 do
+			DB.Note(db, name(i), nil, { class = i % 9 ~= 0 and "MAGE" or nil, race = "Gnome", level = i % 60 + 1,
+				guild = "Guild " .. i % 20, zone = "Ironforge", guid = ("Player-4620-%08X"):format(i) }, T - i * 3600)
+		end
+		oldNote(db, name(5), "kind")
+		DB.PackAll(db)
+	end
+	local function same(a, b)
+		if type(a) ~= "table" or type(b) ~= "table" then
+			return a == b
+		end
+		for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+		for k in pairs(b) do if a[k] == nil then return false end end
+		return true
+	end
+	local plain, db = newdb(), newdb()
+	fillBook(plain)
+	fillBook(db)
+	local all = DB.Count(db)
+	local put = DB.Fold(db)
+	local loose = 0
+	for _, row in pairs(DB.Loose(db)) do
+		loose = loose + 1
+		if type(row) == "string" then assert(not P.HasClass(row), "only a row with no class stays out") end
+	end
+	check(put > 400 and put + loose == all and #db.folded == DB.SLOTS and DB.Count(db) == all
+		and select(2, DB.Count(db)) == select(2, DB.Count(plain)), ("%d rows folded, %d left out"):format(put, loose))
+	check(DB.Fold(db) == 0 and type(db.players[name(5)]) == "table", "once, and the one you wrote on is left as it is")
+	check(db.players[name(1)] == nil and DB.Raw(db, name(1)) == plain.players[name(1)] and db.players[name(1)] == nil,
+		"a row read where it is stays there")
+	check(DB.Raw(db, "Aa") == nil and DB.Raw(db, "Nobody Here") == nil and DB.Get(db, "Zz") == nil
+		and DB.Get(db, nil) == nil, "half a name, or nobody's, finds nobody")
+	local function walk(b)
+		local out = {}
+		for key, row in DB.Rows(b) do
+			assert(out[key] == nil, "nobody twice: " .. key)
+			-- (as a packed row says them: a table keeps its times to the
+			-- second. Unpacked again, since the two books can number the same
+			-- guild differently, by the order they were packed in)
+			local s = type(row) == "table" and P.Pack(b, key, row) or row
+			out[key] = type(s) == "string" and P.Unpack(b, key, s) or s
+		end
+		return out
+	end
+	-- a book as a logout leaves it: who is a table, who is a string, and what
+	-- each says
+	local function sameFile(a, b)
+		if b.folded or not same(walk(a), walk(b)) then return false end
+		for key, row in pairs(a.players) do
+			if type(row) ~= type(b.players[key]) then return false end
+		end
+		return DB.Count(a) == DB.Count(b) and same(a.stats, b.stats)
+	end
+	check(same(walk(plain), walk(db)), "a walk meets everyone once")
+	for _, q in ipairs({ { text = "aab" }, { text = "zzc", limit = 7 }, { text = "guild 7", limit = 5 }, { class = "MAGE", minLevel = 50 },
+		{ mineOnly = true }, { guild = "Guild 3", limit = 40 } }) do
+		local a, b = DB.Search(plain, q), DB.Search(db, q)
+		local ok = #a == #b and #a > 0
+		for i = 1, #a do ok = ok and b[i] and a[i].key == b[i].key end
+		check(ok, "a search finds the same people in the same order: " .. #a)
+	end
+	check(same(DB.Stats(plain), DB.Stats(db)) and same(BT.Stats.Census(plain, T), BT.Stats.Census(db, T)), "the counts and charts are the same")
+	-- a count over many frames is of the book as it was when it began
+	do
+		local step, n = BT.Stats.CensusJob(db, T, nil, 37)
+		local before = BT.Stats.Census(db, T)
+		local census, turns = nil, 0
+		repeat
+			census = step()
+			turns = turns + 1
+			DB.Get(db, name(turns * 3))
+		until census or turns > 100
+		census.key = nil
+		check(census and n == all and turns > 10 and same(census, before), "a count in pieces, with people seen meanwhile: " .. turns)
+	end
+	-- THE SAME SESSION IN BOTH: seen again, met for the first time, merged
+	local seed = 7
+	local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648 return math.floor(seed / 65536) % n + 1 end
+	for i = 1, 3000 do
+		local what, who = rnd(10), rnd(800)
+		for _, b in ipairs({ plain, db }) do
+			if what <= 5 then
+				DB.Note(b, name(who), nil, { class = "ROGUE", level = who % 60 + 1, guild = "Guild " .. i % 25, zone = "Stormwind City",
+					guid = ("Player-4620-%08X"):format(who) }, T + i * 60)
+			elseif what <= 7 then
+				DB.Get(b, name(who))
+			elseif what == 8 then
+				-- a name with a new surname, by the same GUID: one row
+				DB.Note(b, name(who) .. "x", nil, { guid = ("Player-4620-%08X"):format(who) }, T + i * 60)
+			elseif what == 9 then
+				DB.Merge(b, name(who), name(rnd(1) + who))
+			else
+				DB.Raw(b, name(who))
+			end
+		end
+	end
+	check(db.folded and next(db.folded.gone) ~= nil and DB.Count(db) == DB.Count(plain), "the same number after: " .. DB.Count(db))
+	check(same(walk(plain), walk(db)), "and the same people, those merged away gone from both")
+	-- A LOGOUT THAT COULD NOT FINISH: the strings are in the file, and the next
+	-- login opens them
+	do
+		local function copy(t)
+			if type(t) ~= "table" then return t end
+			local out = {}
+			for k, v in pairs(t) do out[k] = copy(v) end
+			return out
+		end
+		local file = copy(db)
+		check(DB.Count(file) == DB.Count(plain), "counted as it lies")
+		DB.OpenAll({ one = file })
+		check(file.folded == nil and same(walk(plain), walk(file)), "everyone is there at the next login")
+	end
+	-- A DAMAGED FILE (review, 2027-01-01): the last row of one string has lost
+	-- its end. The others open, the piece is kept, and the next login is quiet
+	do
+		local hurt = newdb()
+		fillBook(hurt)
+		local had = DB.Count(hurt)
+		DB.Fold(hurt)
+		local i = 1
+		while #hurt.folded[i] < 30 do i = i + 1 end
+		hurt.folded[i] = hurt.folded[i]:sub(1, -2)
+		local lost = hurt.folded[i]:match("([^\n\t]+)\t[^\n]*$")
+		DB.Open(hurt)
+		check(hurt.folded == nil and DB.Count(hurt) == had - 1 and DB.Raw(hurt, lost) == nil, "all but one open: " .. DB.Count(hurt))
+		check(#hurt.unread == 1 and hurt.unread[1]:find(lost, 1, true), "and the piece that could not be read is kept")
+		local key = next(hurt.players)
+		hurt.players[key] = nil
+		check(DB.Open(hurt) == 0 and DB.Raw(hurt, key) == nil and DB.Fold(hurt) > 0, "one taken out stays out, and the book folds again")
+	end
+	DB.PackAll(db)
+	DB.PackAll(plain)
+	check(sameFile(plain, db),
+		"and after the logout the file is the one an ordinary book leaves")
+	-- what changes the whole book opens it first
+	for _, go in ipairs({ function(b) return DB.Prune(b, 5, T) end, function(b) return DB.Cap(b, 100) end,
+		function(b) return DB.FoldRealms(b, "Whitemane") end, function(b) return DB.BackfillFaction(b) end,
+		function(b) return DB.Cleanup(b) end, function(b) return DB.Slim(b) end }) do
+		DB.Fold(db)
+		local a, b = go(plain), go(db)
+		DB.PackAll(plain)
+		DB.PackAll(db)
+		check(a == b and sameFile(plain, db), "the same done to both: " .. tostring(a))
+	end
+	-- and one book into another, both folded
+	do
+		local one, two, into = newdb(), newdb(), newdb()
+		fillBook(one)
+		fillBook(two)
+		for i = 601, 700 do DB.Note(into, name(i), nil, { class = "PRIEST" }, T) end
+		DB.PackAll(into)
+		local control = newdb()
+		for i = 601, 700 do DB.Note(control, name(i), nil, { class = "PRIEST" }, T) end
+		DB.Fold(two)
+		DB.Fold(into)
+		DB.Adopt(control, one)
+		DB.Adopt(into, two)
+		DB.PackAll(control)
+		DB.PackAll(into)
+		check(sameFile(control, into) and DB.Count(into) > 600, "a folded book moved into a folded book: " .. DB.Count(into))
+	end
+	DB.FOLD_FROM = hadFrom
+	check(DB.Fold(plain) == 0, "a small book is left as it is")
+end
+
 -- THE BOOK, PACKED (Josh 2026-09-24): a character at rest is one short
 -- string, and comes back the same character (Core/Pack.lua)
 do
@@ -2307,1120 +2460,6 @@ do
 	check(DB.Get(into, "Some One").guild == "Home Guild", "and this book's own words are untouched")
 end
 
--- THE MENAGERIE (Josh 2026-09-25): a page per kind of enemy, points for
--- milestones, and a kill counted once however many witnesses there are.
-do
-	local J, K = BT.Expedition, BT.ExpeditionKills
-	newdb()
-	_G.GetUnitName = function(unit) return unit == "player" and "Beeb Drood" or nil end
-	local T = 1000
-	local function bandit(extra)
-		local info = { npc = 251918, name = "Highlands Bandit", kind = "Humanoid", rank = "normal", level = 7,
-			zone = "Zephras Isle", myLevel = 7 }
-		for k, v in pairs(extra or {}) do info[k] = v end
-		return info
-	end
-	local new, news = J.Kill(bandit({ guid = "g1" }), T)
-	check(new and #news == 0, "the first bandit is a new page, and earns nothing yet")
-	new = J.Kill(bandit({ guid = "g2" }), T + 1)
-	local kills = J.Counts("char")
-	check(not new and kills[251918] == 2, "the second is the same page, counted twice")
-	-- THE SPOT ON THE MAP (Josh 2026-09-26): the first one kept, and an enemy met
-	-- before spots were kept takes its next
-	J.Learn({ npc = 251918, map = 2991, mx = 0.4, my = 0.6 })
-	J.Learn({ npc = 251918, map = 2991, mx = 0.9, my = 0.1 })
-	local spot = J.Store().enemies[251918]
-	check(spot.map == 2991 and spot.mx == 0.4 and spot.my == 0.6, "an enemy's spot on the map is where it was first met")
-	-- an enemy with no spot borrows the middle of its zone's map, until a kill
-	J.Learn({ npc = 777, name = "Old Kill", zone = "Zephras Isle" })
-	check(J.GuessSpots("Zephras Isle", 2991) >= 1 and J.Store().enemies[777].mx == 0.5 and J.Store().enemies[777].spotGuess,
-		"an enemy met before spots were kept borrows the middle of its zone's map")
-	J.Learn({ npc = 777, map = 2991, mx = 0.2, my = 0.3 })
-	check(J.Store().enemies[777].mx == 0.2 and not J.Store().enemies[777].spotGuess, "and its next kill puts the real spot in")
-	J.Store().enemies[777] = nil
-	-- LORE FROM QUESTS (Josh 2026-09-26): the game's own words about an enemy
-	check(J.LoreSentence("The isle is quiet. Prideclaws stalk the ridge at dusk! Bring me eight pelts.", "Prideclaw")
-		== "Prideclaws stalk the ridge at dusk!", "the sentence that names the enemy")
-	check(J.LoreSentence("Nothing here names it. At all.", "Vuldren") == "Nothing here names it.",
-		"or the quest's first sentence")
-	local long = ("word "):rep(60) .. "end."
-	check(#J.LoreSentence(long, "x") <= 150 and J.LoreSentence(long, "x"):find("%.%.%.$"),
-		"a long sentence is cut short at a word")
-	J.Learn({ npc = 5001, name = "Prideclaw", kind = "Beast" })
-	J.Learn({ npc = 5002, name = "Galestrider", kind = "Beast" })
-	local gave = J.QuestSeen({ id = 900, title = "Pride of the Isle",
-		text = "The isle is quiet. The prideclaws stalk the ridge at dusk. Bring me eight pelts.",
-		objectives = { "Galestrider slain: 0/6" } })
-	local pc, gs = J.Store().enemies[5001], J.Store().enemies[5002]
-	check(gave == 2 and gs.lore and gs.lore.quest == "Pride of the Isle", "a quest that names an enemy in its objectives gives it lore")
-	check(pc.lore and pc.lore.line == "The prideclaws stalk the ridge at dusk.", "and one that names it in the story, plural and all")
-	check(J.LoreLine(pc) == "The prideclaws stalk the ridge at dusk.", "the card's line is the quest's")
-	-- THE QUEST'S TEXT ONCE, NOT ONCE AN ENEMY (2026-11-06, audit): two
-	-- enemies from one quest, one copy of its story, read by both
-	check(pc.lore.text == nil and gs.lore.text == nil and J.Store().loreTexts[900]
-		and J.LoreText(pc) == J.Store().loreTexts[900] and J.LoreText(gs) == J.LoreText(pc),
-		"one copy of the story, read by every enemy it names")
-	do
-		-- an older book, the story on each enemy, is moved over once
-		local old = { enemies = {
-			[1] = { lore = { questID = 77, text = "Old story.", line = "Old story." } },
-			[2] = { lore = { questID = 77, text = "Old story.", line = "Old story." } },
-			[3] = { lore = { text = "No number.", line = "No number." } },
-		} }
-		check(J.PackLore(old) == 2 and old.loreTexts[77] == "Old story." and old.enemies[1].lore.text == nil
-			and old.enemies[2].lore.text == nil and old.enemies[3].lore.text == "No number.",
-			"an older book's stories move to one place; one with no quest number stays")
-		check(J.LoreText(old.enemies[3]) == "No number.", "and is still read where it is")
-	end
-	-- A NAME AT THE START OF A WORD (2026-10-17, audit): a rat is not in a
-	-- pirate's quest, nor a cow in a coward's
-	J.Learn({ npc = 5004, name = "Rat", kind = "Critter" })
-	J.Learn({ npc = 5005, name = "Cow", kind = "Critter" })
-	J.QuestSeen({ id = 902, title = "Pirate Trouble", text = "A pirate cove lies south. Only a coward stays home.",
-		objectives = { "Bloodsail Pirate slain: 0/8" } })
-	check(J.Store().enemies[5004].lore == nil and J.Store().enemies[5005].lore == nil,
-		"a name inside another word is not the enemy's")
-	J.QuestSeen({ id = 903, title = "Vermin", text = "The cellar is full of them. Rats everywhere!" })
-	check(J.Store().enemies[5004].lore and J.Store().enemies[5004].lore.line == "Rats everywhere!",
-		"and at the start of one, plural and all, it is")
-	J.Store().enemies[5004], J.Store().enemies[5005] = nil, nil
-	J.Store().quests[902], J.Store().quests[903] = nil, nil
-	-- an enemy met after the quest still finds it
-	J.Learn({ npc = 5003, name = "Ridge Stalker" })
-	J.QuestSeen({ id = 901, title = "Up the Ridge", text = "Something hunts on the ridge. Find the Ridge Stalker and end it." })
-	J.Store().enemies[5003].lore = nil
-	J.Learn({ npc = 5003, name = "Ridge Stalker" })
-	check(J.Store().enemies[5003].lore and J.Store().enemies[5003].lore.questID == 901, "an enemy met after its quest still finds it")
-	-- ONCE, NOT EVERY KILL (Josh 2026-09-30, review): an enemy no quest
-	-- names is looked for once, and again only under another name or once
-	-- another quest is kept
-	do
-		local book = J.Store()
-		local kept, looks = book.quests, 0
-		book.quests = setmetatable({}, { __index = function(_, k) looks = looks + 1 return kept[k] end })
-		J.Learn({ npc = 5006, name = "Lonely Boar" })
-		check(looks > 0 and not book.enemies[5006].lore, "an enemy new to the book looks through the quests kept")
-		looks = 0
-		J.Learn({ npc = 5006, name = "Lonely Boar" })
-		J.Learn({ npc = 5006, name = "Lonely Boar" })
-		check(looks == 0, "and a kill of it after that does not search them again")
-		J.Learn({ npc = 5006, name = "Lonely Sow" })
-		check(looks > 0, "but a new name is looked for")
-		book.quests = kept
-		book.enemies[5006] = nil
-	end
-	-- and one no quest names keeps the journal's own line, made only of facts
-	J.Learn({ npc = 5004, name = "Vuldren", kind = "Beast", family = "Fox", zone = "Zephras Isle", level = 6 })
-	check(J.LoreLine(J.Store().enemies[5004]) == "A level 6 fox of Zephras Isle.", "with no quest, a line of facts")
-	check(J.LoreLine({ kind = "Elemental" }) == "An elemental.", "with the right article")
-	for _, npc in ipairs({ 5001, 5002, 5003, 5004 }) do J.Store().enemies[npc] = nil end
-	-- LORE FROM THE WIKI (Josh 2026-09-28: "I think we need an exact match on
-	-- enemy name"): its own page by its whole name, then what its model is, its
-	-- family and its type. Nothing is found by a word of its name.
-	local hadData, hadBodies = BT.ExpeditionLoreData, BT.ExpeditionBodies
-	BT.ExpeditionLoreData = {
-		["trogg"] = { "race", "Trogg", "The troggs are a race of brutish, cave-dwelling humanoids." },
-		["rockjaw"] = { "group", "Rockjaw tribe", "The Rockjaw tribe is a tribe of troggs found in Dun Morogh." },
-		["rockjaw tribe"] = { "group", "Rockjaw tribe", "The Rockjaw tribe is a tribe of troggs found in Dun Morogh." },
-		["rockjaw trogg"] = { "npc", "Rockjaw Trogg", "Rockjaw Troggs were troggs found in Dun Morogh." },
-		["burly rockjaw trogg"] = { "npc", "Burly Rockjaw Trogg", "Burly Rockjaw Troggs were troggs in Coldridge Valley." },
-		["frostmane"] = { "group", "Frostmane tribe", "The Frostmane tribe is a tribe of ice trolls in Dun Morogh." },
-		["frostmane troll"] = { "npc", "Frostmane Troll", "Frostmane Trolls are ice trolls in Dun Morogh." },
-		["troll"] = { "race", "Troll", "Trolls are a race of tall humanoids." },
-		["sethir the ancient"] = { "npc", "Sethir the Ancient", "Sethir the Ancient is a satyr on a branch of Teldrassil." },
-		["ancient"] = { "race", "Ancient", "Ancients are giant, sentient trees." },
-		["timber wolf"] = { "npc", "Timber Wolf (mob)", "Timber Wolves were wolves in Northshire Valley." },
-		["wolf"] = { "family", "Wolf", "Wolves are furry, carnivorous canines." },
-		["deer"] = { "beast", "Deer", "Deer are hoofed, plant-eating mammals." },
-		["harpy"] = { "race", "Harpy", "Harpies are vicious, flying creatures." },
-		["bloodfeather sorceress"] = { "npc", "Bloodfeather Sorceress", "Bloodfeather Sorceresses are harpies found in Teldrassil." },
-		["cat"] = { "family", "Cat", "Cats are carnivorous predators." },
-		["humanoid"] = { "type", "Humanoid", "A humanoid usually has two arms." },
-		["beast"] = { "type", "Beast", "Beasts are animals." },
-		["critter"] = { "type", "Critter", "Critters are small animals." },
-		["hogger"] = { "npc", "Hogger", "Hogger is a gnoll found atop Hogger Hill." },
-		["death's head acolyte"] = { "npc", "Death's Head Acolyte", "Death's Head Acolytes are members of the Death's Head." },
-	}
-	-- the model files of a troll, a trogg, a harpy, a deer and a wolf
-	BT.ExpeditionBodies = { [1022938] = "troll", [126239] = "trogg", [124329] = "harpy", [123362] = "deer", [126487] = "wolf" }
-	local function titlesOf(m)
-		local t = {}
-		for _, e in ipairs(J.WikiLore(m)) do t[#t + 1] = e.title end
-		return table.concat(t, " > ")
-	end
-	-- the five cards Josh sent (2026-09-28)
-	check(titlesOf({ name = "Sethir the Ancient", kind = "Humanoid" }) == "Sethir the Ancient > Humanoid",
-		"a title in a name is not a race: " .. titlesOf({ name = "Sethir the Ancient", kind = "Humanoid" }))
-	local whelp = { name = "Frostmane Troll Whelp", kind = "Humanoid", body = 1022938 }
-	check(titlesOf(whelp) == "Troll > Humanoid",
-		"no page by its whole name: no tribe or other enemy by part of it, only its model and type: " .. titlesOf(whelp))
-	local trogg = { name = "Burly Rockjaw Trogg", kind = "Humanoid", body = 126239 }
-	check(titlesOf(trogg) == "Burly Rockjaw Trogg > Trogg > Humanoid", "its own page, its model, its type: " .. titlesOf(trogg))
-	check(J.LoreLine(trogg) == "Burly Rockjaw Troggs were troggs in Coldridge Valley."
-		.. " The troggs are a race of brutish, cave-dwelling humanoids.",
-		"a short page on the card is followed by its model's")
-	local wolf = { name = "Ragged Timber Wolf", kind = "Beast", family = "Wolf", body = 126487 }
-	check(titlesOf(wolf) == "Wolf > Beast", "another enemy's page is not reached by part of a name: " .. titlesOf(wolf))
-	local deer = { name = "Sickly Deer", kind = "Critter", body = 123362 }
-	check(titlesOf(deer) == "Deer > Critter", "a critter drawn as a deer is a deer: " .. titlesOf(deer))
-	-- and the rest of the rule
-	check(titlesOf({ name = "Timber Wolf", kind = "Beast", family = "Wolf" }) == "Timber Wolf (mob) > Wolf > Beast",
-		"a page whose title adds \"(mob)\" is still the enemy's own")
-	check(titlesOf({ name = "Death's Head Acolyte", kind = "Humanoid" }) == "Death's Head Acolyte > Humanoid",
-		"a name with 's in it finds its page")
-	check(titlesOf({ name = "Prideclaw", kind = "Beast", family = "Cat" }) == "Cat > Beast",
-		"a name the wiki does not know falls to its family, then its type")
-	check(titlesOf({ name = "Hogger", kind = "Humanoid" }) == "Hogger > Humanoid", "an enemy with a page of its own has it")
-	check(titlesOf({ name = "Bloodfeather Sorceress", kind = "Humanoid" }) == "Bloodfeather Sorceress > Humanoid",
-		"what a page says is not read for a race")
-	check(titlesOf({ name = "Riverpaw Gnoll", kind = "Humanoid" }) == "Humanoid", "nor is a word of the name")
-	-- WHAT ITS MODEL IS (Josh 2026-09-28): a name that says nothing is a
-	-- harpy once its portrait has drawn a harpy's model
-	J.Learn({ npc = 6002, name = "Witchmother Arysa", kind = "Humanoid" })
-	local arysa = J.Store().enemies[6002]
-	check(titlesOf(arysa) == "Humanoid", "with no model known, only her type")
-	check(J.Body(6002, 124329) and not J.Body(6002, 124329), "a model is learnt once")
-	check(titlesOf(arysa) == "Harpy > Humanoid", "then she is a harpy: " .. titlesOf(arysa))
-	J.Learn({ npc = 6002, name = "Witchmother Arysa", kind = "Humanoid" })
-	check(J.Store().enemies[6002].body == 124329, "and learning her again keeps her model")
-	check(not J.Body(6003, 5), "a model for an enemy the journal has not met is not kept")
-	J.Store().enemies[6002] = nil
-	BT.ExpeditionBodies = { [999] = "nothing here" }
-	check(titlesOf({ name = "Nobody", kind = "Humanoid", body = 999 }) == "Humanoid", "a model whose page is gone adds nothing")
-	BT.ExpeditionBodies = hadBodies
-	-- a quest's line only when it names the enemy
-	BT.ExpeditionLoreData = {}
-	check(J.LoreLine({ name = "Burly Rockjaw Trogg", kind = "Humanoid", zone = "Dun Morogh",
-		lore = { line = "I hope you're here to lend us a hand, shaman.", named = nil } })
-		== "A humanoid of Dun Morogh.", "a quest giver's greeting is not a trogg's lore")
-	check(J.LoreLine({ name = "Prideclaw", lore = { line = "Prideclaws stalk the ridge.", named = true } })
-		== "Prideclaws stalk the ridge.", "but a quest line that names it is")
-	BT.ExpeditionLoreData = hadData
-	-- a rank the client hid is not a rank of "nothing"
-	J.Learn({ npc = 1, name = "Silverback", rank = "rare" })
-	J.Learn({ npc = 1, name = "Silverback" })
-	check(J.Store().enemies[1].rank == "rare", "a hidden rank keeps the one read before")
-
-	-- ten unique kills: the first commendation, earned once and dated
-	local earned = {}
-	for npc = 100, 108 do
-		local _, got = J.Kill({ npc = npc, name = "Mob " .. npc, kind = "Beast", family = "Cat" }, T + npc)
-		for _, a in ipairs(got) do earned[#earned + 1] = a.id end
-	end
-	-- the fifth beast was Beast Hunter I on the way
-	check(table.concat(earned, ",") == "type:Beast:5,uniques:10",
-		"five beasts earn Beast Hunter I, and the tenth kind First Pages: " .. table.concat(earned, ","))
-	local _, again = J.Kill({ npc = 100, name = "Mob 100", kind = "Beast" }, T + 200)
-	check(#again == 0, "and neither is earned a second time")
-	local points, count, _, uniquePoints = J.Score("char")
-	check(points == 20 and count == 2 and uniquePoints == 10,
-		("five points each, and a point for each of the ten unique kills (%d, %d from them)"):format(points, uniquePoints))
-	-- digits with commas from 1,000 (2026-10-17, audit)
-	do
-		local texts = {}
-		for _, a in ipairs(J.List(J.Stats({}, {}))) do
-			texts[a.id] = a.text
-		end
-		check(texts["total:1000"] == "Kill 1,000 enemies" and texts["uniques:1000"] == "Reach 1,000 unique kills"
-			and texts["total:100"] == "Kill 100 enemies", "a commendation's number has its commas: "
-			.. tostring(texts["total:1000"]))
-	end
-	-- the ranks: Novice at nothing, Polymath at the top, each from its own points
-	local r0, t0 = J.Rank(0)
-	local r1, t1, at1, nextAt, nextTitle = J.Rank(49)
-	local r2, t2 = J.Rank(50)
-	local rTop, tTop, _, beyond = J.Rank(99999)
-	check(r0 == 1 and t0 == "Greenhorn" and r1 == 1 and nextAt == 50 and nextTitle == "Tracker" and at1 == 0,
-		"49 points is still a Greenhorn, with Tracker at 50")
-	check(r2 == 2 and t2 == "Tracker", "50 is a Tracker")
-	check(rTop == 10 and tTop == "Expedition Leader" and beyond == nil, "the top rank is Expedition Leader, with nothing after it")
-	-- a rarer kind is worth more, and a rank read later is worth it from then
-	J.Kill({ npc = 1, name = "Silverback" }, T + 250)
-	local _, _, _, withRare = J.Score("char")
-	check(withRare == 15, ("a rare is five points of its own (%d)"):format(withRare))
-	J.Learn({ npc = 104, rank = "elite" })
-	local _, _, _, withElite = J.Score("char")
-	check(withElite == 17, ("a rank read after the kill counts from then (%d)"):format(withElite))
-	-- facts read after a kill: the count J.Check kept is of the old ones
-	check(J.kept == nil, "facts read after a kill throw the kept count away")
-
-	-- MASTERIES (Josh 2026-09-25): the 150th bandit is Gold, and the kill
-	-- that makes it is the hundredth of anything, Blooded, as well
-	J.Mine().kills[251918] = 149
-	local _, got150 = J.Kill(bandit({ guid = "g3" }), T + 300)
-	local gold, blooded
-	for _, a in ipairs(got150) do
-		if a.mastery then gold = a end
-		blooded = blooded or a.id == "total:100"
-	end
-	check(gold and gold.name == "Gold" and gold.tier == 3 and gold.points == 5
-		and J.Mine().earned["mastery:251918:3"] and blooded,
-		"the 150th bandit is Gold mastery, and the hundredth kill is Blooded")
-	-- ONE MORE OF THE SAME IS ONE MORE (Josh 2026-10-03, the level 60
-	-- simulation): another bandit, as it was, moves the kept count by one and
-	-- builds nothing again; the total's commendations still come on time
-	do
-		local c = J.Mine()
-		local had, hadEarned = c.kills[251918], c.earned["total:500"]
-		local kept = J.kept
-		J.Kill(bandit({ guid = "g4a" }), T + 301)
-		check(J.kept == kept and J.kept.st.total == J.Stats(J.Mine().kills, J.Mine().feats).total,
-			"a bandit more is the kept count plus one, the same as counting it all")
-		-- a count written another way: two short of Hunter's 500
-		c.kills[251918] = c.kills[251918] + (498 - J.kept.st.total)
-		J.Kill(bandit({ guid = "g5" }), T + 302)
-		check(J.kept ~= kept and J.kept.st.total == 499, "a count written another way is counted again, not trusted")
-		local before = J.kept
-		local _, got = J.Kill(bandit({ guid = "g6" }), T + 303)
-		local hunter
-		for _, a in ipairs(got) do
-			hunter = hunter or a.id == "total:500"
-		end
-		check(J.kept == before and hunter and c.earned["total:500"],
-			"and the 500th, one more of the same, earns Hunter on time")
-		c.kills[251918], c.earned["total:500"], J.kept = had, hadEarned, nil
-	end
-	local _, got151 = J.Kill(bandit({ guid = "g3b" }), T + 301)
-	local again151 = false
-	for _, a in ipairs(got151) do again151 = again151 or a.mastery end
-	check(not again151, "the 151st is not Gold again")
-	-- A METAL IS NEWS ONCE (2026-10-17, audit): an enemy found to be harder
-	-- takes more kills a metal, and climbs back through one it had
-	do
-		local c = J.Mine()
-		local function metals(news)
-			local out = {}
-			for _, a in ipairs(news) do
-				if a.mastery then out[#out + 1] = a.name end
-			end
-			return table.concat(out, ",")
-		end
-		local said = {}
-		for i = 1, 4 do
-			local _, news = J.Kill({ npc = 90080, name = "Twice Silver", rank = "rareelite", guid = "ts" .. i }, T + 310 + i)
-			said[#said + 1] = metals(news)
-		end
-		check(table.concat(said, "|") == "|Bronze||Silver", "a rare elite is Bronze at 2 and Silver at 4: "
-			.. table.concat(said, "|"))
-		-- found to be a dungeon's boss: Silver is 5 kills now, and the 4 are Bronze
-		J.Learn({ npc = 90080, instance = "party", boss = true })
-		check(J.Mastery(4, J.Store().enemies[90080]) == 1, "a dungeon boss's 4 kills are Bronze")
-		local _, fifth = J.Kill({ npc = 90080, name = "Twice Silver", guid = "ts5" }, T + 316)
-		check(metals(fifth) == "", "and the fifth reaches Silver again, which is not said twice: " .. metals(fifth))
-		check(J.KeptScore() == J.Score(), "the kept score follows the enemy's new category")
-		J.Store().enemies[90080], c.kills[90080], c.first[90080] = nil, nil, nil
-		for tier = 1, 4 do
-			c.earned["mastery:90080:" .. tier] = nil
-			if c.earnedBy then c.earnedBy["mastery:90080:" .. tier] = nil end
-		end
-		J.kept = nil
-	end
-	-- THE HIGHEST RANK REACHED, KEPT (2026-10-17, audit): points that fall
-	-- and climb back are no new rank, and a character from before this was
-	-- kept takes the rank it has, without a toast
-	do
-		local c = J.Mine()
-		local hadBest = c.bestRank
-		c.bestRank = nil
-		local now = J.Rank((J.Score()))
-		check(J.BestRank() == now and c.bestRank == now and J.RankUp((J.Score())) == nil,
-			"a character with no rank kept takes the one it has, with no toast")
-		c.bestRank = 4
-		check(J.RankUp(160) == nil and c.bestRank == 4, "points fallen back to Trapper are no new rank")
-		check(J.RankUp(300) == nil, "nor is climbing back to Stalker")
-		local up, title = J.RankUp(500)
-		check(up == 5 and title == "Pathfinder" and c.bestRank == 5 and J.RankUp(500) == nil,
-			"Pathfinder is, once")
-		c.bestRank = hadBest
-	end
-	-- a Gold enemy has been worth Bronze, Silver and Gold: 2 + 3 + 5
-	local masteryTotal, byTier = J.Masteries({ [90001] = 150, [90002] = 10, [90003] = 9 })
-	check(masteryTotal == 12 and byTier[3].enemies == 1 and byTier[1].enemies == 1 and byTier[1].points == 4,
-		("each tier is earned on the way to the next (%d)"):format(masteryTotal))
-	check(J.EnemyPoints({ rank = "rare" }, 10) == 15 and J.EnemyPoints({}, 9) == 1,
-		"an enemy is worth its kind and its masteries: a Gold rare is 5 + 2 + 3 + 5")
-	local next = J.NextMasteries({ [90001] = 44, [90002] = 9, [90003] = 1 }, 2)
-	check(#next == 2 and next[1].npc == 90002 and next[1].need == 10 and next[2].npc == 90001 and next[2].need == 50,
-		"the nearest masteries come first")
-	-- THE ENEMIES KILLED LAST (Josh 2026-10-17): the dock's tooltip lists
-	-- them, latest first, each once, from the GUIDs counted
-	check(J.GuidNpc("Creature-0-4618-1-12-90001-0000AB") == 90001 and J.GuidNpc("Vehicle-0-1-1-1-90002-1") == 90002
-		and J.GuidNpc("Player-4618-0002BFB2") == nil and J.GuidNpc("Pet-0-1-1-1-90001-1") == nil,
-		"an enemy's npc id is read from its GUID, and nothing else's")
-	local sameWas = J.Store().same
-	J.Store().same = { [90009] = 90003 }
-	J.Store().enemies[90003] = J.Store().enemies[90003] or { name = "Merged Into" }
-	local lately = { kills = { [90001] = 44, [90002] = 9, [90003] = 500 }, recent = {
-		"Creature-0-1-1-1-90002-1", "Creature-0-1-1-1-90001-1", "Creature-0-1-1-1-90002-2",
-		"Player-1-ABC", "Creature-0-1-1-1-90009-1", "Creature-0-1-1-1-90001-2" } }
-	local last = J.LastKilled(lately, 3)
-	check(#last == 3 and last[1].npc == 90001 and last[2].npc == 90003 and last[3].npc == 90002,
-		"the last enemies killed, latest first, each once, a merged one on its page")
-	check(last[1].have == 44 and last[1].tier == 1 and last[1].need == 50 and last[2].need == nil and last[2].tier == 4
-		and last[3].need == 10,
-		"each with its kills and the next mastery, or none past Platinum")
-	check(#J.LastKilled(lately, 1) == 1, "as many as asked for")
-	check(#J.LastKilled({ kills = { [90002] = 9 }, recent = {}, last = { npc = 90002 } }) == 1,
-		"with no GUIDs kept, the last kill")
-	J.Store().same = sameWas
-	-- FEWER KILLS FOR THE RARER KINDS (Josh 2026-09-26): an elite's Platinum
-	-- is 250, a rare's 20 and a world boss's 5; the metals pay the same
-	check(J.Mastery(100, { rank = "elite" }) == 4 and J.Mastery(99, { rank = "elite" }) == 3
-		and J.Mastery(15, { rank = "rare" }) == 4 and J.Mastery(2, { rank = "rareelite" }) == 1
-		and J.Mastery(1, { rank = "worldboss" }) == 1 and J.Mastery(499) == 3,
-		"elites, rares and world bosses reach each mastery in fewer kills")
-	check(J.EnemyPoints({ rank = "worldboss" }, 5) == 20 + 20, "a Platinum world boss is 20 + 20")
-	-- BY HOW HARD IT IS AND HOW OFTEN YOU MEET ONE (Josh 2026-09-27): nine
-	-- categories, from the rank, the type, where it was met and whether it
-	-- was a boss there
-	local cats = {
-		{ { rank = "normal", kind = "Critter" }, "critter" },
-		{ { rank = "normal", kind = "Beast" }, "normal" },
-		{ { rank = "trivial" }, "normal" },
-		{ { rank = "elite", zone = "Elwynn Forest" }, "elite" },
-		{ { rank = "elite", zone = "The Deadmines" }, "dungeonelite" },
-		{ { rank = "elite", instance = "raid", zone = "?" }, "dungeonelite" },
-		{ { rank = "elite", instance = "party", boss = true }, "dungeonboss" },
-		{ { rank = "elite", zone = "Molten Core", boss = true }, "raidboss" },
-		{ { rank = "worldboss", zone = "Molten Core" }, "raidboss" },
-		{ { rank = "worldboss", zone = "Azshara" }, "worldboss" },
-		{ { rank = "elite", boss = true, zone = "Elwynn Forest" }, "elite" },
-		{ { rank = "rare" }, "rare" },
-		{ { rank = "rareelite", zone = "Stratholme" }, "rareelite" },
-	}
-	for _, t in ipairs(cats) do
-		check(J.Category(t[1]) == t[2], ("%s: %s, not %s"):format(tostring(t[1].rank), t[2], J.Category(t[1])))
-	end
-	check(J.Mastery(1000, { rank = "normal", kind = "Critter" }) == 4 and J.Mastery(500, { kind = "Critter" }) == 3,
-		"a critter takes twice an ordinary enemy's kills")
-	check(J.EnemyPoints({ rank = "elite", zone = "The Deadmines" }, 0) == 2
-		and J.EnemyPoints({ rank = "elite", instance = "party", boss = true }, 0) == 6,
-		"a dungeon's trash is worth less than an elite met alone, its boss more")
-	-- a boss fight won marks the enemy of that name; a kill notes where it was
-	J.Learn({ npc = 90090, name = "Edwin VanCleef", rank = "elite", instance = "party" })
-	-- WHAT THE GAME WOULD NOT SAY (2026-11-11, audit): an enemy counted from
-	-- its loot in a dungeon has no name; the dungeon list and the encounter
-	-- notes' bosses fill in what the journal lacks, and nothing it has
-	do
-		local hadDungeon, hadNotes = BT.ExpeditionDungeon, BT.EncounterNotes
-		BT.ExpeditionDungeon = { [70001] = { "Listed Miner", "Humanoid", "elite", 17, 18, "party" },
-			[70002] = { "Listed Boss", "Beast", nil, 20, 20, "party" } }
-		BT.EncounterNotes = { somewhere = { name = "Somewhere", bosses = {
-			{ name = "The Boss's Fight", npc = { 70002 } }, { name = "New Boss", npc = { 70003 } } } } }
-		J.BossNames()[70002], J.BossNames()[70003] = "The Boss's Fight", "New Boss"
-		local s = J.Store()
-		s.enemies[70001], s.enemies[70002], s.enemies[70003], s.enemies[70004] = {}, {}, { name = "Seen Alive" }, {}
-		check(J.FillAll() == 3, "three of the four can be filled in")
-		local a, b, c, d = s.enemies[70001], s.enemies[70002], s.enemies[70003], s.enemies[70004]
-		check(a.name == "Listed Miner" and a.kind == "Humanoid" and a.rank == "elite" and a.lo == 17 and a.hi == 18
-			and a.instance == "party" and not a.boss and J.Category(a) == "dungeonelite",
-			"a dungeon's enemy takes its name, type, rank and levels from the list")
-		check(b.name == "Listed Boss" and b.boss == true and J.Category(b) == "dungeonboss",
-			"a boss takes the list's name and the notes' word that it is a boss")
-		check(c.name == "Seen Alive" and c.boss == true and c.instance == "party",
-			"what the journal already has is kept, and a boss in the notes alone is still marked")
-		check(d.name == nil and J.FillAll() == 0, "one in neither list stays as it was, and nothing is filled twice")
-		s.enemies[70001], s.enemies[70002], s.enemies[70003], s.enemies[70004] = nil, nil, nil, nil
-		J.BossNames()[70002], J.BossNames()[70003] = nil, nil
-		BT.ExpeditionDungeon, BT.EncounterNotes = hadDungeon, hadNotes
-		J.kept = nil
-	end
-	check(J.Category(J.Store().enemies[90090]) == "dungeonelite" and J.EncounterWon("Edwin VanCleef")
-		and J.Category(J.Store().enemies[90090]) == "dungeonboss" and not J.EncounterWon("The Seven"),
-		"a won encounter makes its enemy a dungeon boss")
-	-- A BOSS NOT IN THE BOOK YET (2026-10-17, audit): the fight's end came
-	-- before the death was counted, so the kill that makes its page marks it
-	do
-		local c = J.Mine()
-		check(not J.EncounterWon("Fresh Boss", T + 700) and J.won and J.won.name == "Fresh Boss",
-			"a fight won before its boss has a page is kept for a moment")
-		J.Kill({ npc = 90097, name = "Fresh Boss", rank = "elite", instance = "party", guid = "fb1" }, T + 705)
-		check(J.Store().enemies[90097].boss and J.Category(J.Store().enemies[90097]) == "dungeonboss" and J.won == nil,
-			"and the kill that makes the page marks it a boss")
-		J.EncounterWon("Late Boss", T + 800)
-		J.Kill({ npc = 90098, name = "Late Boss", rank = "elite", instance = "party", guid = "lb1" }, T + 800 + J.WON_FOR + 1)
-		check(not J.Store().enemies[90098].boss, "but not a kill long after the fight")
-		-- a page marked after its kill: the kept score is thrown away, not stale
-		J.Kill({ npc = 90099, name = "Marked Later", rank = "elite", instance = "party", guid = "ml1" }, T + 900)
-		local before = J.KeptScore()
-		check(J.EncounterWon("Marked Later") and J.kept == nil and J.KeptScore() == before + 4
-			and J.KeptScore() == J.Score() and not J.EncounterWon("Marked Later"),
-			"a boss marked after its kill moves the score by its 4 points, once")
-		for _, npc in ipairs({ 90097, 90098, 90099 }) do
-			J.Store().enemies[npc], c.kills[npc], c.first[npc] = nil, nil, nil
-		end
-		for id, by in pairs(c.earnedBy or {}) do
-			if by == 90097 or by == 90098 or by == 90099 then
-				c.earned[id], c.earnedBy[id] = nil, nil
-			end
-		end
-		J.won, J.kept = nil, nil
-	end
-	-- LAZY MATCHING (Josh 2026-09-27): every word found somewhere, loosely
-	do
-		local rag = { name = "Ragnaros", rank = "worldboss", kind = "Elemental", zone = "Molten Core", skull = true }
-		local mor = { name = "Mor'Ladim", rank = "rareelite", kind = "Undead", zone = "Duskwood", lo = 35, hi = 35 }
-		local wolf = { name = "Young Wolf", rank = "normal", kind = "Beast", family = "Wolf", zone = "Elwynn Forest", lo = 2 }
-		local function hits(q, m) return J.Match(q, m) ~= nil end
-		check(hits("ragnaros", rag) and hits("RAGNAROS", rag) and hits("rag", rag), "a name, in any case, or its start")
-		check(hits("ragnoros", rag) and hits("ragnarso", rag) and hits("rgnrs", rag), "one letter wrong or swapped, or letters in order")
-		check(hits("morladim", mor) and hits("mor'ladim", mor) and hits("ladim", mor), "apostrophes do not matter")
-		check(hits("raid boss", rag) and hits("rare elite", mor) and hits("molten", rag) and hits("wolf elwynn", wolf),
-			"the category, the zone and the family, any words together")
-		check(hits("lv 35", mor) and not hits("lv 36", mor), "a level")
-		check(not hits("ragnaros wolf", rag) and not hits("zzz", wolf) and not hits("xy", rag),
-			"every word has to be found, and short nonsense finds nothing")
-		check(J.Match("", wolf) == 0, "an empty search is everything")
-		local found = J.Search({ { npc = 1, m = wolf }, { npc = 2, m = rag }, { npc = 3, m = mor } }, "ragnaros")
-		check(#found == 1 and found[1].npc == 2, "a search keeps what matches")
-		local ranked = J.Search({ { npc = 1, m = { name = "Duskwood Stalker" } }, { npc = 2, m = mor } }, "mor")
-		check(ranked[1].npc == 2, "the start of the name before a letter in order elsewhere")
-	end
-	J.Learn({ npc = 90090, name = "Edwin VanCleef", rank = "elite", instance = "none" })
-	check(J.Store().enemies[90090].instance == "party", "and a kill in the open world does not undo where it was met")
-	J.Learn({ npc = 90004, name = "Old Rare", rank = "rare" })
-	local _, rareNews = J.Kill({ npc = 90004, name = "Old Rare", guid = "r1" }, T + 350)
-	local _, rareNews2 = J.Kill({ npc = 90004, name = "Old Rare", guid = "r2" }, T + 351)
-	local rareBronze
-	for _, a in ipairs(rareNews2) do
-		if a.mastery then rareBronze = a end
-	end
-	local firstRare = false
-	for _, a in ipairs(rareNews) do firstRare = firstRare or a.mastery end
-	check(not firstRare and rareBronze and rareBronze.name == "Bronze" and rareBronze.need == 2,
-		"the second kill of a rare is its Bronze")
-	-- a skull is a feat
-	local _, feat = J.Kill({ npc = 900, name = "Big One", level = -1, myLevel = 7 }, T + 400)
-	local skull = false
-	for _, a in ipairs(feat) do skull = skull or a.id == "feat:skull" end
-	check(skull and J.Store().enemies[900].skull, "a skull-level kill is Skull and Bones")
-	-- ONLY UNTIL A LEVEL IS READ (2026-10-17, audit): -1 is "ten or more
-	-- levels above you", so a level read later is the page's
-	do
-		J.Learn({ npc = 90096, name = "High One", level = -1 })
-		local m = J.Store().enemies[90096]
-		check(m.skull and m.lo == nil, "a level the client hides is a skull")
-		J.Learn({ npc = 90096, level = 35 })
-		check(m.skull == nil and m.lo == 35, "a level read puts the skull away")
-		J.Learn({ npc = 90096, level = -1 })
-		check(m.skull == nil and m.lo == 35, "and a skull after it does not hide the level again")
-		local old = { name = "Old Skull", skull = true, lo = 35, hi = 35 }
-		check(J.Match("lv 35", old) ~= nil and J.LoreLine(old):find("level 35", 1, true),
-			"a page from before keeps its level in the search and the lore line")
-		J.Store().enemies[90096] = nil
-	end
-
-	-- another character: its own count, and none of the other's (JUST THIS
-	-- CHARACTER, Josh 2026-09-29: "I'd like to keep this addon personal")
-	_G.GetUnitName = function(unit) return unit == "player" and "Beeb Alt" or nil end
-	J.Kill(bandit({ guid = "g4" }), T + 500)
-	check(J.Counts()[251918] == 1, "a character counts only its own kills")
-	_G.GetUnitName = function(unit) return unit == "player" and "Beeb Drood" or nil end
-	local all = J.Counts()
-	check(all[251918] == 151, "and the first character's are its own still")
-	local pages = J.Pages(all)
-	check(pages[1].kind == "Beast" and pages[2].kind == "Humanoid",
-		"the journal files by type, in the client's usual order")
-	-- VIEWS (Josh 2026-09-25): by zone, A to Z with the unknown last; by mastery
-	local zones = J.Pages(all, "zone", "mastery")
-	check(zones[1].kind == "Zephras Isle" and zones[#zones].kind == J.NOWHERE,
-		"by zone: the zones A to Z, and the enemies with none on record last")
-	local unknown = zones[#zones].enemies
-	-- the rare's two kills are Bronze, so it leads the ordinary enemy's two
-	check(unknown[1].npc == 90004 and unknown[2].npc == 100 and unknown[2].n == 2 and unknown[3].n == 1
-		and (unknown[3].m.name or "") <= (unknown[4].m.name or ""),
-		"by mastery: the highest mastery first, then the most killed, then A to Z")
-	_G.GetUnitName = function(unit) return unit == "player" and "Beeb Drood" or nil end
-
-	-- ONE NAME, ONE PAGE (Josh 2026-09-28: "Getting duplicates", two cards
-	-- called Skyhopper - one of them the quest's Enchanted Skyhopper)
-	-- THE SCORE FROM WHAT A KILL'S CHECK KEPT (2026-10-05, audit) is the full
-	-- count's, through new kinds and repeat kills; the kills are taken back
-	-- out after, so nothing below counts them
-	do
-		local book, me = J.Store(), J.Mine()
-		local hadEarned, hadLast = {}, me.last
-		for id in pairs(me.earned) do
-			hadEarned[id] = true
-		end
-		for i, npc in ipairs({ 7700, 7700, 7701, 7700, 7702 }) do
-			J.Kill({ npc = npc, name = "Kept " .. npc, kind = "Beast", family = "Cat" }, T + 450 + i)
-			local kept, keptCount = J.KeptScore()
-			local full, fullCount = J.Score()
-			check(kept == full and keptCount == fullCount,
-				("after kill %d the kept score is the full one (%s, %s)"):format(i, tostring(kept), tostring(full)))
-		end
-		for _, npc in ipairs({ 7700, 7701, 7702 }) do
-			book.enemies[npc], me.kills[npc], me.first[npc] = nil, nil, nil
-		end
-		for id in pairs(me.earned) do
-			if not hadEarned[id] then
-				me.earned[id] = nil
-				if me.earnedBy then
-					me.earnedBy[id] = nil
-				end
-			end
-		end
-		me.last, J.kept = hadLast, nil
-	end
-	-- AND THE POINTS (2026-10-17, audit): the unique kills' and masteries'
-	-- points J.Check keeps are the full count's too, over a long career of
-	-- kills of every kind, with pages made one, bosses marked and ranks read
-	-- late along the way. In a book of its own, put back after.
-	do
-		local saved, keptWas = BT.settings.expedition, J.kept
-		BT.settings.expedition = {}
-		local seed = 7
-		local function rand(n)
-			seed = (seed * 1103515245 + 12345) % 2147483648
-			return 1 + math.floor(seed / 2147483648 * n)
-		end
-		local ranks = { "normal", "normal", "normal", "elite", "rare", "rareelite", "worldboss", false }
-		local kinds = { "Beast", "Humanoid", "Undead", "Critter", "Not specified", false }
-		local zones = { "Elwynn Forest", "Westfall", "The Deadmines", "Molten Core", false }
-		local bad, fellBack = 0, 0
-		local realScore = J.Score
-		for k = 1, 1500 do
-			local npc = 95000 + rand(160)
-			local info = {
-				npc = npc, guid = "Creature-0-1-1-1-" .. npc .. "-" .. k,
-				name = rand(20) > 1 and ("Career " .. (npc % 140)) or nil,
-				kind = kinds[npc % 6 + 1] or nil, rank = (rand(10) > 2) and ranks[npc % 8 + 1] or nil,
-				zone = zones[npc % 5 + 1] or nil, level = rand(62) - 2, myLevel = 30,
-				instance = (npc % 10 == 0) and "party" or nil, boss = npc % 97 == 0,
-			}
-			J.Kill(info, T + 2000 + k)
-			if rand(100) == 1 then
-				J.MergeSame()
-			end
-			if rand(200) == 1 then
-				J.EncounterWon("Career " .. rand(140))
-			end
-			local used = false
-			J.Score = function(...) used = true return realScore(...) end
-			local kept, keptCount = J.KeptScore()
-			J.Score = realScore
-			if used then
-				fellBack = fellBack + 1
-			end
-			local full, fullCount = J.Score()
-			if kept ~= full or keptCount ~= fullCount then
-				bad = bad + 1
-			end
-		end
-		check(bad == 0, ("over 1,500 kills the kept score is the full one every time (%d wrong)"):format(bad))
-		check(fellBack < 50, ("and it is the kept one nearly every time, not the full count (%d)"):format(fellBack))
-		BT.settings.expedition, J.kept, J.won = saved, keptWas, nil
-	end
-	do
-		local book, me = J.Store(), J.Mine()
-		local first = J.Kill({ npc = 251314, name = "Skyhopper", kind = "Beast", guid = "s1" }, T + 500)
-		local second = J.Kill({ npc = 251400, name = "Skyhopper", kind = "Beast", guid = "s2" }, T + 501)
-		check(first and not second and me.kills[251314] == 2 and me.kills[251400] == nil and book.enemies[251400] == nil,
-			"a second enemy of the same name and type is the same page, not a new one")
-		local other = J.Kill({ npc = 251500, name = "Skyhopper", kind = "Humanoid", guid = "s3" }, T + 502)
-		check(other and book.enemies[251500] ~= nil, "the same name on another type of creature is a page of its own")
-		-- a book that has the two already, from before: made one at login
-		book.enemies[251401] = { name = "Skyhopper", kind = "Beast", lo = 9, hi = 9 }
-		me.kills[251401], me.first[251401], me.earned["mastery:251401:1"] = 3, T - 50, T - 40
-		check(J.MergeSame() == 1 and book.enemies[251401] == nil and me.kills[251314] == 5
-			and me.first[251314] == T - 50 and me.earned["mastery:251314:1"] == T - 40
-			and me.earned["mastery:251401:1"] == nil and book.enemies[251314].hi == 9,
-			"two pages for one enemy become one: kills added, the first kill and the mastery kept")
-		check(J.PageOf({ npc = 251401, name = "Skyhopper", kind = "Beast" }) == 251314,
-			"and the merged id goes on that page from then on")
-		for _, npc in ipairs({ 251314, 251500 }) do
-			book.enemies[npc], me.kills[npc], me.first[npc] = nil, nil, nil
-		end
-		me.earned["mastery:251314:1"], book.same = nil, nil
-		-- ONE NAME AT A TIME (Josh 2026-09-30, review): only pages of one name
-		-- are compared, any case, the lowest id keeping the page - and every
-		-- mastery earned on the other comes across
-		book.enemies[251601] = { name = "Gloomwing", kind = "Beast" }
-		book.enemies[251602] = { name = "gloomwing", kind = "Beast" }
-		book.enemies[251603] = { name = "Gloomwing", kind = "Humanoid" }
-		book.enemies[251604] = { name = "Duskwing", kind = "Beast" }
-		book.enemies[251605] = { kind = "Beast" }
-		me.kills[251601], me.kills[251602] = 4, 30
-		for tier = 1, 2 do
-			me.earned["mastery:251602:" .. tier] = T - 10 * tier
-		end
-		check(J.MergeSame() == 1 and book.enemies[251602] == nil and me.kills[251601] == 34
-			and book.enemies[251603] and book.enemies[251604] and book.enemies[251605],
-			"one name's pages are made one, another type and another name are not")
-		check(me.earned["mastery:251601:1"] == T - 10 and me.earned["mastery:251601:2"] == T - 20
-			and me.earned["mastery:251602:1"] == nil and me.earned["mastery:251602:2"] == nil,
-			"and both masteries it had earned come across")
-		for npc = 251601, 251605 do
-			book.enemies[npc], me.kills[npc], me.first[npc] = nil, nil, nil
-		end
-		for tier = 1, 2 do
-			me.earned["mastery:251601:" .. tier] = nil
-		end
-		book.same = nil
-	end
-
-	-- A WORLD BOSS IS ONE MET IN THE WORLD (Josh 2026-09-30, review): a raid's
-	-- bosses wear the same skull, and are raid bosses - not Worldbreaker
-	do
-		J.Learn({ npc = 777101, name = "Ragnaros", rank = "worldboss", instance = "raid", zone = "Molten Core" })
-		J.Learn({ npc = 777102, name = "Azuregos", rank = "worldboss", zone = "Azshara" })
-		check(J.Stats({ [777101] = 1 }).bosses == 0, "a raid boss is not a world boss")
-		check(J.Stats({ [777101] = 1, [777102] = 1 }).bosses == 1, "a world boss met in the world is")
-		J.Store().enemies[777101], J.Store().enemies[777102] = nil, nil
-	end
-
-	-- MADE ONCE, NOT EVERY DRAW (Josh 2026-09-30, review): an enemy's search
-	-- fields are kept, and made again when the enemy changes
-	do
-		local made, real = 0, J.SearchFields
-		J.SearchFields = function(m)
-			made = made + 1
-			return real(m)
-		end
-		local fox = { name = "Ridge Fox", kind = "Beast", zone = "Elwynn Forest" }
-		local list = { { npc = 1, m = fox } }
-		check(#J.Search(list, "ridge") == 1 and #J.Search(list, "elwynn fox") == 1 and made == 1,
-			"two searches of one enemy make its fields once: " .. made)
-		fox.zone = "Duskwood"
-		check(J.Match("duskwood", fox) and not J.Match("elwynn", fox) and made == 2,
-			"and a zone moved is searched by the new one")
-		check(#J.Search(list, "") == 1, "an empty search is still everything")
-		J.SearchFields = real
-	end
-
-	-- WHERE IT WAS KILLED, NOT ONLY FIRST (Josh 2026-09-28), EVERY KILL (Josh
-	-- 2026-10-03: "I should see one for each kill"): the last J.SPOTS kills,
-	-- the first spot where there is no more
-	do
-		local m = { map = 1438, mx = 0.5, my = 0.5 }
-		check(#J.Spots(m) == 1 and J.Spots(m)[1].x == 0.5, "an enemy from before keeps its first spot")
-		check(J.AddSpot(m, 1438, 0.30, 0.40) and J.AddSpot(m, 1438, 0.305, 0.404),
-			"a kill a few steps from another is a kill of its own")
-		check(J.AddSpot(m, 1439, 0.30, 0.40) and #J.Spots(m) == 3 and #J.Spots(m, 1439) == 1,
-			"a spot on another map is its own, and each map's spots are its own")
-		-- THE FIRST KILL FIRST (Josh 2026-09-28): the first spot leads the list
-		-- begun after it
-		local spots = J.Spots(m)
-		check(spots[1].x == 0.5 and math.abs(spots[2].x - 0.30) < J.SAME, "the first kill's spot first, then the kills since")
-		-- the first kill's own entry, when the list has it, is not drawn twice;
-		-- a second kill on that very spot is
-		local n = #J.Spots(m)
-		J.AddSpot(m, 1438, 0.5, 0.5)
-		check(#J.Spots(m) == n, "the first kill's own entry is not drawn twice")
-		J.AddSpot(m, 1438, 0.5, 0.5)
-		check(#J.Spots(m) == n + 1, "but another kill on the same spot is")
-		for k = 1, J.SPOTS + 20 do
-			J.AddSpot(m, 1438, (k % 20) / 20, math.floor(k / 20) / 9)
-		end
-		local list = J.SpotList(m)
-		check(#list == J.SPOTS and m.spotN == J.SPOTS, "no more than " .. J.SPOTS .. " kills kept")
-		local last = list[#list]
-		check(math.abs(last[2] - ((J.SPOTS + 20) % 20) / 20) < J.SAME, "the newest kept, the oldest given way")
-		-- PACKED (Josh 2026-10-03, the level 60 simulation): one string, the
-		-- map said where it changes, eight digits a pin
-		local p = { map = 1, mx = 0.5, my = 0.5 }
-		J.AddSpot(p, 1438, 0.1234, 0.5678)
-		J.AddSpot(p, 1438, 0.9, 0.05)
-		J.AddSpot(p, 1439, 0, 1)
-		check(p.spots == "@1438,12345677,89990500,@1439,00009999", "pins are one short string: " .. tostring(p.spots))
-		local back = J.SpotList(p)
-		check(#back == 3 and back[3][1] == 1439 and math.abs(back[1][2] - 0.1234) < J.SAME
-			and math.abs(back[1][3] - 0.5678) < J.SAME, "and read back to the same places")
-		-- the oldest off the front takes its map's mark when it was the last there
-		local q = { spots = "@1438,10002000,@1439,30004000", spotN = 2 }
-		local was = J.SPOTS
-		J.SPOTS = 2
-		J.AddSpot(q, 1439, 0.5, 0.6)
-		J.SPOTS = was
-		check(q.spots == "@1439,30004000,50005999", "the oldest goes, and the map it was alone on: " .. tostring(q.spots))
-		-- an older book's tables are packed at load, and read either way
-		local old = { map = 1438, mx = 0.5, my = 0.5, spots = { { 1438, 0.2, 0.3 }, { 1438, 0.6, 0.7 } } }
-		check(#J.Spots(old) == 3, "a table of pins from before is still read")
-		check(J.PackAll({ enemies = { [1] = old } }) == 1 and type(old.spots) == "string" and old.spotN == 2
-			and #J.Spots(old) == 3, "and packed once, the same pins")
-		check(#J.Spots({ map = 1438, mx = 0.5, my = 0.5, spotGuess = true }) == 0, "a guessed spot is not a kill")
-		-- a kill keeps its spot as it learns the enemy
-		J.Learn({ npc = 777001, name = "Spot Test", map = 1438, mx = 0.2, my = 0.3 })
-		J.Learn({ npc = 777001, map = 1438, mx = 0.6, my = 0.7 })
-		local learnt = J.Store().enemies[777001]
-		check(#J.Spots(learnt) == 2 and learnt.mx == 0.2, "each kill's place is kept, and the first stays the first")
-		J.Store().enemies[777001] = nil
-	end
-
-	-- THE KILL RULES, with a client that answers from a table of units
-	_G.GetTime = function() return T end
-	_G.strsplit = _G.strsplit or function(sep, s)
-		local out = {}
-		for part in (s .. sep):gmatch("(.-)%" .. sep) do out[#out + 1] = part end
-		return (table.unpack or unpack)(out)
-	end
-	local units = {}
-	local function enemy(guid, name, over)
-		local u = { guid = guid, name = name, dead = false, denied = false, threat = 3, combat = true }
-		for k, v in pairs(over or {}) do u[k] = v end
-		return u
-	end
-	_G.UnitExists = function(t) return units[t] ~= nil end
-	_G.UnitGUID = function(t) return units[t] and units[t].guid end
-	_G.UnitName = function(t) return units[t] and units[t].name end
-	_G.UnitCreatureType = function() return "Humanoid" end
-	_G.UnitClassification = function() return "normal" end
-	_G.UnitLevel = function() return 7 end
-	_G.UnitPlayerControlled = function() return false end
-	_G.UnitIsDead = function(t) return units[t].dead end
-	_G.UnitIsTapDenied = function(t) return units[t].denied end
-	_G.UnitThreatSituation = function(_, t) return units[t] and units[t].threat end
-	_G.UnitAffectingCombat = function(t) return t == "player" or (units[t] and units[t].combat) end
-	local got = {}
-	K.onKill = function(info, how) got[#got + 1] = info.guid .. ":" .. how end
-	K.Reset({})
-	local A = "Creature-0-1-2-3-251918-A"
-	local B = "Creature-0-1-2-3-251918-B"
-	-- two bandits of one name in view, both ours
-	units.target = enemy(A, "Highlands Bandit")
-	units.nameplate1 = enemy(B, "Highlands Bandit")
-	K.plates.nameplate1 = true
-	K.Scan(T)
-	-- B dies, and the XP line comes before the look that sees its corpse
-	units.nameplate1.dead = true
-	K.XP("Highlands Bandit dies, you gain 67 experience.", T)
-	check(#got == 0, "the XP line is held, not matched at once")
-	K.Scan(T + 0.2)
-	T = T + 1.5
-	K.Scan(T)
-	check(table.concat(got, ",") == B .. ":dead",
-		"the corpse is counted once, and the bandit still standing is not: " .. table.concat(got, ","))
-	check(K.stats.confirmed == 1, "the XP line was its receipt")
-
-	-- somebody else's tag, then dead: not ours, and no XP comes
-	units.nameplate1 = enemy("Creature-0-1-2-3-251918-C", "Highlands Bandit", { denied = true })
-	K.Scan(T)
-	units.nameplate1.dead = true
-	K.Scan(T + 0.2)
-	check(#got == 1, "an enemy somebody else tagged is not counted")
-	-- a corpse we never saw standing is nobody's we can name
-	units.mouseover = enemy("Creature-0-1-2-3-251918-D", "Highlands Bandit", { dead = true })
-	K.Scan(T + 0.4)
-	units.mouseover = nil
-	check(#got == 1, "a corpse never seen alive is not counted")
-	-- A FRIEND IS NOT A KILL (2026-10-05, audit): a unit you cannot attack is
-	-- not watched, and is the moment it turns on you
-	local wasAttack = _G.UnitCanAttack
-	_G.UnitCanAttack = function(_, t) return not (units[t] and units[t].friend) end
-	local watched = K.stats.watched
-	units.mouseover = enemy("Creature-0-1-2-3-68-F", "Stormwind City Guard", { friend = true, combat = false })
-	K.Scan(T + 0.5)
-	check(K.stats.watched == watched, "a guard you cannot attack is not watched")
-	units.mouseover.friend = nil
-	K.Scan(T + 0.6)
-	check(K.stats.watched == watched + 1, "and is, the moment it turns on you")
-	units.mouseover = nil
-	_G.UnitCanAttack = wasAttack
-	-- seen alive, then out of sight when it died: the XP line counts it
-	units.nameplate1 = enemy("Creature-0-1-2-3-251661-E", "Galestrider")
-	K.Scan(T + 1)
-	units.nameplate1 = nil
-	K.plates.nameplate1 = nil
-	T = T + 5
-	K.XP("Galestrider dies, you gain 35 experience.", T)
-	K.Scan(T + 1.1)
-	check(got[2] == "Creature-0-1-2-3-251661-E:xp", "a death out of sight is counted by its XP line")
-
-	-- the loot window: a corpse counts, a pocket does not
-	_G.GetNumLootItems = function() return 2 end
-	local sources = { "Creature-0-1-2-3-3098-F", "Creature-0-1-2-3-3098-G" }
-	_G.GetLootSourceInfo = function(slot) return sources[slot], 1 end
-	_G.UnitTokenFromGUID = function(guid) return guid == sources[2] and "target" or nil end
-	units.target = enemy(sources[2], "Mottled Boar")
-	K.Loot(T + 2)
-	check(got[3] == sources[1] .. ":loot" and #got == 3, "a looted corpse is a kill; a living pocket is not")
-	K.Loot(T + 3)
-	check(#got == 3, "looting it again counts nothing")
-	-- ITS OWN EYE ON PICK POCKET (2026-09-27): the pocket's window, just after
-	-- the cast, is no corpse - the Expedition watches for the cast itself, with
-	-- the Dock's readout off or not there at all
-	sources[1] = "Creature-0-1-2-3-3098-H"
-	check(K.Cast(921, T + 4) and not K.Cast(133, T + 4), "Pick Pocket is seen, a fireball is not")
-	K.Loot(T + 5)
-	check(#got == 3, "the loot window right after it is a pocket, not a kill")
-	K.Loot(T + 9)
-	check(got[4] == sources[1] .. ":loot", "and a loot window later on is a corpse again")
-	-- A SKINNED CORPSE IS NOT A KILL (Josh 2026-09-28): the window after a
-	-- Skinning cast, any rank, is the skinning's, even on a corpse not yet counted
-	sources[1] = "Creature-0-1-2-3-3098-J"
-	check(not K.Cast(8617, T + 10), "a Skinning cast is not Pick Pocket")
-	K.Loot(T + 11)
-	check(#got == 4, "a corpse you skin is not counted as your kill")
-	K.Cast(2575, T + 20)
-	K.Loot(T + 21)
-	check(#got == 4, "nor one you mine")
-	K.Loot(T + 30)
-	check(got[5] == sources[1] .. ":loot", "a loot window long after the skinning is a corpse's again")
-	-- a reload: what was counted stays counted
-	local set = { [B] = true }
-	K.Reset(set)
-	units.target = nil
-	units.nameplate1 = enemy(B, "Highlands Bandit", { dead = true })
-	K.plates.nameplate1 = true
-	K.Scan(T + 4)
-	check(#got == 5, "a corpse counted before a reload is not counted again")
-	-- A CORPSE NOBODY WATCHED HAS A NAME TOO (Josh 2026-09-30, review): one
-	-- counted from its loot alone is named from its token, where it has one
-	local named = {}
-	K.onKill = function(info, how)
-		got[#got + 1] = info.guid .. ":" .. how
-		named[info.guid] = info.name
-	end
-	sources[1] = "Creature-0-1-2-3-3099-K"
-	units.mouseover = enemy(sources[1], "Tusked Boar", { dead = true })
-	_G.UnitTokenFromGUID = function(guid) return guid == sources[1] and "mouseover" or nil end
-	K.Loot(T + 40)
-	check(got[6] == sources[1] .. ":loot" and named[sources[1]] == "Tusked Boar",
-		"a corpse counted from its loot alone is named from its token: " .. tostring(named[sources[1]]))
-	units.mouseover = nil
-	-- INSIDE A DUNGEON THE GAME HIDES THE ENEMY (2026-11-11, audit): a kill
-	-- there is counted from its loot with no unit to ask. It still says where
-	-- it was, and a boss whose fight was won is counted then, once.
-	do
-		local hadZone, hadInst = _G.GetRealZoneText, _G.IsInInstance
-		local placed = {}
-		K.onKill = function(info, how)
-			got[#got + 1] = info.guid .. ":" .. how
-			placed[info.npc] = info
-		end
-		_G.GetRealZoneText = function() return "The Deadmines" end
-		_G.IsInInstance = function() return true, "party" end
-		_G.UnitTokenFromGUID = function() return nil end
-		_G.GetNumLootItems = function() return 1 end
-		sources[1] = "Creature-0-1-2-3-634-L"
-		local before = #got
-		K.Loot(T + 50)
-		check(#got == before + 1 and placed[634] and placed[634].zone == "The Deadmines"
-			and placed[634].instance == "party" and placed[634].name == nil,
-			"a corpse with no unit to ask still says its zone and that it is a dungeon's")
-		check(K.BossDown(639, T + 60) and placed[639] and placed[639].boss == true
-			and placed[639].instance == "party" and got[#got]:find(":boss$") ~= nil,
-			"a boss fight won is a kill, counted then")
-		check(not K.BossDown(639, T + 61), "once for one fight")
-		sources[1] = "Creature-0-1-2-3-639-M"
-		before = #got
-		K.Loot(T + 90)
-		check(#got == before, "and looting its corpse afterwards is the same kill")
-		K.Loot(T + 90 + K.BOSS_ONCE + 1)
-		check(#got == before, "a corpse passed over as the boss's stays passed over")
-		check(K.BossDown(639, T + 90 + K.BOSS_ONCE + 100), "another run's fight is another kill")
-		check(not K.BossDown(nil), "no enemy known, nothing counted")
-		_G.GetRealZoneText, _G.IsInInstance = hadZone, hadInst
-	end
-	check(K.XPName("Vuldren dies, you gain 50 experience. (25 exp Rested bonus)") == "Vuldren",
-		"the rested form of the XP line names the enemy too")
-	K.plates.nameplate1 = nil
-
-	-- A KILL IN ONE BLOW (2026-10-17, audit): an enemy that dies to its first
-	-- hit never had you on its threat. Your target, its tag not somebody
-	-- else's, with a spell or a swing of yours just before it fell, is yours;
-	-- nothing less is
-	do
-		local struck = {}
-		local wasKill = K.onKill
-		K.onKill = function(info, how) struck[#struck + 1] = info.guid:match("%-(%w+)$") .. ":" .. how end
-		local function rabbit(tag, over)
-			local u = enemy("Creature-0-1-2-3-721-" .. tag, "Rabbit", { combat = false })
-			u.threat = nil
-			for k, v in pairs(over or {}) do u[k] = v end
-			return u
-		end
-		K.castAt, K.swinging, K.swungAt = nil, nil, nil
-		local t0 = T + 100
-		-- your target, killed by one spell between two looks
-		units.target = rabbit("S1")
-		K.Scan(t0)
-		K.Cast(133, t0 + 0.1)
-		units.target.dead = true
-		K.Scan(t0 + 0.2)
-		check(table.concat(struck, ",") == "S1:struck",
-			"a critter on your target, killed by one spell, is yours: " .. table.concat(struck, ","))
-		-- by one swing: the auto-attack goes off as it dies, before the look
-		units.target = rabbit("S2")
-		K.Scan(t0 + 5)
-		K.Swing(true, t0 + 5.1)
-		K.Swing(false, t0 + 5.2)
-		units.target.dead = true
-		K.Scan(t0 + 5.3)
-		check(struck[2] == "S2:struck", "and so is one killed by one swing")
-		-- a critter that dies in view, not your target, with a spell of yours
-		units.target = nil
-		units.mouseover = rabbit("S3")
-		K.Scan(t0 + 10)
-		K.Cast(133, t0 + 10.1)
-		units.mouseover.dead = true
-		K.Scan(t0 + 10.2)
-		units.mouseover = nil
-		check(#struck == 2, "a critter you never targeted is not")
-		-- your target, dead with no spell or swing of yours
-		units.target = rabbit("S4")
-		K.Scan(t0 + 20)
-		units.target.dead = true
-		K.Scan(t0 + 20.2)
-		check(#struck == 2, "nor your target, dead with nothing of yours just before")
-		-- another player's kill: tagged before you hit it
-		units.target = rabbit("S5", { denied = true })
-		K.Scan(t0 + 30)
-		K.Cast(133, t0 + 30.1)
-		units.target.dead = true
-		K.Scan(t0 + 30.2)
-		check(#struck == 2, "nor another player's kill, whose tag is theirs")
-		check(K.misses[1] and K.misses[1].name == "Rabbit" and K.misses[1].why == "somebody else's tag",
-			"and the miss says why: " .. tostring(K.misses[1] and K.misses[1].why))
-		-- THE CORPSE'S TAG IS NOT ASKED (Josh 2026-10-18, the squirrel): untagged
-		-- while alive, it is yours, whatever its corpse says; what the corpse
-		-- said is kept with any miss
-		units.target = rabbit("S6")
-		K.Scan(t0 + 40)
-		K.Cast(133, t0 + 40.1)
-		units.target.dead, units.target.denied = true, true
-		K.Scan(t0 + 40.2)
-		check(struck[3] == "S6:struck", "a corpse saying another's tag is still yours when it was untagged alive")
-		-- THREE SECONDS, FOR WHAT FLIES: Wrath cast from 30 yards lands about
-		-- a second and a half after the cast ends
-		units.target = rabbit("S8")
-		K.Scan(t0 + 45)
-		K.Cast(5176, t0 + 45.1)
-		units.target.dead = true
-		K.Scan(t0 + 45.1 + 1.9)
-		check(struck[4] == "S8:struck", "a spell still flying when the cast ended is the blow")
-		-- a spell four seconds before it died is not the blow
-		units.target = rabbit("S7")
-		K.Scan(t0 + 50)
-		K.Cast(133, t0 + 50)
-		K.Scan(t0 + 50 + K.STRUCK)
-		units.target.dead = true
-		K.Scan(t0 + 50 + K.STRUCK + 1)
-		check(#struck == 4, "nor a death seconds after your last spell")
-		check(K.misses[1].why:find("no spell or swing", 1, true) and K.misses[1].corpseTag == false,
-			"and the miss says so: " .. tostring(K.misses[1].why))
-		-- a death not of your target is not kept as a miss
-		local kept = #K.misses
-		units.target = nil
-		units.mouseover = rabbit("S9")
-		K.Scan(t0 + 60)
-		units.mouseover.dead = true
-		K.Scan(t0 + 60.2)
-		units.mouseover = nil
-		check(#K.misses == kept, "somebody else's fight is not a miss of yours")
-
-		units.target = nil
-		K.onKill, K.castAt, K.swungAt = wasKill, nil, nil
-	end
-
-	-- WHICH LOOK (Josh 2026-10-03: "male/female icons to switch between
-	-- male/female models (if they exist)"): a man and a woman of one enemy,
-	-- learnt from the units met, each once, and kept on its page
-	do
-		local function convert(tag)
-			return "Creature-0-1-2-3-1506-" .. tag
-		end
-		local looksOf = { [convert("M1")] = 3021, [convert("M2")] = 3023, [convert("F1")] = 3022 }
-		local sexOf = { M1 = 2, M2 = 2, M3 = 2, F1 = 3, W1 = 1 }
-		local shown = 0
-		local wasFrame = _G.CreateFrame
-		-- the hidden model the look is read from: shown a unit, it says its look
-		_G.CreateFrame = function(kind, ...)
-			if kind ~= "PlayerModel" then
-				return wasFrame(kind, ...)
-			end
-			local m = {}
-			for _, k in ipairs({ "SetSize", "SetPoint", "SetAlpha", "ClearModel" }) do
-				m[k] = function() end
-			end
-			m.SetUnit = function(self, u)
-				self.unit = u
-				shown = shown + 1
-			end
-			m.GetDisplayInfo = function(self)
-				local u = units[self.unit]
-				return u and looksOf[u.guid] or 0
-			end
-			return m
-		end
-		_G.UnitSex = function(t)
-			local u = units[t]
-			return u and sexOf[u.guid:match("%-(%w+)$")] or nil
-		end
-		K.KnowsLook = J.HasLook
-		K.onKill = function(info)
-			J.Kill(info, T + 600)
-		end
-		_G.UnitTokenFromGUID = function() return nil end
-		_G.GetNumLootItems = function() return 1 end
-		local looted
-		_G.GetLootSourceInfo = function() return looted, 1 end
-		local function meet(tag, at)
-			units.target = enemy(convert(tag), "Scarlet Convert")
-			K.Scan(at)
-			return K.watch[convert(tag)]
-		end
-		local function loot(tag, at)
-			looted = convert(tag)
-			units.target = nil
-			K.Loot(at)
-		end
-
-		local w = meet("M1", T + 50)
-		check(w.sex == 2 and w.look == 3021 and shown == 1, "a man met is learnt as one, his look read from a hidden model")
-		w = meet("M2", T + 51)
-		check(w.look == 3021 and shown == 1, "the next man of that enemy takes that look, and no model is shown")
-		loot("M1", T + 60)
-		local page = J.Store().enemies[1506]
-		check(page and page.looks and page.looks[2] == 3021 and J.Looks(page) == nil,
-			"killed, his look is on the page; one look is not a pair")
-		w = meet("F1", T + 70)
-		check(w.sex == 3 and w.look == 3022 and shown == 2, "a woman of the same enemy is learnt as one")
-		loot("F1", T + 80)
-		check(J.Looks(page) and page.looks[3] == 3022, "and with her, the page has both")
-		-- a look the journal has is not read again, in a session that never saw it
-		J.Store().enemies[1507] = { name = "Scarlet Initiate", looks = { [2] = 5000 } }
-		units.target = enemy("Creature-0-1-2-3-1507-M3", "Scarlet Initiate")
-		K.Scan(T + 90)
-		check(K.watch["Creature-0-1-2-3-1507-M3"].look == false and shown == 2, "a look already on file is not read again")
-		-- a creature with no sex to show is never shown to the model
-		units.target = enemy("Creature-0-1-2-3-1508-W1", "Rotting Ghoul")
-		K.Scan(T + 91)
-		check(K.watch["Creature-0-1-2-3-1508-W1"].sex == false and shown == 2, "a creature that is neither is left alone")
-		-- A MODEL'S FILE SAYS ITS SEX (Josh 2026-10-03): by SexData.lua, a
-		-- man's 2 and a woman's 3, nothing for a wolf
-		local hadSexes = BT.ExpeditionSexes
-		BT.ExpeditionSexes = { [119940] = 2, [119563] = 3 }
-		check(J.SexOfFile(119940) == 2 and J.SexOfFile(119563) == 3 and J.SexOfFile(123388) == nil
-			and J.SexOfFile(nil) == nil, "a model file is a man's, a woman's, or neither")
-		BT.ExpeditionSexes = hadSexes
-		-- a look seen with no id is kept as seen, and an id put in its place;
-		-- the first id stays
-		local seen = {}
-		check(J.AddLook(seen, 2, nil) and seen.looks[2] == true, "a look seen with no id is kept as seen")
-		check(not J.AddLook(seen, 2, 3021) and seen.looks[2] == 3021, "its id goes in its place, and is no news")
-		check(not J.AddLook(seen, 2, 3099) and seen.looks[2] == 3021, "the first id stays")
-		check(not J.AddLook(seen, 1, 7) and seen.looks[1] == nil, "a creature that is neither has no look to keep")
-		-- two pages made one keep both looks
-		local book = J.Store()
-		book.enemies[1600] = { name = "Defias Pillager", kind = "Humanoid", looks = { [3] = 61 } }
-		book.enemies[1601] = { name = "Defias Pillager", kind = "Humanoid", looks = { [2] = 60 } }
-		J.MergeSame()
-		check(J.Looks(book.enemies[1600]) and book.enemies[1600].looks[2] == 60, "two pages made one keep both looks")
-		for _, npc in ipairs({ 1506, 1507, 1508, 1600 }) do
-			book.enemies[npc] = nil
-		end
-		_G.CreateFrame, _G.UnitSex, K.KnowsLook = wasFrame, nil, nil
-		units.target = nil
-	end
-	for _, g in ipairs({ "GetTime", "UnitExists", "UnitGUID", "UnitName", "UnitCreatureType", "UnitClassification",
-		"UnitLevel", "UnitPlayerControlled", "UnitIsDead", "UnitIsTapDenied", "UnitThreatSituation",
-		"UnitAffectingCombat", "GetNumLootItems", "GetLootSourceInfo", "UnitTokenFromGUID", "GetUnitName" }) do
-		_G[g] = nil
-	end
-end
-
 -- ONE REALM, AND WHICH SIDE (Josh 2026-09-30). A version read the realm
 -- number in a GUID, and the game's other spelling of this realm, as other
 -- realms, and filed nearly everyone under "Name@ClassicBetaPvE": "there is
@@ -3450,7 +2489,9 @@ do
 
 	-- what the split left in a saved file: rows and people under a realm
 	-- name it had written down, and the list of those names
-	_G.BeebModDB = { schema = 14, settings = {}, servers = { ["4620"] = "Whitemane", ["4618"] = "Elsewhere" },
+	_G.BeebModDB = { schema = 14, settings = { modules = { entrances = true, chatfade = false },
+		order = { "chat", "entrances", "fishing" } }, servers = { ["4620"] = "Whitemane", ["4618"] = "Elsewhere" },
+		securityLog = { count = 1 },
 		realms = { ["Whitemane|Alliance"] = { players = {
 			["Erisa Moonblade@Elsewhere"] = { name = "Erisa Moonblade", realm = "Elsewhere", class = "DRUID",
 				first = T, last = T, seen = 2 },
@@ -3474,6 +2515,12 @@ do
 	check(not players["Scotty Forever@Forever"] and scotty.class == "MAGE" and scotty.race == "Human" and scotty.seen == 3,
 		"a row filed under its own surname comes home, into the row already there")
 	check(BeebModDB.servers == nil, "and the list of names it kept is gone")
+	check(BeebModDB.securityLog == nil, "and so is the removed security module's record")
+	local kept = BeebModDB.settings
+	check(kept.modules.entrances == nil and kept.modules.chatfade == false
+		and not table.concat(kept.order, " "):find("entrances", 1, true) and kept.order[1] == "chat"
+		and kept.order[2] == "fishing",
+		"the removed dungeon pins' switch and place are gone, and the others kept")
 	local rend = N.People()["Rend Mcgoon"]
 	check(rend and not N.People()["Rend Mcgoon@Elsewhere"] and rend.note == "owes me 5g" and rend.grouped == 3
 		and rend.tags.friend, "a Ledger row comes home too: the note kept, the groups added, the tags joined")
@@ -3700,6 +2747,7 @@ do
 		"Rename: settings.features holds both frames and unitframes. Kept unitframes; frames is left as it was.",
 		"Rename: settings holds both tips and tooltips. Kept tooltips; tips is left as it was.",
 		"Rename: BeebModDB holds both menuDump and gamemenuDump. Kept gamemenuDump; menuDump is left as it was.",
+		"the saved book was damaged: 532 of 533 characters could be read",
 	}) do
 		ON_PURPOSE[msg] = true
 	end
@@ -3720,71 +2768,6 @@ do
 	check(#unexpected == 0, "the addon caught no error but those the tests make on purpose"
 		.. (#unexpected > 0 and (":\n     " .. table.concat(unexpected, "\n     ")) or ""))
 	check(#stale == 0, "and each made on purpose was made" .. (#stale > 0 and (": " .. table.concat(stale, " | ")) or ""))
-end
-
--- THE BOSS NOTES (Josh 2026-11-06): every line a known role or skill, and
--- written the way the rest of BeebMod is (docs/writing-style.md). Each
--- dungeon is keyed the way the quest log and the instance are matched.
-do
-	local notesBT = {}
-	assert(loadfile("Modules/Encounter/Data.lua"))("BeebMod", notesBT)
-	assert(loadfile("Modules/Encounter/Classes.lua"))("BeebMod", notesBT)
-	local E, all = notesBT.Encounter, notesBT.EncounterNotes
-	local function key(name)
-		local k = name:lower():gsub("^the%s+", ""):gsub("[^%w]", "")
-		return k
-	end
-	local bad, lines, dungeons = {}, 0, 0
-	for k, d in pairs(all) do
-		dungeons = dungeons + 1
-		if type(d.name) ~= "string" or key(d.name) ~= k then
-			bad[#bad + 1] = ("%s is keyed apart from its name %s"):format(k, tostring(d.name))
-		end
-		if type(d.bosses) ~= "table" or #d.bosses == 0 then
-			bad[#bad + 1] = k .. " has no bosses"
-		end
-		for _, b in ipairs(d.bosses or {}) do
-			if type(b.name) ~= "string" or type(b.lines) ~= "table" or #b.lines == 0 then
-				bad[#bad + 1] = ("%s: a boss with no name or no lines (%s)"):format(k, tostring(b.name))
-			end
-			for _, id in ipairs(b.npc or {}) do
-				if type(id) ~= "number" then
-					bad[#bad + 1] = ("%s: %s has an npc id that is not a number"):format(k, tostring(b.name))
-				end
-			end
-			for _, l in ipairs(b.lines or {}) do
-				lines = lines + 1
-				local t = l[1]
-				local where = ("%s, %s: %s"):format(k, tostring(b.name), tostring(t))
-				if type(t) ~= "string" or not t:find("%.$") then
-					bad[#bad + 1] = where .. " (a full sentence, with its full stop)"
-				elseif #t > 140 then
-					bad[#bad + 1] = where .. " (too long for the dock)"
-				end
-				if l.role and l.need then
-					bad[#bad + 1] = where .. " (a role or a skill, not both)"
-				end
-				if l.role and not E.ROLES[l.role] then
-					bad[#bad + 1] = where .. " (no role called " .. tostring(l.role) .. ")"
-				end
-				if l.need and not E.SKILLS[l.need] then
-					bad[#bad + 1] = where .. " (no skill called " .. tostring(l.need) .. ")"
-				end
-				if type(t) == "string" then
-					-- (a spell named with a colon, "Shadow Word: Pain", is a name, not a reveal)
-					local plainT = t:lower():gsub("shadow word: ", "shadow word ")
-					for _, smudge in ipairs({ ", and ", " — ", " - ", "!", ": ", "?", "simply", "just " }) do
-						if plainT:find(smudge, 1, true) then
-							bad[#bad + 1] = ("%s (dirty glass: %q)"):format(where, smudge)
-						end
-					end
-				end
-			end
-		end
-	end
-	check(#bad == 0 and dungeons > 0 and lines > 0,
-		("every boss note is a known role or skill, in plain words (%d dungeons, %d lines)"):format(dungeons, lines)
-			.. (#bad > 0 and (":\n     " .. table.concat(bad, "\n     ")) or ""))
 end
 
 -- the Upgrades module's math, against what the game itself reported

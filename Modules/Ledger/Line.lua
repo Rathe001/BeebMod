@@ -20,8 +20,7 @@ local M = BT.Module({
 	key = "ledgerline",
 	feature = "ledger",
 	title = "Ledger",
-	-- straight after the Expedition's line: the same number, and its key
-	-- comes after the Expedition's and before Metrics'
+	-- just before Metrics: the same number, and its key comes first
 	order = 38,
 	dock = true,
 })
@@ -110,7 +109,7 @@ function M.Closest(c, n)
 	return out
 end
 
--- (the Expedition's tooltip, Josh 2026-09-27, with the Ledger's own words in
+-- (Josh 2026-09-27, with the Ledger's own words in
 -- it): your rank and how far to the next, the commendations you are closest
 -- to, and what this session added
 function M.Tip()
@@ -230,8 +229,7 @@ function M.RankToast(rank)
 		return false
 	end
 	local _, title = L.RankByNumber(rank)
-	-- the journals' one toast (Modules/Expedition/Toast.lua, loaded after this)
-	local T = BT.ExpeditionToast
+	local T = BT.RankToast -- Modules/Ledger/Toast.lua
 	return T.Push({
 		head = "Ledger rank", text = ("%s %s"):format(title, WORDS:format(("· rank %d of %d"):format(rank, #L.RANKS))),
 		icon = T.RANK_ICON, badge = L.RankBadge(rank), book = "Ledger",

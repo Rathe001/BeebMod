@@ -58,7 +58,7 @@ end
 -- in a new rank's toast.
 
 -- the rank `points` earn: its number, its title, the points it began at, and
--- the next one's points and title (nil at the top), as BT.Expedition.Rank
+-- the next one's points and title (nil at the top)
 function L.Rank(points)
 	points = points or 0
 	local i = 1

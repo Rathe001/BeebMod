@@ -505,6 +505,40 @@ function P.PaintSurface(s, anchor, fill, rim, ownThick, outward)
 	applyShape(s, anchor or s.frame, fill, rim, ownThick, outward)
 end
 
+-- THE SAME, ONLY WHERE SOMETHING CHANGED (Josh 2027-01-01: "The game is very
+-- laggy when I have an item comparison tooltip open"). A rounded surface is
+-- some forty strips, each placed, sized and coloured. An item's tooltip has
+-- six or so of them and the game writes it again several times a second, so
+-- they were all placed again with nothing about them changed. Every strip
+-- hangs off the anchor, so the anchor's size does not matter: only its scale,
+-- the colours, the edge and the setting for corners do. For a surface that
+-- nothing else paints or hides a piece of but P.ShowSurface. True where it
+-- painted.
+function P.PaintSurfaceOnce(s, anchor, fill, rim, ownThick, outward)
+	anchor = anchor or s.frame
+	local theme = BT.Theme
+	local base = theme and theme.Thickness() or 1
+	local radius = theme and theme.Radius() or 0
+	local now = { anchor, P.Px(anchor, ownThick or base), P.Px(anchor, base), radius > 0 and P.Px(anchor, radius) or 0,
+		P.Px(anchor, 1) or 1, P.snapping, outward and true or false,
+		fill[1], fill[2], fill[3], fill[4] or 1, rim[1], rim[2], rim[3], rim[4] or 1 }
+	local was = s.painted
+	local same = was ~= nil and s.hole == nil
+	for i = 1, same and #now or 0 do
+		if now[i] ~= was[i] then
+			same = false
+			break
+		end
+	end
+	if same then
+		return false
+	end
+	s.painted = nil
+	applyShape(s, anchor, fill, rim, ownThick, outward)
+	s.painted = now
+	return true
+end
+
 -- ONLY ONE OF THE TWO SHAPES IS EVER UP (Josh 2026-09-21). Showing the flat
 -- fill unconditionally put it back over the rounded one that had just been
 -- drawn, so a rounded surface came out square again - which is what "radius
@@ -600,7 +634,7 @@ function P.SetHole(frame, hole)
 end
 
 -- `thick`: a rim of its own width, not the setting's, as a tooltip's rarity
--- has (an Expedition list row's mastery, Modules/Expedition/Window.lua)
+-- has
 function P.Recolour(frame, fill, edge, thick)
 	local h = panels[frame]
 	if not h then

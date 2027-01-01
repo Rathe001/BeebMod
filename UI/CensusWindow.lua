@@ -1,6 +1,6 @@
 -- The Ravenholdt Ledger's window: the Census's charts, the Ledger's search
 -- and its commendations, a tab each (Josh 2026-09-22; one window since
--- 2026-10-04; the journals' window since 2026-10-05).
+-- 2026-10-04; the journal's window since 2026-10-05).
 --
 -- THE CENSUS JOINS THE LEDGER (Josh 2026-10-04: "I agree - let's update the
 -- settings to reflect this"). The charts had this window to themselves; the
@@ -13,7 +13,7 @@
 -- have similar experiences"; the "Sister journals" canvas, locked
 -- 2026-10-05). The window is the journals' own (UI/Book.lua): your rank
 -- under the tabs, a rail down each page's left and a toolbar over its column, and a
--- third tab, Commendations, the same page as the Expedition's.
+-- third tab, Commendations.
 local _, BT = ...
 local CreateFrame, C_Timer = BT.Cpu.For("UI/CensusWindow.lua")
 
@@ -80,7 +80,7 @@ function C.Build()
 	frame.findShell = { rail = Bk.Rail(find, 0, { head = "Show" }), toolbar = Bk.Toolbar(find, 0) }
 	frame.find = Bk.Column(find, 0)
 
-	-- COMMENDATIONS: the Expedition's page, with the Ledger's in it
+	-- COMMENDATIONS: UI/Book.lua's page, with the Ledger's in it
 	frame.commendations = Bk.Commendations(frame, "comm", {
 		onPick = function(key)
 			C.ui.pick = key
@@ -323,7 +323,7 @@ local function drawCommendations(points)
 	local L = BT.LedgerRanks
 	local total, _, c, characters, entries = L.Score()
 	local groups = C.Groups(c)
-	-- the entries' tally says its points, as the Expedition's unique kills do
+	-- the entries' tally says its points
 	-- ("1 point", not "1 points": 2026-10-17, audit)
 	local entryPoints = characters + entries
 	groups[1].count = ("%s %s"):format(Bk.Big(entryPoints), entryPoints == 1 and "point" or "points")
@@ -372,7 +372,7 @@ function C.Changed()
 	end
 end
 
--- A NOTICE OPENS ITS COMMENDATION (the Expedition's since 2026-09-29): the
+-- A NOTICE OPENS ITS COMMENDATION (since 2026-09-29): the
 -- Commendations page, everything shown, the commendation's own group picked
 -- on the rail, and its tile scrolled to and outlined in gold
 function C.ShowCommendation(id)

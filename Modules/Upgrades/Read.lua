@@ -1164,9 +1164,13 @@ end
 --   Illumination          chance, percent: a heal's mana back after a crit
 --   Holy Power            percent more of what a heal crit adds
 --   Improved Flash of Light  percent more chance for it to crit
+--   Infusion of Light     seconds off Holy Light after a Flash of Light crit,
+--                         and for how many seconds (it gives time and no
+--                         mana, so it counts most in the short fight:
+--                         R.HEAL_FIGHTS)
 -- `known(id)`, `describe(id)`: the game's calls, handed in.
 Rd.PALADIN = {
-	[20049] = "vengeance", [1311074] = "judgeBack", [25956] = "judgeSooner", [20210] = "illumination", [5923] = "holyPower",
+	[20049] = "vengeance", [1311074] = "judgeBack", [25956] = "judgeSooner", [20210] = "illumination", [426065] = "infusion", [5923] = "holyPower",
 	[20249] = "flash", [20250] = "flash", [20251] = "flash",
 }
 function Rd.PaladinTalents(kit, known, describe)
@@ -1185,6 +1189,8 @@ function Rd.PaladinTalents(kit, known, describe)
 				kit.judgement.cooldown = math.max(1.5, kit.judgement.cooldown - a)
 			elseif what == "illumination" and a > 0 and a <= 100 and b > 0 and b <= 100 then
 				kit.back = a / 100 * b / 100
+			elseif what == "infusion" and a > 0 and a <= 3 and b > 0 and b <= 60 then
+				kit.infusion = { secs = a, lasts = b }
 			elseif what == "holyPower" and a > 0 and a <= 300 then
 				power = math.max(power, a)
 			elseif what == "flash" and a > 0 and a <= 100 then
@@ -1314,10 +1320,106 @@ function Rd.EnchantStats(link, data)
 	return type(gives) == "table" and gives or {}
 end
 
+-- CRIT AND HIT THAT COME FROM AN "EQUIP:" SPELL (Josh 2026-12-31, of Eye of
+-- the Beast on a Holy paladin: "I suspect this item comparison is not
+-- accurate"). Most gear has crit and hit as stats, and the game lists them.
+-- Some has a spell in their place, and the game's list has no word of it:
+-- the trinket's 1% crit with spells counted for nothing. So those lines are
+-- read. A line with "with spells" is never a stat. A plain one ("...to get a
+-- critical strike by 1%") reads the same either way, so it counts only where
+-- the game lists no such stat. Percents, as they are written.
+-- (English only: the sentences are the spells' own. One with a condition
+-- after its percent, "against undead", is left out.)
+Rd.EQUIP = {
+	{ "critical strike with spells by ([%d%.]+)%%%.?$", { "UPGRADES_SPELL_CRIT" } },
+	{ "critical strike with all spells and attacks by ([%d%.]+)%%%.?$", { "UPGRADES_SPELL_CRIT", "UPGRADES_CRIT" } },
+	{ "critical strike chance with spells and attacks by ([%d%.]+)%%%.?$", { "UPGRADES_SPELL_CRIT", "UPGRADES_CRIT" } },
+	{ "chance to hit with spells by ([%d%.]+)%%%.?$", { "UPGRADES_SPELL_HIT" } },
+	{ "chance to hit with all spells by ([%d%.]+)%%%.?$", { "UPGRADES_SPELL_HIT" } },
+	{ "chance to get a critical strike by ([%d%.]+)%%%.?$", { "UPGRADES_CRIT", "UPGRADES_SPELL_CRIT" }, "ITEM_MOD_CRIT_RATING_SHORT" },
+	{ "chance to hit by ([%d%.]+)%%%.?$", { "UPGRADES_HIT", "UPGRADES_SPELL_HIT" }, "ITEM_MOD_HIT_RATING_SHORT" },
+}
+-- AN ITEM'S TOOLTIP IS ASKED FOR ONCE (Josh 2027-01-01: "The game is very
+-- laggy when I have an item comparison tooltip open"). The crit line above is
+-- on a tooltip, so every piece you wear had its whole tooltip made again each
+-- time your totals were read: nineteen of them, every two seconds while your
+-- buffs changed, and more with an item's tooltip up. The words of a link do
+-- not change. They can come in late, and then the game says so, by the
+-- tooltip's own number (TOOLTIP_DATA_UPDATE). That one is asked for again.
+-- Returns the lines, and a table that goes with them for what is read there.
+local read, readCount = {}, 0
+Rd.READ_MOST = 300
+function Rd.Lines(link)
+	local one = link and read[link]
+	if one then
+		return one.lines, one
+	end
+	local data = link and C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+	if type(data) ~= "table" or type(data.lines) ~= "table" then
+		return nil, {}
+	end
+	one = { lines = data.lines, id = num(data.dataInstanceID) }
+	-- (an item whose words could come late with no number to know it by is
+	-- asked for each time, as before)
+	if one.id and data.lines[2] then
+		if readCount >= Rd.READ_MOST then
+			read, readCount = {}, 0
+		end
+		read[link], readCount = one, readCount + 1
+	end
+	return one.lines, one
+end
+-- the words of the tooltip with this number came in; no number: of any
+function Rd.LinesChanged(id)
+	id = num(id)
+	if not id then
+		read, readCount = {}, 0
+		return
+	end
+	for link, one in pairs(read) do
+		if one.id == id then
+			read[link], readCount = nil, readCount - 1
+		end
+	end
+end
+
+-- `lines`: a tooltip's; `listed`: what the game lists of the item. Pure.
+function Rd.EquipStats(lines, listed)
+	local out = {}
+	for _, line in ipairs(lines or {}) do
+		local text = type(line) == "table" and line.leftText
+		if type(text) == "string" and not secret(text) then
+			text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+				:gsub("%s+", " "):gsub(" $", ""):lower()
+			if text:find("^equip:") then
+				for _, e in ipairs(Rd.EQUIP) do
+					local pct = tonumber((text:match(e[1])))
+					if pct and not (e[3] and listed and listed[e[3]]) then
+						for _, key in ipairs(e[2]) do
+							out[key] = (out[key] or 0) + pct
+						end
+						break
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 function Rd.ItemStats(link)
-	local stats = link and C_Item and C_Item.GetItemStats and C_Item.GetItemStats(link)
-	if type(stats) ~= "table" then
+	if not link then
 		return {}
+	end
+	-- NO STATS IS NOT NOTHING (Josh 2026-12-31, of a green trinket over Eye of
+	-- the Beast: "is that correct?"). The game may answer nothing at all for
+	-- an item it lists no stats for, and this stopped there: the trinket's
+	-- crit line, below, was never read. An enchantment or a block value on
+	-- such a piece was lost the same way.
+	local stats = C_Item and C_Item.GetItemStats and C_Item.GetItemStats(link)
+	local listed = type(stats) == "table"
+	if not listed then
+		stats = {}
 	end
 	local out = {}
 	for k, v in pairs(stats) do
@@ -1338,9 +1440,18 @@ function Rd.ItemStats(link)
 	-- A SHIELD'S BLOCK is not among its stats (probe, 2026-11-16: a shield
 	-- whose tooltip says "11 Block" listed armor, stamina and intellect
 	-- only), so it is read from the tooltip's words
+	local lines, kept = Rd.Lines(link)
+	lines = lines or {}
+	-- (read again once the game lists the stats: a crit it had not listed yet
+	-- was kept from the line, and then counted from the list as well)
+	if not kept.equip or kept.listed ~= listed then
+		kept.equip, kept.listed = Rd.EquipStats(lines, stats), listed
+	end
+	for k, v in pairs(kept.equip) do
+		out[k] = (out[k] or 0) + v
+	end
 	if Rd.Where(link) == "INVTYPE_SHIELD" then
-		local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
-		for _, line in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+		for _, line in ipairs(lines) do
 			local left = line.leftText
 			local block = type(left) == "string" and not secret(left) and left:match(shape("SHIELD_BLOCK_TEMPLATE", "%d Block") .. "$")
 			if block then
@@ -1506,12 +1617,12 @@ end
 
 -- a weapon's own damage and speed, from its tooltip's words
 function Rd.Weapon(link)
-	local data = link and C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
-	if type(data) ~= "table" or type(data.lines) ~= "table" then
+	local lines = Rd.Lines(link)
+	if not lines then
 		return nil
 	end
 	local w = {}
-	for _, line in ipairs(data.lines) do
+	for _, line in ipairs(lines) do
 		local left, right = line.leftText, line.rightText
 		if type(left) == "string" and not secret(left) then
 			local low, high = left:match(shape("DAMAGE_TEMPLATE", "%s - %s Damage"))

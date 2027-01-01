@@ -1060,6 +1060,16 @@ end
 -- told it may forget the inspected player afterwards (ClearInspectPlayer),
 -- as addons that inspect do. Counted for What loaded. Not yet seen in game.
 M.ASK_EVERY, M.ASK_WAIT, M.ASK_AGAIN = 1.5, 4, 1800
+--
+-- THE GAME ANSWERS ABOUT ONE PLAYER AT A TIME, WHOEVER ASKED (2027-01-01,
+-- going through FojjiCore). FojjiCore asks about the player you point at too,
+-- for its gear score. The two asks went out together, and BeebMod told the
+-- game to forget the player while FojjiCore was still reading their gear,
+-- which it does for up to four seconds. So another addon's ask is heard
+-- (M.OthersAsked). The same player: its answer is used, and BeebMod sends no
+-- ask of its own. Another player: BeebMod waits. The game is told to forget
+-- only CLEAR_AFTER seconds after the last ask, by anyone (M.LetGo).
+M.CLEAR_AFTER = 5
 M.asked = {}
 M.askSaid = { sent = 0, answered = 0, lost = 0, refused = 0, ranked = 0 }
 
@@ -1081,10 +1091,59 @@ end
 -- fight too: a match is mostly fights, and the measuring addon's asks in
 -- fights were answered) and `again` (within ASK_AGAIN: a teammate out of
 -- range the first time).
+-- another addon's ask, while it is too recent to ask over
+local function othersJust(now)
+	local o = M.others
+	return o and now - o.at < M.ASK_EVERY and o or nil
+end
+
+-- another addon, or the inspect window, asked the game about a player
+function M.OthersAsked(unit)
+	if M.sending then
+		return
+	end
+	local guid = plainOf((ask("UnitGUID", unit)))
+	guid = type(guid) == "string" and guid or nil
+	M.others = { guid = guid, at = clock() }
+	-- the answer BeebMod waits for now comes for somebody else: asked again
+	-- the next time
+	if M.asking and M.asking.guid ~= guid then
+		M.asked[M.asking.guid] = nil
+		M.asking = nil
+	end
+end
+if type(hooksecurefunc) == "function" and type(rawget(_G, "NotifyInspect")) == "function" then
+	pcall(hooksecurefunc, "NotifyInspect", function(unit)
+		pcall(M.OthersAsked, unit)
+	end)
+end
+
+-- the game told it may forget the inspected player, once nobody has asked
+-- for a while
+function M.LetGo()
+	local timer = _G.C_Timer
+	if M.letting or not (timer and timer.After) then
+		return
+	end
+	M.letting = true
+	timer.After(M.CLEAR_AFTER, function()
+		M.letting = nil
+		local last = math.max(M.askAt or -math.huge, M.others and M.others.at or -math.huge)
+		if clock() - last < M.CLEAR_AFTER - 0.1 then
+			M.LetGo()
+		elseif not inspecting() then
+			ask("ClearInspectPlayer")
+		end
+	end)
+end
+
 -- an answer still awaited, or the last ask too recent: nothing can be asked
 -- now, so a caller need not look for someone to ask about
 function M.Busy()
 	local now = clock()
+	if othersJust(now) then
+		return true
+	end
 	if M.asking and now - M.asking.at < M.ASK_WAIT then
 		return true
 	end
@@ -1115,9 +1174,7 @@ function M.AskRank(unit, opts)
 			said.lost = said.lost + 1
 		end
 		M.asking = nil
-		if not inspecting() then
-			ask("ClearInspectPlayer")
-		end
+		M.LetGo()
 	end
 	if now - (M.askAt or -math.huge) < M.ASK_EVERY then
 		return false
@@ -1132,8 +1189,18 @@ function M.AskRank(unit, opts)
 		said.refused = said.refused + 1
 		return false
 	end
-	if not pcall(_G.NotifyInspect, unit) then
+	local theirs = othersJust(now)
+	if theirs and theirs.guid ~= guid then
 		return false
+	end
+	-- (their answer already in: too late to hear it, so BeebMod asks)
+	if not theirs or theirs.answered then
+		M.sending = true
+		local sent = pcall(_G.NotifyInspect, unit)
+		M.sending = nil
+		if not sent then
+			return false
+		end
 	end
 	M.asking = { guid = guid, at = now, unit = unit }
 	M.asked[guid], M.askAt = now, now
@@ -1326,9 +1393,7 @@ local retip = function(guid) return M.Retip(guid) end
 local function done(a)
 	if a.honor and a.ready then
 		M.asking = nil
-		if not inspecting() then
-			ask("ClearInspectPlayer")
-		end
+		M.LetGo()
 	end
 end
 
@@ -1359,6 +1424,9 @@ end
 function M.Ready(guid)
 	local a = M.asking
 	guid = plainOf(guid)
+	if M.others and M.others.guid == guid then
+		M.others.answered = true
+	end
 	if not a or a.ready or guid ~= a.guid or clock() - a.at >= M.ASK_WAIT or inspecting() then
 		return false
 	end
@@ -1446,7 +1514,7 @@ end
 -- Experience has it to the next level (M.ToRank). Until there is one, rank
 -- points where the game has them, and this week's honor where it has that
 function M.Lines(p)
-	-- A TITLE FIRST (Josh 2026-09-29), as the Expedition's line has, and no
+	-- A TITLE FIRST (Josh 2026-09-29), and no
 	-- count after it: "PvP · Sergeant", or "PvP · Civilian" before the first
 	-- rank. Which of fourteen is on the hover.
 	local left
@@ -1631,7 +1699,8 @@ M.events = CreateFrame("Frame")
 -- tab hears them (2026-10-17, audit)
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_PVP_KILLS_CHANGED", "PLAYER_PVP_RANK_CHANGED",
 	"UNIT_FACTION", "UPDATE_FACTION", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" }) do
-	pcall(M.events.RegisterEvent, M.events, event)
+	-- (your own faction alone, not every player's in range)
+	BT.Util.Hear(M.events, event, "player")
 end
 pcall(M.events.RegisterEvent, M.events, "PVP_MATCH_COMPLETE")
 -- other players' ranks, as the game shows them (M.NoteRank)

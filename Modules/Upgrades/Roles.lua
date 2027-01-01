@@ -349,8 +349,31 @@ end
 -- A FIGHT'S MANA: your pool, what comes back while casting, and spirit's
 -- share for the part of the fight you are not casting. Named under the
 -- Healer tile with Shift held too.
-function R.FightMana(s)
-	return s.mana + R.FIGHT_SECONDS * (s.manaPer5 / 5 + R.NOT_CASTING * (s.spiritRegen or 0))
+function R.FightMana(s, seconds)
+	return s.mana + (seconds or R.FIGHT_SECONDS) * (s.manaPer5 / 5 + R.NOT_CASTING * (s.spiritRegen or 0))
+end
+-- A DUNGEON'S FIGHT AND A RAID'S, HALF EACH (Josh 2026-12-31, of 6 mana per 5
+-- over 1% spell crit on a paladin: "Maybe we should adjust the numbers so it
+-- is more in between dungeon and raid gear, not really favoring one or the
+-- other"). Mana that comes back over time is worth more the longer a fight
+-- lasts, and every fight was three minutes. So the healer's sums are made for
+-- a pull of a minute, begun with full mana, and for the three minutes. The
+-- two are multiplied and the root taken, so a change in the tile is the
+-- middle of the change in each, and a swap and its reverse are one step.
+-- (the minute is a JUDGEMENT)
+R.HEAL_FIGHTS = { 60, R.FIGHT_SECONDS }
+local function bothFights(sum)
+	local product = 1
+	for _, seconds in ipairs(R.HEAL_FIGHTS) do
+		product = product * math.max(0, sum(seconds))
+	end
+	return product ^ (1 / #R.HEAL_FIGHTS)
+end
+function R.HealerMana(s)
+	return bothFights(function(seconds) return R.FightMana(s, seconds) end)
+end
+function R.HealerFights(s, kit)
+	return bothFights(function(seconds) return R.FightHealing(s, kit, seconds) end)
 end
 function R.Sustain(s, kit)
 	local best = R.HealingPerMana(s, kit)
@@ -371,19 +394,40 @@ end
 -- time. That mix is worked out here. With two limits the best plan is one
 -- heal alone, or the two heals that use up both limits exactly, so each
 -- heal and each pair is tried and the best kept.
-function R.FightHealing(s, kit)
+-- INFUSION OF LIGHT (`kit.infusion`: seconds off, and for how long): a crit
+-- with Flash of Light takes a second off every Holy Light for 15 seconds. The
+-- game's table gives the buff no charges, so one Holy Light does not use it
+-- up. How often it is up depends on how many Flash of Lights are in the mix,
+-- and the mix on how long a Holy Light takes, so the two are worked out a few
+-- times over until they settle. Holy Shock's crits are not counted: its heal
+-- is not in the mix.
+function R.FightHealing(s, kit, seconds)
+	seconds = seconds or R.FIGHT_SECONDS
 	local more = s.healing - kit.at.healing
-	local time = R.FIGHT_SECONDS * (1 - R.NOT_CASTING)
-	local mana = R.FightMana(s)
+	local time = seconds * (1 - R.NOT_CASTING)
+	local mana = R.FightMana(s, seconds)
+	-- the mix of two that uses up the time and the mana: casts of each
+	local function split(a, b, castA, castB)
+		local det = castA * b.cost - castB * a.cost
+		if det == 0 then
+			return nil
+		end
+		local x = (time * b.cost - castB * mana) / det
+		local y = (castA * mana - time * a.cost) / det
+		if x >= 0 and y >= 0 then
+			return x, y
+		end
+		return nil
+	end
 	local heals = {}
 	for _, h in ipairs(kit.heals or {}) do
 		local by, chance = healCrits(s, h)
 		heals[#heals + 1] = {
 			amount = (h.amount + h.share * more) * by,
-			cast = math.max(h.cast, 1.5), cost = healCost(kit, h, chance),
+			cast = math.max(h.cast, 1.5), cost = healCost(kit, h, chance), key = h.key, chance = chance,
 		}
 	end
-	local best = 0
+	local best, quickened = 0, {}
 	for i, a in ipairs(heals) do
 		-- this heal alone, until the time or the mana is gone
 		local casts = time / a.cast
@@ -394,14 +438,49 @@ function R.FightHealing(s, kit)
 		-- with another, so that both the time and the mana are used up
 		for j = i + 1, #heals do
 			local b = heals[j]
-			local det = a.cast * b.cost - b.cast * a.cost
-			if det ~= 0 then
-				local x = (time * b.cost - b.cast * mana) / det
-				local y = (a.cast * mana - time * a.cost) / det
-				if x >= 0 and y >= 0 then
-					best = math.max(best, x * a.amount + y * b.amount)
-				end
+			local x, y = split(a, b, a.cast, b.cast)
+			if x then
+				best = math.max(best, x * a.amount + y * b.amount)
 			end
+			local flash = a.key == "flashOfLight" and a or b.key == "flashOfLight" and b or nil
+			local light = a.key == "holyLight" and a or b.key == "holyLight" and b or nil
+			if x and kit.infusion and flash and light then
+				quickened[#quickened + 1] = { flash = flash, light = light, flashes = flash == a and x or y }
+			end
+		end
+	end
+	-- THE PAIRS INFUSION CAN SPEED, AFTER THE REST (Josh 2027-01-01: "The game
+	-- is very laggy when I have an item comparison tooltip open"). Every rank
+	-- of one with every rank of the other was settled in twenty steps, some
+	-- fifty pairs, and it made this sum twelve times as long. Most pairs are
+	-- of low ranks. So each is first asked what it would heal with the buff
+	-- always up, which is more than it can. One that does not beat the best
+	-- then is passed over. The answer is the same.
+	local quick = kit.infusion
+	local function alone(h, cast)
+		return math.min(time / cast, h.cost > 0 and mana / h.cost or math.huge) * h.amount
+	end
+	for _, pair in ipairs(quickened) do
+		local flash, light = pair.flash, pair.light
+		local sped = math.max(1.5, light.cast - quick.secs)
+		local n, m = split(flash, light, flash.cast, sped)
+		pair.most = math.max(alone(flash, flash.cast), alone(light, sped), n and n * flash.amount + m * light.amount or 0)
+	end
+	table.sort(quickened, function(a, b) return a.most > b.most end)
+	for _, pair in ipairs(quickened) do
+		if pair.most <= best then
+			break
+		end
+		local flash, light, flashes = pair.flash, pair.light, pair.flashes
+		for _ = 1, 20 do
+			local up = 1 - (1 - flash.chance) ^ (flashes * math.min(1, quick.lasts / time))
+			local n, m = split(flash, light, flash.cast, math.max(1.5, light.cast - quick.secs * up))
+			if not n then
+				break
+			end
+			flashes = (flashes + n) / 2
+			-- (counted from a mix that fits: this one does)
+			best = math.max(best, n * flash.amount + m * light.amount)
 		end
 	end
 	return best
@@ -1337,9 +1416,9 @@ end
 -- good"). `change` is the six changes in percent. What comes back is three.
 --   tank:   70% survival, 30% threat. A JUDGEMENT, not the game's math.
 --   dps:    75% one enemy, 25% four. A JUDGEMENT too.
---   healer: all the healing of one fight (R.FightHealing): the best mix
---           of your heals for the time and the mana there is. No weight is
---           needed. Without it, sustain, then healing per second.
+--   healer: all the healing of a fight (R.HealerFights): the best mix of
+--           your heals for the time and the mana there is, in a pull of a
+--           minute and in a fight of three, half each. Without it, sustain, then healing per second.
 R.MIX = { tank = 0.3, dps = 0.25 }
 R.LEAST = 0.0001
 local function mix(a, b, share)

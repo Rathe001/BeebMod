@@ -57,7 +57,7 @@ BT.OnUnitTooltip("census", 30, function(tip, unit)
 	local key = name and U.Key(name, realm)
 	-- read, not taken out: DB.Get unpacks a packed row and keeps it unpacked
 	-- until logout, so every player you pointed at stayed a table
-	local p = key and BT.DB.View(BT.db, key, BT.DB.Players(BT.db)[key], true)
+	local p = key and BT.DB.View(BT.db, key, BT.DB.Raw(BT.db, key), true)
 	local former, when = BT.DB.FormerGuild(p)
 	if former then
 		-- a row like the Ledger's, under a banner (Josh 2026-10-17, the

@@ -646,11 +646,30 @@ function S.Soon(why)
 	end)
 end
 
+-- whether item `id` is one of the bags in the row; true where it is not said
+function S.Holds(id)
+	if type(id) ~= "number" or secret(id) then
+		return true
+	end
+	local f = S.frame
+	local function holds(b)
+		local inv = b and (b.inv or (b.bag and S.InvSlot(b.bag)))
+		local held = inv and call(_G.GetInventoryItemID, "player", inv)
+		return secret(held) or (held ~= nil and held == id)
+	end
+	for _, b in ipairs(f and f.buttons or {}) do
+		if holds(b) then
+			return true
+		end
+	end
+	return f ~= nil and holds(f.reagent) or false
+end
+
 S.events = CreateFrame("Frame")
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE", "PLAYER_EQUIPMENT_CHANGED",
 	"ITEM_LOCK_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "ITEM_DATA_LOAD_RESULT",
 	"GET_ITEM_INFO_RECEIVED" }) do
-	pcall(S.events.RegisterEvent, S.events, event)
+	BT.Util.Hear(S.events, event, "player")
 end
 S.events:SetScript("OnEvent", function(_, event, unit)
 	if event == "UNIT_INVENTORY_CHANGED" and unit ~= "player" then
@@ -671,6 +690,13 @@ S.events:SetScript("OnEvent", function(_, event, unit)
 	-- again for each at 1.3 ms. That was 80 ms of a 120 ms frame. The row
 	-- has five pictures, and one look after the burst is enough.
 	if event == "ITEM_DATA_LOAD_RESULT" or event == "GET_ITEM_INFO_RECEIVED" then
+		-- ONLY FOR ONE OF THESE BAGS (Josh 2027-01-01, lag with an item's
+		-- tooltip up). Auctionator asks for the item you point at each time
+		-- its tooltip is written, several times a second, and this row was
+		-- drawn again for each answer. (`unit` is the item's id here.)
+		if not S.Holds(unit) then
+			return
+		end
 		if S.itemQueued then
 			return
 		end

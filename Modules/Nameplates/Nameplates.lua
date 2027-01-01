@@ -505,8 +505,14 @@ function M.PaintFriendHealth(f, src)
 		pcall(f.hp.SetValue, f.hp, now)
 	end
 	local r, g, b = M.FriendColour(src)
-	local fill = M.HealthCurve(r, g, b, 1)
-	local back = M.HealthCurve(0, 0, 0, hp.edge)
+	-- (the curve of a colour is found by words made from it: only when the
+	-- colour is another one)
+	local c = f.bmCurves
+	if not (c and c.of == M.hpCurves and c.fill and c.back and c.r == r and c.g == g and c.b == b) then
+		c = { of = M.hpCurves, r = r, g = g, b = b, fill = M.HealthCurve(r, g, b, 1), back = M.HealthCurve(0, 0, 0, hp.edge) }
+		f.bmCurves = c
+	end
+	local fill, back = c.fill, c.back
 	local shown = max ~= nil and now ~= nil and tintBy(f.hpFill, token, fill) and tintBy(f.hpBack, token, back)
 	if not shown then
 		if f.hpFill then
@@ -1169,6 +1175,16 @@ local function subgroupOf(unit)
 	if type(n) ~= "number" or type(_G.GetRaidRosterInfo) ~= "function" then
 		return nil
 	end
+	-- THE GAME KNOWS WHICH ONE (2027-01-01, audit). Every friend's plate in a
+	-- raid asked about all forty, twice, and again for each plate whenever the
+	-- raid changed. UnitInRaid gives the place on the list, as the game's own
+	-- raid frames read it; checked, and the whole list walked only if it is
+	-- not theirs.
+	local at = F.Plain(_G.UnitInRaid, unit)
+	if type(at) == "number" and at >= 1 and at <= 40 and F.Plain(_G.UnitIsUnit, "raid" .. at, unit) then
+		local ok, _, _, sub = pcall(_G.GetRaidRosterInfo, at)
+		return ok and type(sub) == "number" and not F.Secret(sub) and sub or nil
+	end
 	for i = 1, math.min(n, 40) do
 		if F.Plain(_G.UnitIsUnit, "raid" .. i, unit) then
 			local ok, _, _, sub = pcall(_G.GetRaidRosterInfo, i)
@@ -1431,6 +1447,51 @@ function M.ShowMinions(on)
 	return true
 end
 
+-- THE MARK ABOVE A PLAYER IN A DUNGEON TOO (Josh 2026-12-29, Dire Maul:
+-- "Target markers are still to the left. They should be above the players").
+-- In an instance the game keeps friends' plates from addons, so M.Friend's
+-- name with the mark over it is not there, and the game hangs the mark off
+-- the left end of its own health bar. The game's "show only name" setting
+-- puts it over the name (Blizzard_NamePlateUnitFrame.lua, UpdateAnchors) and
+-- is the one thing that moves it. It also takes away that plate's health
+-- bar, level and buffs, and the plate can't be clicked. So it is on only
+-- in a dungeon or a raid, where ours can't be, and what you had is put back
+-- when you leave. Not in a battleground, which is an instance too (review,
+-- 2027-01-01): the switch does not name it, and the health bars count there. Secure as the others are: owed until a fight ends. True when
+-- made.
+-- OFF UNLESS ASKED FOR (the same day: "Now the health bars are missing").
+-- The game has the two places and no other, so it is one or the other.
+M.ONLY_NAME_CVAR = "nameplateShowOnlyNameForFriendlyPlayerUnits"
+function M.NamesInside()
+	if inCombat() then
+		M.namesOwed = true
+		return false
+	end
+	M.namesOwed = nil
+	local now = cvar(M.ONLY_NAME_CVAR)
+	if now == nil then
+		return false
+	end
+	local inside = false
+	if type(_G.IsInInstance) == "function" then
+		local ok, is, kind = pcall(_G.IsInInstance)
+		inside = ok and is and (kind == "party" or kind == "raid") or false
+	end
+	if inside and BT.Enabled("nameplates") and opt("friends", true) and opt("namesInside", false) then
+		if now ~= "1" then
+			M.SetOpt("onlyNameWas", now)
+			cvar(M.ONLY_NAME_CVAR, "1")
+		end
+	else
+		local was = opt("onlyNameWas", nil)
+		if was ~= nil then
+			cvar(M.ONLY_NAME_CVAR, was)
+			M.SetOpt("onlyNameWas", nil)
+		end
+	end
+	return true
+end
+
 -- ---------------------------------------------------------------------------
 -- How many plates the game has out
 -- ---------------------------------------------------------------------------
@@ -1518,6 +1579,7 @@ end
 local function hideFriend(token)
 	local f = M.friends[token]
 	if f then
+		f.bmOwed = nil
 		f:Hide()
 		pcall(f.SetParent, f, UIParent)
 		f:ClearAllPoints()
@@ -1551,6 +1613,85 @@ function M.IsFriend(token)
 		return false
 	end
 	return friend and true or false
+end
+
+-- A CROWD A FEW NAMES AT A TIME (Josh 2027-01-01: "lag when many players are
+-- around in major cities"). A friend's name is some five hundred calls, and a
+-- turn of the camera in a city brings forty of them in one frame. The first
+-- M.NAMES_A_FRAME of a frame are written at once. The rest are written over
+-- the next frames, and stay hidden until then: the frame still holds the name
+-- of whoever had it last. Enemies are never made to wait, nor is your target.
+M.NAMES_A_FRAME = 8
+M.owed = {}
+local namesAt, namesDone = nil, 0
+
+-- whether another name may be written in this frame (always, on a client
+-- that won't say the time)
+local function roomForName()
+	local now = type(GetTime) == "function" and GetTime() or nil
+	if now == nil or not (C_Timer and C_Timer.After) then
+		return true
+	end
+	if now ~= namesAt then
+		namesAt, namesDone = now, 0
+	end
+	if namesDone >= M.NAMES_A_FRAME then
+		return false
+	end
+	namesDone = namesDone + 1
+	return true
+end
+
+local function writeName(f, src)
+	f.bmOwed = nil
+	M.Steady(f, src:IsTarget())
+	f:Show()
+	M.PaintFriend(f, src)
+end
+
+-- the names owed, the longest waiting first, until this frame's are used up
+function M.PayNames()
+	M.paying = nil
+	local owed, left = M.owed, {}
+	M.owed = left
+	for i, f in ipairs(owed) do
+		-- (gone from view, or written since by another event: nothing owed)
+		if f.bmOwed then
+			if #left == 0 and roomForName() then
+				local ok, err = pcall(writeName, f, F.Source(f.bmUnit))
+				if not ok then
+					BT.Err("nameplates.name: " .. tostring(err))
+				end
+			else
+				left[#left + 1] = f
+			end
+		end
+		owed[i] = nil
+	end
+	if #left > 0 then
+		M.paying = true
+		C_Timer.After(0, M.PayNames)
+	end
+end
+
+-- a friend's name on its plate: now, or in one of the next frames. True when
+-- it was written now.
+function M.Name(f, src)
+	local mine = F.Plain(_G.UnitIsUnit, f.bmUnit, "target") == true
+	if mine or (#M.owed == 0 and roomForName()) then
+		writeName(f, src)
+		return true
+	end
+	-- (a name already up is somebody's who is still there: it stays)
+	if not f.bmOwed then
+		f.bmOwed = true
+		M.owed[#M.owed + 1] = f
+	end
+	if not M.paying then
+		M.paying = true
+		C_Timer.After(0, M.PayNames)
+	end
+	return false
 end
 
 -- A plate came into view: ours on it, the client's put away - an enemy's
@@ -1605,10 +1746,10 @@ function M.Added(token)
 		if not pcall(f.SetParent, f, plate) then
 			pcall(f.SetParent, f, UIParent)
 		end
-		M.Steady(f, src:IsTarget())
 		M.Place(f, plate)
-		f:Show()
-		M.PaintFriend(f, src)
+		-- (out of sight until it is theirs: M.Name)
+		f:Hide()
+		M.Name(f, src)
 		return true
 	end
 	hideFriend(token)
@@ -1784,6 +1925,11 @@ M.events:SetScript("OnEvent", function(_, event, token)
 		return
 	end
 	if event == "PLAYER_REGEN_ENABLED" then
+		-- (before the module's own switch: one turned off in a fight still
+		-- owes you your setting)
+		if M.namesOwed then
+			M.NamesInside()
+		end
 		-- PAUSED AS THE MODULE IS (2026-10-17, audit): the client refuses a
 		-- pause in a fight and nothing asked again, so a module switched on
 		-- in one left every plate's lanes put away, and one switched off left
@@ -1864,7 +2010,7 @@ M.events:SetScript("OnEvent", function(_, event, token)
 		-- a friend's name the game had not sent yet, or an enemy's guild
 		local f = type(token) == "string" and M.friends[token]
 		if f and f:IsShown() then
-			M.PaintFriend(f, F.Source(token))
+			M.Name(f, F.Source(token))
 		end
 		local s = type(token) == "string" and M.skins[token]
 		if s and s:IsShown() then
@@ -1897,6 +2043,7 @@ M.events:SetScript("OnEvent", function(_, event, token)
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		M.Sweep()
+		M.NamesInside()
 	end
 end)
 
@@ -2091,6 +2238,7 @@ function M:OnEnable()
 	if opt("minions", true) then
 		M.ShowMinions(true)
 	end
+	M.NamesInside()
 end
 
 function M:OnBind()
@@ -2106,6 +2254,8 @@ function M:OnDisable()
 	pauseAll(true)
 	-- the game's pet plates as you had them
 	M.ShowMinions(false)
+	-- and its names-only setting
+	M.NamesInside()
 end
 
 -- ---------------------------------------------------------------------------
@@ -2284,6 +2434,15 @@ function M.StackRows()
 	return true
 end
 
+-- talents the game had not loaded at login (Modules/UnitFrames/Timers.lua)
+if F.Timers and F.Timers.OnTalents then
+	F.Timers.OnTalents(function()
+		if BT.Enabled("nameplates") then
+			M.StackRows()
+		end
+	end)
+end
+
 -- for What loaded, on the Testing page
 function M.StackSaid()
 	local s = M.stackSaid
@@ -2326,6 +2485,15 @@ function M:Parts()
 					M.SetOpt("friends", false)
 				end
 				M.Sweep()
+				M.NamesInside()
+			end },
+		{ label = "Only names in dungeons and raids",
+			blurb = "Raid markers sit above players there. Their nameplates lose the health bar and level",
+			field = "namesInside",
+			get = function() return opt("namesInside", false) and true or false end,
+			set = function(on)
+				M.SetOpt("namesInside", on and true or nil)
+				M.NamesInside()
 			end },
 		{ label = "Pets and minions", field = "minions",
 			get = function() return opt("minions", true) and true or false end,

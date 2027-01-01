@@ -55,7 +55,7 @@ BT.Welcome = W
 -- because a /reload does not find new files.
 --
 -- THE PICTURES (Josh's screenshots, 2026-10-18): four for each interface
--- feature, and the journals' a new rank's toast as well, made by
+-- feature, and the Ledger's a new rank's toast as well, made by
 -- scripts/make-feature-art.ps1, which also keeps each one full size in
 -- docs/screens for the CurseForge page. Each is a BLP, DXT1-compressed, 65
 -- KB where a TGA was 384: dock2 was made one first, to see the client draws
@@ -112,20 +112,6 @@ W.ABOUT = {
 			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\ledger3", caption = "Your note on their tooltip" },
 			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\ledger4", caption = "Commendations and ranks" },
 			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\ledger5", caption = "A new rank" },
-		},
-	},
-	expedition = {
-		tag = "Every enemy you kill",
-		line = "A bestiary that fills in as you play.",
-		adds = { "A page for each enemy", "A map of where you killed it",
-			"Bronze to Platinum mastery", "Commendations for rares and elites",
-			"Points for each unique kill", "Ranks up to Expedition Leader" },
-		slides = {
-			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\expedition1", caption = "A page for every enemy" },
-			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\expedition2", caption = "Its abilities and what they do" },
-			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\expedition3", caption = "Every enemy you've killed" },
-			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\expedition4", caption = "Commendations" },
-			{ file = "Interface\\AddOns\\BeebMod\\Art\\Features\\expedition5", caption = "A new rank" },
 		},
 	},
 }

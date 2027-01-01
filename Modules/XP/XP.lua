@@ -409,6 +409,9 @@ end
 -- first rank is not in the list. It shows only once you know the spell.
 -- NOT SEEN IN GAME YET: that these levels are the trainer's. They are the
 -- levels the client's tables give each spell.
+-- ONLY WITHOUT FOJJICORE (Josh 2027-01-01, asked whether to bring this back
+-- for players who don't have it: "Yes"). It was taken out on 2026-12-31 as
+-- FojjiCore's. With that addon on, FojjiCore does it and this stands aside.
 -- -> { train = { { name, sub, level }, ... }, soon = { ... }, soonLevel }
 function M.Spells(level)
 	local out = { train = {}, soon = {}, listed = 0, known = 0 }
@@ -561,6 +564,9 @@ end
 -- FOR WHAT LOADED: the Adventure tree as this reads it, so the node's spell
 -- number can be seen and a missing reading told from rank 0
 function M.Status()
+	if BT.Fojji.Has("FojjiCore_SpellRanks") then
+		return M.RestStatus() .. " · Spells: left to FojjiCore"
+	end
 	local okSpells, spells = pcall(M.Spells, UnitLevel and UnitLevel("player") or 1)
 	local said = "Spells: not read"
 	if okSpells and spells.missing then
@@ -618,7 +624,10 @@ function M.Tip()
 				share > 0 and "rested" or nil)
 		end
 		-- SPELLS TO TRAIN AND THE NEXT TO COME (M.Spells); none, no section
-		local okSpells, spells = pcall(M.Spells, level)
+		local okSpells, spells = false, nil
+		if not BT.Fojji.Has("FojjiCore_SpellRanks") then
+			okSpells, spells = pcall(M.Spells, level)
+		end
 		if okSpells and (#spells.train > 0 or #spells.soon > 0) then
 			t:Section("Spells")
 			local function list(title, entries)

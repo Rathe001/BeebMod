@@ -13,7 +13,7 @@ local Strict = dofile("tests/strict.lua")
 local ok = true
 -- every tab on the window's rail, top to bottom: General, the features under
 -- their two headings, Testing at the foot (the settings canvas, 2026-10-04)
-ALL_TABS = "settings,dock,unitframes,interface,ledger,expedition,testing"
+ALL_TABS = "settings,dock,unitframes,interface,ledger,testing"
 local function fail(msg)
 	print("FAIL " .. msg)
 	ok = false
@@ -1895,10 +1895,10 @@ if ok then
 			-- headings, Testing at the foot
 			local rail = BT.Window.Rail()
 			assert(table.concat(named, ",") == ALL_TABS, "General, the features, Testing: " .. table.concat(named, ","))
-			assert(rail.heads and rail.heads[1]:GetText() == "INTERFACE" and rail.heads[2]:GetText() == "JOURNALS",
+			assert(rail.heads and rail.heads[1]:GetText() == "INTERFACE" and rail.heads[2]:GetText() == "JOURNAL",
 				"under two headings")
 			assert(table.concat(BT.Window.GroupKeys("interface"), ",") == "dock,unitframes,interface"
-				and table.concat(BT.Window.GroupKeys("journals"), ",") == "ledger,expedition", "in BT.FEATURES order")
+				and table.concat(BT.Window.GroupKeys("journals"), ",") == "ledger", "in BT.FEATURES order")
 			for _, tab in ipairs(BT.Window.Tabs()) do
 				if tab.key == "interface" then
 					assert(tab.label:GetText() == "Game frames", "Interface is called Game frames")
@@ -1930,15 +1930,14 @@ if ok then
 				"a dock row has a grip; the clock, in the header, and a readout do not")
 			assert(byModule.currency.under == byModule.metrics, "a readout is a part of Metrics")
 			assert(fp.dockSection.aside:GetText() == "Drag a row to move it in the dock", "and the page says how")
-			-- the Expedition's line and the Ledger's are rows of the dock; the
-			-- Ledger's target row is gone (Josh 2026-10-05)
+			-- the Ledger's line is a row of the dock; its target row is gone (Josh 2026-10-05)
 			local fields = {}
 			for _, r in ipairs(fp.rows) do
 				if r.spec and r.spec.field then
 					fields[r.spec.field] = r
 				end
 			end
-			assert(fields.ledgerLine and fields.expeditionLine and fields.ledgerLine.grip, "another feature's rows, dragged too")
+			assert(fields.ledgerLine and fields.ledgerLine.grip, "another feature's row, dragged too")
 			assert(fields.targetRow == nil, "and no Target row")
 			-- switched off from its page: the page dimmed, the rail's name too
 			fp.enable:GetScript("OnClick")(fp.enable)
@@ -1990,10 +1989,11 @@ if ok then
 			assert(charts._alpha == 1 and charts.go:IsEnabled(), "with it on, Charts is back")
 			BT.SetEnabled("census", censusWas)
 			BT.Window.SyncPage()
-			BT.Window.SetView("expedition")
-			local ep = BT.Window.Panel("expedition")
-			assert(ep.quote == nil and BT.Feature("expedition").quote == nil, "nor on the Expedition's")
-			assert(BT.Expedition.QUOTES == nil and BT.LedgerRanks.QUOTES == nil, "and no line for each rank")
+			assert(BT.LedgerRanks.QUOTES == nil, "and no line for each rank")
+			-- THE EXPEDITION AND THE BOSS NOTES ARE GONE (Josh 2026-12-31: "Many
+			-- of these are already handled by Fojji")
+			assert(not BT.Feature("expedition") and not BT.GetModule("expedition") and not BT.GetModule("encounter")
+				and BT.Settings.encounterRow == nil, "no Expedition, no boss notes, and no switch for either")
 			-- EIGHT BUTTONS AT 92 IN A COLUMN 570 WIDE hung the last one off the
 			-- window; the rail has to hold every tab above Testing at its foot
 			local fits, reach, room = BT.Window.RailFits()
@@ -2001,18 +2001,18 @@ if ok then
 			-- TESTING UNDER THE FEATURES (Josh 2026-10-05: "Still not seeing
 			-- the testing module"): at the rail's foot the client's Issue
 			-- Reporter button covered it; it is the list's last tab now
-			local testingTab, expeditionTab
+			local testingTab, lastTab
 			for _, tab in ipairs(BT.Window.Tabs()) do
 				if tab.key == "testing" and tab:IsShown() then
 					testingTab = tab
-				elseif tab.key == "expedition" then
-					expeditionTab = tab
+				elseif tab.key == "ledger" then
+					lastTab = tab
 				end
 			end
-			assert(testingTab and expeditionTab, "Testing has a tab")
+			assert(testingTab and lastTab, "Testing has a tab")
 			assert(testingTab:GetParent() == BT.Window.Tabs()[1]:GetParent(), "in the list, where General is")
-			local tAt, eAt = testingTab._points.TOPLEFT, expeditionTab._points.TOPLEFT
-			assert(tAt and eAt and tAt.y < eAt.y, "and under the Expedition's, the last feature")
+			local tAt, eAt = testingTab._points.TOPLEFT, lastTab._points.TOPLEFT
+			assert(tAt and eAt and tAt.y < eAt.y, "and under the Ledger's, the last feature")
 			-- ONLY IN A COPY TO WORK ON (Josh 2026-10-05: "is there a way to
 			-- disable it in production builds so normal users don't see it?")
 			assert(BT.DEV == true, "this folder, run as it is, is a copy to work on")
@@ -2059,13 +2059,10 @@ if ok then
 				assert(#errs == 0, "and nothing it runs fails: " .. table.concat(errs, " | "))
 				return table.concat(said, " | ")
 			end
-			-- SMALL NOTICES (Josh 2026-10-05): a sample mastery said on the
-			-- Expedition's line in the dock, and a commendation on the Ledger's
-			local hadExpedition = BT.Enabled("expedition")
-			BT.SetEnabled("expedition", true)
+			-- SMALL NOTICES (Josh 2026-10-05): a sample commendation said on the
+			-- Ledger's line in the dock
 			assert(tbody.toastButton, "a button shows sample notices")
-			local exp, line = BT.GetModule("expedition"), BT.GetModule("ledgerline")
-			exp.Build()
+			local line = BT.GetModule("ledgerline")
 			line.Build()
 			-- the timers held, to be let go a step at a time
 			local waits, hadAfter = {}, _G.C_Timer.After
@@ -2081,13 +2078,11 @@ if ok then
 				end
 			end
 			click(tbody.toastButton)
-			-- a beat later, each row says what it was given
+			-- a beat later, the row says what it was given
 			later()
-			assert(exp.text:GetText():find("Platinum mastery", 1, true) and exp.eta:GetText():find("+10", 1, true),
-				"the Expedition's line says the mastery and its points: " .. tostring(exp.text:GetText()))
 			assert(line.frame:IsShown() and line.text:GetText():find("Fine Print", 1, true),
-				"and the Ledger's its commendation, its row back with the Dock: " .. tostring(line.text:GetText()))
-			assert(BT.Notice.Saying(exp) and exp.noticeClick == nil, "with nothing to open for a made-up one")
+				"the Ledger's line says its commendation, its row back with the Dock: " .. tostring(line.text:GetText()))
+			assert(BT.Notice.Saying(line), "while the notice is up")
 			-- THE BAR PARTS ITS PIECES AS THE ROW DOES (2026-10-17, audit): by
 			-- the middle dot, not by two spaces
 			local bar = BT.Notice.Bar({ colour = { 1, 1, 1 }, book = "Ledger" },
@@ -2097,28 +2092,26 @@ if ok then
 			bar:Hide()
 			-- A NOTICE STILL LIGHTS THE LINE (2026-10-05, audit): a slim line
 			-- has no band, so a wash of its colour while the notice is said
-			assert(exp.frame.beebsFlash and exp.frame.beebsFlash:IsShown(), "a notice lights the slim line")
+			assert(line.frame.beebsFlash and line.frame.beebsFlash:IsShown(), "a notice lights the slim line")
 			-- and when its moment is up, the line is its rank and points again
 			later()
-			assert(not exp.frame.beebsFlash:IsShown(), "and the wash goes with it")
+			assert(not line.frame.beebsFlash:IsShown(), "and the wash goes with it")
 			_G.C_Timer.After = hadAfter
-			assert(not BT.Notice.Saying(exp) and exp.text:GetText():find("Expedition", 1, true)
-				and exp.eta:GetText():find("pts", 1, true), "and the line goes back: " .. tostring(exp.text:GetText()))
-			-- RANK TOASTS: each journal's rank, as if just reached, with no
+			assert(not BT.Notice.Saying(line) and line.text:GetText():find("Ledger", 1, true)
+				and line.eta:GetText():find("pts?%f[%W]"), "and the line goes back: " .. tostring(line.text:GetText()))
+			-- RANK TOAST: the Ledger's rank, as if just reached, with no
 			-- keeper's word under it (Josh 2026-10-18)
-			assert(tbody.rankToastButton, "a button shows the rank toasts")
+			assert(tbody.rankToastButton, "a button shows the rank toast")
 			click(tbody.rankToastButton)
-			local toastFrame = BT.ExpeditionToast.Frame()
+			local toastFrame = BT.RankToast.Frame()
 			assert(toastFrame and toastFrame:IsShown() and toastFrame.spec
-				and toastFrame.spec.head == "Expedition rank" and toastFrame.say == nil and toastFrame.spec.quote == nil,
-				"and the Expedition's toast is up, with no keeper's line")
-			local queued = BT.ExpeditionToast.queue[1]
-			assert(queued and queued.head == "Ledger rank" and queued.quote == nil and queued.by == nil,
-				"and the Ledger's after it, with none either")
+				and toastFrame.spec.head == "Ledger rank" and toastFrame.say == nil and toastFrame.spec.quote == nil,
+				"and the Ledger's toast is up, with no keeper's line")
+			assert(#BT.RankToast.queue == 0, "and nothing waiting after it")
 			-- THE WHOLE NAME (Josh 2026-09-28): the milestone above, the name
 			-- below, made smaller to fit, and on two lines past the smallest
-			local TT = BT.ExpeditionToast
-			assert(TT.Fit(toastFrame.text, "Blackwood Pathfinder"), "an enemy's name fits the line")
+			local TT = BT.RankToast
+			assert(TT.Fit(toastFrame.text, "Eye of Ravenholdt"), "a rank's title fits the line")
 			local sizes = {}
 			local set = BT.Fonts.Set
 			BT.Fonts.Set = function(fs, weight, size, ...)
@@ -2129,9 +2122,7 @@ if ok then
 			assert(not TT.Fit(toastFrame.text, long) and sizes[1] == TT.LARGEST and sizes[#sizes] == TT.SMALLEST,
 				"one too long steps down to the smallest size, then wraps: " .. table.concat(sizes, ","))
 			BT.Fonts.Set = set
-			BT.ExpeditionToast.Next()
-			BT.ExpeditionToast.Next()
-			BT.SetEnabled("expedition", hadExpedition)
+			BT.RankToast.Next()
 			-- the three reports, called straight rather than through /bt
 			for _, key in ipairs({ "whatButton", "timersButton", "statsButton" }) do
 				assert(tbody[key], "a Show button: " .. key)
@@ -2145,7 +2136,7 @@ if ok then
 			-- your own through what the shield can be, and a Clear
 			local steppers = tbody.previews
 			assert(steppers and steppers.level and steppers.standing and steppers.pvp and steppers.side
-				and steppers.expedition and tbody.clearPreviews, "a preview for each shield, and a Clear")
+				and steppers.ledger and tbody.clearPreviews, "a preview for each shield, and a Clear")
 			assert(steppers.level.value:GetText() == "Yours", "each starts at your own")
 			click(steppers.level.plus)
 			click(steppers.level.plus)
@@ -2154,14 +2145,14 @@ if ok then
 			click(steppers.level.minus)
 			click(steppers.level.minus)
 			assert(BT.Dock.preview.level == 60, "and steps round, backwards from yours to 60")
-			click(steppers.expedition.plus)
+			click(steppers.ledger.plus)
 			click(steppers.pvp.plus)
 			click(steppers.side.plus)
-			assert(BT.Dock.preview.expedition == 1 and BT.Dock.preview.pvp == 0 and BT.Dock.preview.side == "Alliance",
+			assert(BT.Dock.preview.ledger == 1 and BT.Dock.preview.pvp == 0 and BT.Dock.preview.side == "Alliance",
 				"the others step the same way")
 			click(tbody.clearPreviews)
 			assert(next(BT.Dock.preview) == nil and steppers.level.value:GetText() == "Yours"
-				and steppers.expedition.value:GetText() == "Yours", "Clear puts every shield back")
+				and steppers.ledger.value:GetText() == "Yours", "Clear puts every shield back")
 			-- RECORD, CLEAR AND CPU: the dumps and the probes, from three buttons
 			assert(tbody.recordButton and tbody.clearButton and tbody.cpuButton, "the Record for Claude buttons")
 			local hadFrames, hadMenus = BT.Switched("unitframes"), BT.Switched("dropdowns")
@@ -2333,14 +2324,13 @@ if ok then
 				assert(w.close.label == nil, "with no letter in a box")
 			end
 			assert(BT.GetModule("census").view, "with the charts built into it")
-			-- SISTER JOURNALS (Josh 2026-10-05): the Expedition's shape - the
+			-- THE LEDGER'S WINDOW (Josh 2026-10-05): the
 			-- keeper's face and word over three tabs, your rank in the header,
 			-- the charts on the rail and Seen on the toolbar
 			do
 				local cw, L = BT.CensusWindow.Frame(), BT.LedgerRanks
 				local view = BT.GetModule("census").view
-				assert(cw:GetWidth() == BT.Book.WIDTH and cw:GetHeight() == BT.Book.HEIGHT
-					and BT.ExpeditionWindow.Build():GetWidth() == cw:GetWidth(), "the two journals are one size")
+				assert(cw:GetWidth() == BT.Book.WIDTH and cw:GetHeight() == BT.Book.HEIGHT, "the size of the journal")
 				assert(#cw.tabs.buttons == 3 and cw.tabs.buttons[3].label:GetText() == "Commendations",
 					"Charts, Find people and Commendations")
 				-- RANK FIRST (Josh 2026-10-15, option B): the title row, then
@@ -2356,7 +2346,7 @@ if ok then
 					"the book's count, today's and the points: " .. tostring(st[3].value:GetText()))
 				assert(view.rail and view.rail.rows[1].label:GetText() == "Class" and view.rail.rows[1].chosen
 					and view.seenControl:GetParent() == cw.chartsShell.toolbar, "the charts on the rail, Seen on the toolbar")
-				-- Commendations: the Expedition's page, the Ledger's in it
+				-- Commendations
 				BT.CensusWindow.Show("comm")
 				local a = cw.commendations
 				assert(a:IsShown() and a.heads[1].text:GetText() == "ENTRIES" and a.rail.rows[2].label:GetText() == "Entries"
@@ -2827,10 +2817,6 @@ if ok then
 			-- left here belongs to everything (Josh 2026-09-20)
 			-- GENERAL IS THE LOOK (Josh 2026-09-24): the clock and the census
 			-- button are the Dock's page's, the target row the Ledger's
-			-- AND FISHING (Josh 2026-11-05: "Should be in the general settings
-			-- probably"): a utility with no page of its own
-			-- AND ENCOUNTER NOTES (Josh 2026-11-06: "an option to enable/disable the
-			-- encounter note switch in our general options"), with no row on the Dock
 			local switches = generalSwitches()
 			local found = {}
 			for _, r in ipairs(switches) do found[r] = true end
@@ -2838,10 +2824,11 @@ if ok then
 			-- AND UPGRADES (Josh 2026-11-17, when it became a module of BeebMod)
 			-- AND THE CHAT BOX'S ARROW KEYS (Josh 2026-11-24)
 			-- AND CHAT TEXT THAT STAYS (Josh 2026-11-25)
-			assert(#switches == 7 and found[BT.Settings.chatFadeRow] and found[BT.Settings.fishingRow] and found[BT.Settings.encounterRow]
+			-- AND FISHING (Josh 2026-11-05), without FojjiCore
+			assert(#switches == 6 and found[BT.Settings.chatFadeRow] and found[BT.Settings.fishingRow]
 				and found[BT.Settings.junkRow] and found[BT.Settings.repairRow] and found[BT.Settings.upgradesRow]
 				and found[BT.Settings.chatArrowsRow],
-				"on General, only the look, fishing, encounter notes, the vendor's two, the chat box's arrows and Upgrades: " .. #switches)
+				"on General, only the look, fishing, the vendor's two, the chat box's arrows and Upgrades: " .. #switches)
 			do
 				local A = BT.ChatArrows
 				local box = { mode = true }
@@ -3009,19 +2996,19 @@ if ok then
 			assert(row("Pick Pocket") or not BT.ClassFits(BT.GetModule("pickpocket")),
 				"a word without the space finds Pick Pocket")
 			-- a feature's name brings its page
-			Win.Search("expedition")
-			assert(row("Nesingwary's Expedition") and row("Rank toasts") and row("Journal"),
-				"the Expedition's name brings its switch, its parts and its button")
+			Win.Search("ravenholdt")
+			assert(row("Ravenholdt Ledger") and row("Rank toasts") and row("Find people"),
+				"the Ledger's name brings its switch, its parts and its button")
 			-- a feature that is off shows its switch above its dimmed rows
-			local hadExp = BT.FeatureOn("expedition")
-			BT.SetFeature("expedition", true)
-			Win.Search("click its line")
-			assert(row("Journal") and not row("Nesingwary's Expedition"), "on, the part alone")
-			BT.SetFeature("expedition", false)
-			Win.Search("click its line")
-			assert(row("Nesingwary's Expedition") and row("Journal")._alpha < 1,
+			local hadLedger = BT.FeatureOn("ledger")
+			BT.SetFeature("ledger", true)
+			Win.Search("wrote in a note")
+			assert(row("Find people") and not row("Ravenholdt Ledger"), "on, the part alone")
+			BT.SetFeature("ledger", false)
+			Win.Search("wrote in a note")
+			assert(row("Ravenholdt Ledger") and row("Find people")._alpha < 1,
 				"off, the feature's switch above the dimmed part")
-			BT.SetFeature("expedition", hadExp)
+			BT.SetFeature("ledger", hadLedger)
 			-- the line every feature's switch shares finds nothing on its own
 			-- (2026-10-05, audit: "off" brought 53 of 78 rows)
 			Win.Search("whole feature")
@@ -5351,9 +5338,6 @@ if ok then
 			-- the quests' names, as shipped
 			local wasNames = BT.QuestItemNames
 			BT.QuestItemNames = { [214] = "Shipped Bandanas", [500] = "Old Favour", [501] = "New Favour" }
-			-- (the journal says a quest's words itself: the review, 2026-12-01)
-			assert(type(BT.Expedition.QuestText) == "function" and BT.Expedition.QuestText(-1) == nil,
-				"the Expedition answers for a quest's words")
 			-- ANOTHER ADDON'S LISTS ARE NOT ASKED (Josh: "Can we make sure we
 			-- depend on no other addons also?"): Questie here knows a quest for
 			-- the Odd Key, and the key is marked all the same
@@ -5848,13 +5832,6 @@ if ok then
 						xpPace = { ["Aeki Xx@" .. R] = { { xp = 1, t = 1 } }, ["Aeki Xx@"] = { { xp = 2, t = 2 } } },
 						pickpocket = { ["Aeki Xx@" .. R] = { coin = 5, picks = 2, items = { [7] = 1 } },
 							["Aeki Xx@"] = { coin = 3, picks = 1, items = { [7] = 2, [8] = 1 }, session = { last = 9 } } },
-						expedition = { chars = {
-							["Aeki Xx@" .. R] = { kills = { [1] = 5 }, first = { [1] = 10 }, earned = { t = 20 },
-								earnedBy = { t = 1 }, bestRank = 3, last = { at = 50, npc = 1 } },
-							["Aeki Xx@"] = { kills = { [1] = 2, [2] = 1 }, first = { [1] = 900, [2] = 901 },
-								earned = { t = 905, u = 906 }, earnedBy = { t = 2, u = 2 }, bestRank = 2,
-								last = { at = 910, npc = 2 }, recent = { "g" } },
-						} },
 					},
 				}
 			end
@@ -5886,7 +5863,7 @@ if ok then
 			local s = _G.BeebModDB.settings
 			-- (review, 2026-11-21: a character the file does not know on this
 			-- realm may be another ruleset's, and waits for its own login)
-			assert(records == 4 and s.purses["Aeki Xx@"] == nil and s.purses["Other One@"] ~= nil,
+			assert(records == 3 and s.purses["Aeki Xx@"] == nil and s.purses["Other One@"] ~= nil,
 				"this character's records moved, a stranger's left: " .. tostring(records))
 			assert(s.purses["Aeki Xx@" .. R].copper == 30, "the purse written last is the purse")
 			_G.BeebModDB.homes = { ["Other One"] = R }
@@ -5896,11 +5873,6 @@ if ok then
 			local p = s.pickpocket["Aeki Xx@" .. R]
 			assert(p.coin == 8 and p.picks == 3 and p.items[7] == 3 and p.items[8] == 1 and p.session.last == 9,
 				"the takings added up")
-			local c = s.expedition.chars["Aeki Xx@" .. R]
-			assert(c.kills[1] == 7 and c.kills[2] == 1 and c.first[1] == 10 and c.first[2] == 901,
-				"kills added, a first kill on its first day")
-			assert(c.earned.t == 20 and c.earnedBy.t == 1 and c.earned.u == 906 and c.earnedBy.u == 2
-				and c.bestRank == 3 and c.last.npc == 2 and c.recent[1] == "g", "a feat keeps its first day")
 			assert(_G.BeebModDB.realms["|All"] == nil, "the book with no realm is gone into the realm's")
 			local led = _G.BeebModDB.ledger.realms
 			assert(led["|All"] == nil and led[R .. "|All"].people.New and led[R .. "|All"].earned.a == 100
@@ -5925,7 +5897,7 @@ if ok then
 			_G.BeebModDB = file()
 			_G.BeebModDB.realms["Other|All"] = { players = {} }
 			records = BT.FoldNameless(R)
-			assert(records == 4 and _G.BeebModDB.settings.purses["Other One@"] and _G.BeebModDB.realms["|All"],
+			assert(records == 3 and _G.BeebModDB.settings.purses["Other One@"] and _G.BeebModDB.realms["|All"],
 				"with two named books the rest is left where it is")
 			assert(U.RealmLabel("") == "Forever", "a realm with no name is the game's")
 			_G.BeebModDB, U.Me, BT.db, BT.scope = wasDB, wasMe, wasDb, wasScope
@@ -5989,6 +5961,16 @@ if ok then
 			assert(not double(), "switched off, it does nothing")
 			BT.SetEnabled("fishing", true)
 			assert(double(), "and switched on again it casts")
+			-- FojjiCore casts it, where that is on (Josh 2027-01-01)
+			do
+				mod.GiveBack()
+				cleared = 1
+				local hadAddOns = rawget(_G, "C_AddOns")
+				_G.C_AddOns = { IsAddOnLoaded = function(name) return name == "FojjiCore" end }
+				assert(not double() and bound == nil, "with FojjiCore on, the double-click is left to it")
+				_G.C_AddOns = hadAddOns
+				assert(double(), "and without it, it is BeebMod's")
+			end
 			-- a fight starting while the button is ours gives it back
 			mod.events:GetScript("OnEvent")(mod.events, "PLAYER_REGEN_DISABLED")
 			assert(cleared == 2 and not mod.taken, "a fight starting gives the right button back")
@@ -6098,6 +6080,31 @@ if ok then
 			assert(#used == 10 and repaired == nil, "repairing off: only the sale")
 			BT.SetEnabled("repair", true)
 
+			-- FOJJICORE DOES IT TOO (Josh 2026-12-31: "Foji also has a repair
+			-- message, so we have another duplicate"): what it is set to do is
+			-- left to it, and what it is not is still done
+			local hadFojji, hadLevel = rawget(_G, "FojjiCoreDB"), _G.UnitLevel
+			local level = 26
+			_G.UnitLevel = function() return level end
+			_G.FojjiCoreDB = {}
+			fill()
+			mod.Open()
+			assert(repaired == nil and #used == 10 and #said == 1 and not said[1]:find("epair", 1, true),
+				"FojjiCore repairs: only the sale here, and no word of a repair")
+			level = 9
+			fill()
+			mod.Open()
+			assert(repaired == 250, "below level 10 it does not, so BeebMod does")
+			level, _G.FojjiCoreDB = 26, { autoRepair = false, autoSell = true }
+			fill()
+			mod.Open()
+			assert(repaired == 250 and #used == 0, "its repair off and its selling on: only the repair here")
+			level, _G.FojjiCoreDB = 39, { autoRepairLevel = 40 }
+			fill()
+			mod.Open()
+			assert(repaired == 250, "from the level picked there, and not before")
+			_G.FojjiCoreDB, _G.UnitLevel = hadFojji, hadLevel
+
 			-- the window closed part-way: the rest is left
 			fill()
 			local later = {}
@@ -6173,173 +6180,6 @@ if ok then
 			end
 			assert(#used == 9, "and the rest are sold: " .. #used)
 
-			for _, n in ipairs(names) do
-				_G[n] = had[n]
-			end
-		end },
-		{ "dungeon entrances are pinned on the world map, with a filter to hide them", function()
-			-- DUNGEON ENTRANCES (Josh 2026-11-05: "add dungeon enterance
-			-- locations to the map", "add it as a filter here")
-			local mod = BT.GetModule("entrances")
-			local names = { "WorldMapFrame", "C_Map", "Menu", "hooksecurefunc", "UnitLevel" }
-			local had = {}
-			for _, n in ipairs(names) do
-				had[n] = rawget(_G, n)
-			end
-			-- Westfall and Dun Morogh in the Eastern Kingdoms, Ironforge in Dun
-			-- Morogh, Blackrock Mountain's two portals each at one spot on the
-			-- continent, seen from either zone
-			local MAPS = {
-				[947] = { mapType = 1 },
-				[1415] = { mapType = 2, parentMapID = 947 },
-				[1436] = { mapType = 3, parentMapID = 1415 },
-				[1426] = { mapType = 3, parentMapID = 1415 },
-				[1427] = { mapType = 3, parentMapID = 1415 },
-				[1428] = { mapType = 3, parentMapID = 1415 },
-				[1455] = { mapType = 3, parentMapID = 1426 },
-			}
-			local RECTS = {
-				["1436>1415"] = { 0.40, 0.50, 0.70, 0.80 },
-				["1426>1415"] = { 0.40, 0.50, 0.50, 0.60 },
-				["1455>1426"] = { 0.40, 0.60, 0.30, 0.50 },
-				-- the Spire's spot from either zone lands on 0.4462, 0.5, and the
-				-- Depths' from either within a hair of each other
-				["1427>1415"] = { 0.4462 - 0.408 * 0.1, 0.4462 + 0.592 * 0.1, 0.5 - 0.956 * 0.1, 0.5 + 0.044 * 0.1 },
-				["1428>1415"] = { 0.4462 - 0.330 * 0.1, 0.4462 + 0.670 * 0.1, 0.5 - 0.252 * 0.1, 0.5 + 0.748 * 0.1 },
-			}
-			_G.C_Map = {
-				GetMapInfo = function(id) return MAPS[id] end,
-				GetMapRectOnMap = function(id, top)
-					local r = RECTS[id .. ">" .. top]
-					if r then
-						return r[1], r[2], r[3], r[4]
-					end
-				end,
-			}
-			local hooks = {}
-			_G.hooksecurefunc = function(obj, name, fn) hooks[name] = fn end
-			local canvas = CreateFrame("Frame")
-			canvas.GetWidth = function() return 1000 end
-			canvas.GetHeight = function() return 600 end
-			local shownMap, scale = 1436, 1
-			local function noop() end
-			_G.WorldMapFrame = {
-				GetMapID = function() return shownMap end,
-				GetCanvas = function() return canvas end,
-				GetCanvasScale = function() return scale end,
-				OnMapChanged = noop, OnCanvasScaleChanged = noop, OnCanvasSizeChanged = noop,
-				HookScript = noop,
-			}
-			local filter
-			_G.Menu = { ModifyMenu = function(tag, fn) if tag == "MENU_WORLD_MAP_TRACKING" then filter = fn end end }
-			_G.UnitLevel = function() return 20 end
-			-- every pin has its levels, and every dungeon of the XP tooltip a pin
-			local pinned = {}
-			for _, spot in ipairs(mod.SPOTS) do
-				local found = mod.Dungeons(spot)
-				assert(#found == #(spot.wings or { 1 }), "a pin whose dungeon has no levels: " .. spot[1])
-				for _, d in ipairs(found) do
-					pinned[d.name] = true
-				end
-			end
-			for _, d in ipairs(BT.Dungeons.LIST) do
-				assert(pinned[d.name], "a dungeon with no pin: " .. d.name)
-			end
-			mod.layer, mod.pins, mod.mapHooked, mod.menuHooked = nil, {}, nil, nil
-			BT.SetEnabled("entrances", true)
-			mod.Hook()
-			assert(hooks.OnMapChanged and hooks.OnCanvasScaleChanged, "it redraws when the map changes or zooms")
-
-			assert(mod.Draw() == 1 and mod.pins[1].spot[1] == "The Deadmines", "Westfall shows the Deadmines")
-			local p = mod.pins[1]._point
-			-- THE GAME'S OWN SPOT (Josh 2026-11-10: "Can we use the same
-			-- locations?" as OpenMap): the Map table's, 38.2 77.5
-			assert(p.relPoint == "TOPLEFT" and math.abs(p.x - 382) < 0.01 and math.abs(p.y + 465) < 0.01,
-				"at its spot on the map")
-			scale = 2
-			mod.Draw()
-			p = mod.pins[1]._point
-			assert(mod.pins[1]._scale == 0.5 and math.abs(p.x - 764) < 0.01,
-				"zoomed in, the pin is shrunk to keep its size and its spot")
-			scale = 1
-
-			shownMap = 1426
-			local names2 = {}
-			for i = 1, mod.Draw() do
-				names2[mod.pins[i].spot[1]] = true
-			end
-			assert(names2["Gnomeregan"] and names2["The Hall of Thanes"],
-				"Dun Morogh shows Gnomeregan and the Hall of Thanes from the Ironforge map")
-			assert(not mod.pins[3] or not mod.pins[3]._shown, "and no pin left over from before")
-
-			shownMap = 1415
-			local spire, depths = 0, 0
-			for i = 1, mod.Draw() do
-				if mod.pins[i].spot[1] == "Blackrock Spire" then
-					spire = spire + 1
-				elseif mod.pins[i].spot[1] == "Blackrock Depths" then
-					depths = depths + 1
-				end
-			end
-			assert(spire == 1 and depths == 1, "the continent shows the Spire and the Depths once each, not once from each zone: "
-				.. spire .. " " .. depths)
-			shownMap = 947
-			assert(mod.Draw() == 0, "nothing on the whole world")
-
-			-- the card: one dungeon's levels; a place of several, each
-			shownMap = 1436
-			mod.Draw()
-			local copied = false
-			mod.pins[1].icon.GetTexture = function() copied = true return "atlas-sheet" end
-			mod.pins[1]:GetScript("OnEnter")(mod.pins[1])
-			assert(BT.Tip.lastError == nil and BT.Tip.LineOf("The Deadmines") and BT.Tip.LineOf("Levels 17-26"),
-				"hovering the Deadmines names it with its levels")
-			assert(not copied, "the card leaves the pin's picture off, which it drew from the wrong part of its sheet")
-			mod.pins[1].icon.GetTexture = nil
-			shownMap = 1427
-			local spirePin
-			for i = 1, mod.Draw() do
-				if mod.pins[i].spot[1] == "Blackrock Spire" then
-					spirePin = mod.pins[i]
-				end
-			end
-			spirePin:GetScript("OnEnter")(spirePin)
-			assert(BT.Tip.lastError == nil and BT.Tip.LineOf("2 dungeons") and BT.Tip.LineOf("Lower Blackrock Spire")
-				and BT.Tip.LineOf("Upper Blackrock Spire"), "hovering Blackrock Spire lists its two")
-			BT.Tip.Hide()
-
-			-- the filter
-			mod.HookMenu()
-			assert(filter, "a line is added to the map's filter menu")
-			local box
-			filter(nil, { CreateCheckbox = function(_, text, get, set)
-				box = { text = text, get = get, set = set }
-				return nil
-			end })
-			assert(box.text == "Dungeon Entrances" and box.get(), "Dungeon Entrances, ticked")
-			box.set()
-			assert(not box.get() and not BT.Enabled("entrances"), "unticking it turns the pins off")
-			assert(mod.Draw() == 0 and not mod.pins[1]._shown, "and takes them off the map")
-			box.set()
-			assert(box.get() and mod.Draw() == 2, "ticking it puts them back, the Depths and the Spire")
-			-- A SWITCH IN BEEBMOD'S WINDOW TOO (2026-11-06, audit): a part of
-			-- Interface, on its page, gone with it, and its map line with it
-			assert(BT.FeatureOf("entrances") == "interface", "a part of Interface")
-			local onPage = false
-			for _, k in ipairs(BT.Window.PAGE_MODULES.interface) do
-				onPage = onPage or k == "entrances"
-			end
-			assert(onPage and BT.Window.LABELS.entrances, "with a row and a line on its page")
-			BT.SetFeature("interface", false)
-			box = nil
-			filter(nil, { CreateCheckbox = function(_, text, get, set)
-				box = { text = text, get = get, set = set }
-			end })
-			assert(not BT.Enabled("entrances") and box == nil, "Interface off: no pins and no map line")
-			BT.SetFeature("interface", true)
-			assert(BT.Enabled("entrances"), "and back with it")
-
-			mod.layer, mod.pins, mod.mapHooked, mod.menuHooked = nil, {}, nil, nil
 			for _, n in ipairs(names) do
 				_G[n] = had[n]
 			end
@@ -7072,6 +6912,75 @@ if ok then
 			assert(mod.raidCells[37].call.icon == F.CALL[1] and mod.raidCells[38].call.icon == F.CALL[2]
 				and mod.raidCells[40].call.icon == F.CALL[3], "a summon waiting, taken and turned down")
 			assert(mod.raidCells[3].ml._shown ~= false, "and the master looter's coins")
+			-- ONE BEING CAST RIGHT NOW (Josh 2026-12-31: "show if a player is
+			-- in the process of getting resurrected"): the icon pulses
+			do
+				local R = F.Raise
+				local cast36, still = mod.raidCells[36], mod.raidCells[39]
+				assert(cast36.raise._shown ~= false and cast36.raise.icons[1]._shown ~= false and cast36.call._shown == false,
+					"the made-up one being raised")
+				assert(still.raise._shown == false and still.call._shown ~= false, "and not the one with an offer waiting")
+				assert(R.SPELLS[2006] and R.SPELLS[20748] and not R.SPELLS[20707] and not R.SPELLS[635],
+					"resurrections, and no soulstone or heal")
+				-- three members: two dead, and whoever casts has one of them targeted
+				local a, b, c = F.Build(_G.UIParent, "raid"), F.Build(_G.UIParent, "raid"), F.Build(_G.UIParent, "raid")
+				local names = { "UnitExists", "UnitIsDeadOrGhost", "UnitGUID", "UnitIsUnit", "UnitName", "GetUnitName" }
+				local had, hadCells, hadSent = {}, mod.GroupCells, R.sent
+				for _, n in ipairs(names) do had[n] = _G[n] end
+				local dead = { raid1 = true, raid2 = true }
+				local guid = { raid1 = "G1", raid2 = "G2", raid3 = "G3", raid3target = "G2", target = "G3", player = "G9" }
+				_G.UnitExists = function() return true end
+				_G.UnitIsDeadOrGhost = function(u) return dead[u] or false end
+				_G.UnitGUID = function(u) return guid[u] end
+				_G.UnitIsUnit = function(x, y) return guid[x] ~= nil and guid[x] == guid[y] end
+				_G.UnitName = function(u) return u end
+				_G.GetUnitName = _G.UnitName
+				mod.GroupCells = function() return { a, b, c } end
+				R.sent = nil
+				F.Bind(a, "raid1") F.Bind(b, "raid2") F.Bind(c, "raid3")
+				local listens = {}
+				for _, e in ipairs(F.EventsFor(c)) do listens[e] = true end
+				assert(listens.UNIT_SPELLCAST_START and listens.UNIT_SPELLCAST_STOP and not listens.UNIT_SPELLCAST_DELAYED,
+					"a raid cell hears its member start and stop a cast")
+				local function up(cell) return cell.raise._shown ~= false end
+				local function fire(event, id, g) F.OnUnitEvent(c, event, "raid3", g or "c1", id) end
+				fire("UNIT_SPELLCAST_START", 635)
+				assert(not up(a) and not up(b) and #R.casts == 0, "a heal is nothing")
+				fire("UNIT_SPELLCAST_START", 2006)
+				assert(up(b) and not up(a) and not up(c), "the one they have targeted, and nobody else")
+				fire("UNIT_SPELLCAST_FAILED", 635, "c2")
+				assert(up(b), "another key pressed mid-cast changes nothing")
+				guid.raid3target = "G1"
+				F.Paint(b, F.Source("raid2"))
+				assert(up(b) and not up(a), "nor does a new target mid-cast")
+				fire("UNIT_SPELLCAST_STOP", 2006)
+				assert(not up(b) and #R.casts == 0, "gone with the cast")
+				-- a secret answer goes to the texture's alpha and is never read
+				guid.raid1, guid.raid2 = nil, nil
+				_G.UnitIsUnit = function(_, y) return y == "player" and false or _G.SECRET_WIDTH end
+				fire("UNIT_SPELLCAST_START", 7328)
+				assert(up(a) and up(b), "a secret one is on every dead cell, seen only where the client says")
+				fire("UNIT_SPELLCAST_INTERRUPTED", 7328)
+				assert(not up(a) and not up(b), "and gone when it is interrupted")
+				-- yours, by the name it was sent to
+				R.ear._scripts.OnEvent(R.ear, "UNIT_SPELLCAST_SENT", "player", "raid1")
+				F.Raise.Hear("UNIT_SPELLCAST_START", "player", "c3", 20773)
+				assert(up(a) and not up(b), "your own goes by its target's name")
+				guid.raid1, guid.raid2, guid.target = "G1", "G2", "G2"
+				R.ear._scripts.OnEvent(R.ear, "UNIT_SPELLCAST_SENT", "player", "Somebody-Else")
+				F.Raise.Hear("UNIT_SPELLCAST_START", "player", "c4", 20773)
+				assert(up(b) and not up(a), "or by your target, when the name is nobody here")
+				R.ear._scripts.OnEvent(R.ear, "UNIT_SPELLCAST_SENT", "player", "raid1")
+				F.Raise.Hear("UNIT_SPELLCAST_START", "player", "c5", 20773)
+				assert(up(a) and not up(b), "and the name wins over the target: a mouseover cast")
+				dead.raid1 = nil
+				F.PaintHealth(a, F.Source("raid1"))
+				assert(not up(a), "and leaves them once they are up")
+				R.ear._scripts.OnEvent(R.ear, "GROUP_ROSTER_UPDATE")
+				assert(#R.casts == 0, "a changed group forgets the casts")
+				for _, n in ipairs(names) do _G[n] = had[n] end
+				mod.GroupCells, R.sent = hadCells, hadSent
+			end
 			-- ITS ROLE BEFORE THE NAME (Josh 2026-11-06: "Role icons are not
 			-- showing on the unit frames for party/player"): the group's answer,
 			-- drawn before the name, which moves over for it
@@ -7096,6 +7005,29 @@ if ok then
 				assert(cell.name._points.TOPLEFT.x == inset + F.ROLE_SIZE + F.ROLE_GAP, "the name moved over for it")
 				assert(F.PaintRole(cell, { Role = function() return nil end }) == nil and cell.role._shown == false
 					and cell.name._points.TOPLEFT.x == inset, "no role: no icon, and the name back at the edge")
+			end
+			-- AND A RAID CELL'S (Josh 2026-12-30: "Role icons arent showing on
+			-- raid frames"), smaller, with the name's own inset and line kept
+			do
+				local cell = F.Build(_G.UIParent, "raid", nil, false)
+				local k, at = F.KINDS.raid, cell.name._points.TOPLEFT
+				local x, y = at.x, at.y
+				assert(cell.role and cell.role._points.RIGHT.rel == cell.name and cell.role:GetWidth() == k.roleSize
+					and k.roleSize < F.ROLE_SIZE, "a raid cell has a smaller role icon before the name")
+				assert(F.PaintRole(cell, { Role = function() return "TANK" end }) == "TANK" and cell.role._shown ~= false,
+					"the tank's shield")
+				at = cell.name._points.TOPLEFT
+				assert(at.x == k.roleInset + k.roleSize + k.roleGap and at.y == y, "the raid name moved over, on its own line")
+				assert(cell.role._points.RIGHT.x == -k.roleGap and k.roleInset < x,
+					"and the icon starts nearer the edge than a name does")
+				F.PaintRole(cell, { Role = function() return nil end })
+				at = cell.name._points.TOPLEFT
+				assert(cell.role._shown == false and at.x == x and at.y == y, "no role: the raid name back where it was")
+				local seen = {}
+				for _, c in pairs(mod.raidCells) do
+					if c.role._shown ~= false then seen[c.bmSrc:Role()] = true end
+				end
+				assert(seen.TANK and seen.HEALER and seen.DAMAGER, "the made-up raid shows all three roles")
 			end
 			-- and the made-up party has theirs
 			mod.Preview("party")
@@ -7954,9 +7886,9 @@ if ok then
 			assert(Wl.ShouldAsk(), "not asked yet: asked")
 			local f = Wl.Show()
 			local d = f.detail
-			assert(#f.rows == 5 and f:IsShown(), "a row for each feature")
+			assert(#f.rows == 4 and f:IsShown(), "a row for each feature")
 			-- UNDER THE RAIL'S HEADINGS (the settings canvas, 2026-10-04)
-			assert(#f.heads == 2 and f.heads[1]:GetText() == "INTERFACE" and f.heads[2]:GetText() == "JOURNALS",
+			assert(#f.heads == 2 and f.heads[1]:GetText() == "INTERFACE" and f.heads[2]:GetText() == "JOURNAL",
 				"under two headings")
 			for i, feat in ipairs(BT.FEATURES) do
 				local row, about = f.rows[i], Wl.ABOUT[feat.key]
@@ -8012,7 +7944,7 @@ if ok then
 			-- FOUR PICTURES (Josh's screenshots, 2026-10-18): the arrows and a dot each
 			assert(d.prev._shown and d.next._shown and d.dots[4]._shown and #Wl.ABOUT.dock.slides == 4,
 				"four pictures: the arrows and four dots")
-			assert(f.count:GetText() == "5 of 5 on", "how many are on")
+			assert(f.count:GetText() == "4 of 4 on", "how many are on")
 			-- A CLICK ON A ROW SHOWS IT; its switch is what picks it
 			local panels = BT.Pill.Panels()
 			assert(panels[f.rows[1]].edgeColour[1] == BT.Feature("dock").color[1]
@@ -8025,7 +7957,7 @@ if ok then
 			assert(panels[f.rows[4]].edgeColour[1] == BT.Feature("ledger").color[1]
 				and panels[f.rows[1]].edgeColour == BT.Widgets.HAIR, "and the colour moves with it")
 			f.rows[2].switch:GetScript("OnClick")(f.rows[2].switch)
-			assert(Wl.picks.unitframes == false and Wl.selected == "ledger" and f.count:GetText() == "4 of 5 on",
+			assert(Wl.picks.unitframes == false and Wl.selected == "ledger" and f.count:GetText() == "3 of 4 on",
 				"a switch picks, the Ledger stays shown, and the count follows")
 			-- A FEATURE THAT IS OFF: its picture faded and grey, its square grey
 			f.rows[2]:GetScript("OnClick")(f.rows[2])
@@ -8067,10 +7999,10 @@ if ok then
 				"one picture: no arrows or dots, and its caption")
 			Wl.ABOUT.unitframes.slides = slides
 			Wl.Paint()
-			-- the unit frames off by their switch, the Expedition too, then Start
+			-- the unit frames off by their switch, the Game frames too, then Start
 			f.rows[2].switch:GetScript("OnClick")(f.rows[2].switch)
-			f.rows[5].switch:GetScript("OnClick")(f.rows[5].switch)
-			assert(Wl.picks.unitframes == false and Wl.picks.expedition == false and f.count:GetText() == "3 of 5 on",
+			f.rows[3].switch:GetScript("OnClick")(f.rows[3].switch)
+			assert(#f.rows == 4 and Wl.picks.unitframes == false and Wl.picks.interface == false and f.count:GetText() == "2 of 4 on",
 				"two switched off")
 			local said, realPrint = {}, _G.print
 			_G.print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
@@ -8083,31 +8015,31 @@ if ok then
 				and not BT.Enabled("resourcedisplay"), "the unit frames are off, every part of them")
 			assert(BT.Switched("unitframes") and BT.Switched("buffs"),
 				"each part keeping its own switch, for when they come back")
-			assert(not BT.Enabled("expedition") and BT.Enabled("ledger") and BT.Enabled("census") and BT.Enabled("minimap"),
-				"the Expedition off, the rest on")
+			assert(not BT.Enabled("bars") and BT.Enabled("ledger") and BT.Enabled("census") and BT.Enabled("minimap"),
+				"the Game frames off, the rest on")
 			-- the rail keeps their names, quieter
 			BT.Window.Rebuild()
 			for _, tab in ipairs(BT.Window.Tabs()) do
-				if tab.key == "unitframes" or tab.key == "expedition" then
+				if tab.key == "unitframes" or tab.key == "interface" then
 					assert(tab:IsShown() and tab.off, "a feature that is off keeps its name on the rail, dimmed: " .. tab.key)
 				end
 			end
 			-- opened again, its switches say what is on now; All off, then All on
 			Wl.Show()
-			assert(not f.rows[2].switch:IsOn() and f.rows[1].switch:IsOn() and f.count:GetText() == "3 of 5 on",
+			assert(not f.rows[2].switch:IsOn() and f.rows[1].switch:IsOn() and f.count:GetText() == "2 of 4 on",
 				"opened again: the switches as the features are")
 			f.allOff:GetScript("OnClick")(f.allOff)
 			for _, row in ipairs(f.rows) do
 				assert(not row.switch:IsOn(), "All off: " .. row.key)
 			end
-			assert(f.count:GetText() == "0 of 5 on", "none on")
+			assert(f.count:GetText() == "0 of 4 on", "none on")
 			f.allOn:GetScript("OnClick")(f.allOn)
-			assert(f.count:GetText() == "5 of 5 on", "All on: every one")
+			assert(f.count:GetText() == "4 of 4 on", "All on: every one")
 			f.start:GetScript("OnClick")(f.start)
 			for _, feat in ipairs(BT.FEATURES) do
 				assert(BT.FeatureOn(feat.key), "All on: " .. feat.key)
 			end
-			assert(BT.Enabled("unitframes") and BT.Enabled("buffs") and BT.Enabled("census") and BT.Enabled("expedition"),
+			assert(BT.Enabled("unitframes") and BT.Enabled("buffs") and BT.Enabled("census") and BT.Enabled("bars"),
 				"and what was in them is back")
 			-- ESCAPE PUTS IT OFF to the next login, rather than choosing for you
 			BT.settings.featuresAsked = nil
@@ -8159,12 +8091,12 @@ if ok then
 			BT.settings.featuresAsked = wasAsked
 		end },
 		{ "made-up data fills every feature for screenshots, and none of it is saved", function()
-			-- MADE-UP DATA (Josh 2026-09-27): the census, ledger and Expedition
+			-- MADE-UP DATA (Josh 2026-09-27): the census and the ledger
 			-- each show a made-up world while the switch is on
-			local D, N, J, U = BT.Demo, BT.Notes, BT.Expedition, BT.Util
+			local D, N, U = BT.Demo, BT.Notes, BT.Util
 			local realDb, realBooks = BT.db, BeebModDB.realms
 			local realCount = BT.DB.Stats(BT.db).total
-			local realLedger, realStore = BeebModDB.ledger, BT.settings.expedition
+			local realLedger = BeebModDB.ledger
 			assert(not D.IsOn(), "off to start")
 			demoSwitch(true)
 			assert(D.IsOn() and not D.failed, "on, every feature's part without an error: "
@@ -8180,21 +8112,6 @@ if ok then
 				if p.tags and BT.DB.Get(BT.db, key) then tagged = tagged + 1 end
 			end
 			assert(tagged >= 5, "on people the made-up census knows too: " .. tagged)
-			local s = J.Store()
-			assert(s.demo and J.Mine().kills[6] == 612, "the Expedition has a made-up journal")
-			-- every category in it (Josh 2026-09-27)
-			local seen, missing = {}, {}
-			for _, m in pairs(s.enemies) do
-				seen[J.Category(m)] = true
-			end
-			for _, key in ipairs(J.KIND_ORDER) do
-				if not seen[key] then missing[#missing + 1] = key end
-			end
-			assert(#missing == 0, "the made-up journal has an enemy of every category, missing: " .. table.concat(missing, ", "))
-			local tiers = {}
-			for npc, n in pairs(J.Mine().kills) do tiers[J.Mastery(n, s.enemies[npc])] = true end
-			assert(tiers[0] and tiers[1] and tiers[2] and tiers[3] and tiers[4], "at every mastery")
-			assert(next(J.Mine().earned), "with commendations earned")
 			-- NOT THE PARTY (Josh 2026-10-18: "when I load the fake data, it auto
 			-- enables the group debug view for unit frames"): that is the Made-up
 			-- people row's alone
@@ -8206,61 +8123,14 @@ if ok then
 			D.World()
 			assert(BT.db.demo, "a loading screen keeps the made-up realm on screen")
 			-- nothing of it in your saved books
-			assert(BeebModDB.realms == realBooks and BeebModDB.ledger == realLedger
-				and BT.settings.expedition == realStore, "your books are the same tables")
+			assert(BeebModDB.realms == realBooks and BeebModDB.ledger == realLedger, "your books are the same tables")
 			for _, book in pairs(BeebModDB.realms) do
 				assert(not book.demo, "the made-up book is not among the saved ones")
 			end
-			-- REAL KILLS GO IN YOUR JOURNAL (2026-10-17, audit): a kill made
-			-- while the made-up journal is shown is written to yours, and none
-			-- of the made-up one goes with it
-			local em = BT.GetModule("expedition")
-			local wasOn = BT.Enabled("expedition")
-			if not wasOn then
-				BT.SetEnabled("expedition", true)
-			end
-			local realC = J.Saved(J.Mine)
-			local hadKills, hadRecent, hadLast, hadBest = 0, #realC.recent, realC.last, realC.bestRank
-			for _ in pairs(realC.kills) do hadKills = hadKills + 1 end
-			local hadPages, had6 = 0, realC.kills[6]
-			for _ in pairs(realStore.enemies) do hadPages = hadPages + 1 end
-			local hadEarned = {}
-			for id in pairs(realC.earned) do hadEarned[id] = true end
-			local toasts, notices, gain, gainToken = BT.settings.expeditionToasts, em.notices, em.gain, em.gainToken
-			local session = em.session and { kills = em.session.kills, new = em.session.new, last = em.session.last }
-			BT.settings.expeditionToasts = false
-			em.Kill({ npc = 259901, name = "Demo Witness", kind = "Beast", rank = "normal", level = 5,
-				zone = "Elwynn Forest", myLevel = 5, guid = "Creature-0-1-2-3-259901-Z" }, "dead")
-			local nowKills = 0
-			for _ in pairs(realC.kills) do nowKills = nowKills + 1 end
-			local nowPages = 0
-			for _ in pairs(realStore.enemies) do nowPages = nowPages + 1 end
-			assert(J.demo == s and J.Store() == s and realC.kills[259901] == 1 and realStore.enemies[259901]
-				and J.Mine().kills[259901] == nil and s.enemies[259901] == nil,
-				"a kill made while the made-up journal is shown goes in yours, and the made-up one stays on screen")
-			assert(nowKills == hadKills + 1 and nowPages == hadPages + 1 and realC.kills[6] == had6,
-				"and nothing of the made-up journal goes in yours with it")
 			demoSwitch(false)
 			assert(not D.IsOn() and BT.db == realDb and BT.DB.Stats(BT.db).total == realCount,
 				"off, your own census is back as it was")
-			assert(N.demo == nil and J.demo == nil and not J.Store().demo, "and your ledger and journal")
-			assert(J.Mine() == realC and J.Mine().kills[259901] == 1, "and the kill is in your journal once it is off")
-			realC.kills[259901], realC.first[259901], realStore.enemies[259901] = nil, nil, nil
-			for i = #realC.recent, hadRecent + 1, -1 do table.remove(realC.recent, i) end
-			for id in pairs(realC.earned) do
-				if not hadEarned[id] then
-					realC.earned[id] = nil
-					if realC.earnedBy then realC.earnedBy[id] = nil end
-				end
-			end
-			realC.last, realC.bestRank, J.kept = hadLast, hadBest, nil
-			if session then
-				em.session.kills, em.session.new, em.session.last = session.kills, session.new, session.last
-			end
-			BT.settings.expeditionToasts, em.notices, em.gain, em.gainToken = toasts, notices, gain, gainToken
-			if not wasOn then
-				BT.SetEnabled("expedition", false)
-			end
+			assert(N.demo == nil, "and your ledger")
 			-- a feature that cannot make its part up says so in chat, as /bt
 			-- demo did
 			D.Register("boom", { on = function() error("no data today", 0) end })
@@ -8440,6 +8310,32 @@ if ok then
 			assert(rejuv._points.TOPLEFT.rel == cell.health and rejuv._points.TOPLEFT.y == 0,
 				"along the top of the health")
 			assert(rejuv.unit == "party2", "and follow the cell's member")
+			-- OUT OF SIGHT AND BACK, the auras are read again (Josh 2026-12-31:
+			-- "These icons are wrong": a member's auras twice, and a tooltip of
+			-- another's)
+			do
+				local wasSeen, wasTimer, seen, reads, later = _G.UnitIsVisible, _G.C_Timer.After, true, 0, {}
+				local hadShow = set.host.Show
+				_G.UnitIsVisible = function(u) return u == "party2" and seen end
+				_G.C_Timer.After = function(secs, fn) later[#later + 1] = { secs, fn } end
+				set.host.Show = function(...) reads = reads + 1 return hadShow(...) end
+				set.seen = nil
+				assert(not F.Auras.Sight(cell, "party2") and not F.Auras.Sight(cell, "party2") and reads == 0,
+					"in sight and staying there: nothing read again")
+				seen = false
+				assert(F.Auras.Sight(cell, "party2") and reads == 1, "gone out of sight: read again")
+				assert(#later == 1 and later[1][1] == F.Auras.SIGHT_AGAIN, "and once more a second later")
+				later[1][2]()
+				assert(reads == 2 and not F.Auras.Sight(cell, "party2") and reads == 2, "and no more while they are away")
+				seen = true
+				assert(F.Auras.Sight(cell, "party2") and reads == 3, "back in sight: read again")
+				if Strict and Strict.Secret then
+					_G.UnitIsVisible = function() return Strict.Secret(false) end
+					assert(not F.Auras.Sight(cell, "party2") and reads == 3, "an answer the game keeps to itself is no answer")
+				end
+				set.host.Show, _G.UnitIsVisible, _G.C_Timer.After = nil, wasSeen, wasTimer
+				if set.host.Show ~= hadShow then set.host.Show = hadShow end
+			end
 			-- Over-time bars, on the Testing page, says where they got to,
 			-- without falling over, in words (2026-10-17, audit: "hot Renew ·
 			-- ids 139", "buttons redrawn")
@@ -9163,6 +9059,13 @@ if ok then
 				F.Paint(target, F.Fake(hurt))
 				assert(target.healMask._value == 200 and target.healMine._value == 300 and target.heals._value == 100,
 					"while you cast: the tooltip's number for yours, the client's for the rest")
+				-- YOURS IS GREEN (Josh 2026-12-31: "I couldnt differentiate my
+				-- predictive heals vs others")
+				local mineC, theirs, hp = target.healMine._barColor, target.heals._barColor, target.health._barColor
+				assert(mineC[1] == F.HEAL_MINE[1] and mineC[2] == F.HEAL_MINE[2] and mineC[4] > theirs[4],
+					"your heal in green")
+				assert(theirs[1] == hp[1] and theirs[2] == hp[2] and theirs[4] == F.HEAL_OTHERS,
+					"the others' in the health's own colour, faint")
 				F.myHeal = nil
 				F.Paint(target, F.Fake(hurt))
 				assert(target.healMine._value == 200, "with no tooltip number, yours as the client has it")
@@ -9233,6 +9136,13 @@ if ok then
 			local hadAuraUtil = _G.AuraUtil
 			_G.AuraUtil = nil
 			assert(A.MineFilters("HELPFUL") == nil, "no way to say not yours: no split")
+			-- the dispel mark: removable by you and removable at all, where the
+			-- client knows both words (Josh 2026-12-31)
+			assert(A.DispelFilter() == "HARMFUL|RAID", "a client that can't be asked: the one word")
+			_G.AuraUtil = { IsValidFilterString = function(f) return not f:find("DISPELLABLE", 1, true) end }
+			assert(A.DispelFilter() == "HARMFUL|RAID", "a client without the word: the one word")
+			_G.AuraUtil = { IsValidFilterString = function() return true end }
+			assert(A.DispelFilter() == "HARMFUL|RAID|DISPELLABLE", "and both where it has them")
 			_G.AuraUtil = { IsValidFilterString = function(f) return not f:find("!", 1, true) end }
 			assert(A.MineFilters("HELPFUL") == nil, "a client without the ! word: no split")
 			_G.AuraUtil = { IsValidFilterString = function() return true end }
@@ -10741,9 +10651,9 @@ if ok then
 			level.OnEnable = hadLevel
 			BT.SetEnabled("metrics", hadMetrics)
 			BT.SetFeature("dock", hadDock)
-			-- AND A RETIRED MODULE LEAVES NOTHING BEHIND. None is retired
-			-- today ("bags" went back into use on 2026-09-29, as the Bags
-			-- line's key), so a made-up one stands in.
+			-- AND A RETIRED MODULE LEAVES NOTHING BEHIND, a made-up one
+			-- standing in here ("bags" went back into use on 2026-09-29, as
+			-- the Bags line's key).
 			local hadOrder, hadRetired = BT.settings.order, BT.RETIRED
 			BT.RETIRED = { "gone" }
 			BT.settings.gone = { crop = 0.08 }
@@ -11137,6 +11047,22 @@ if ok then
 			assert(bs[1].icon._texture == 133644 and bs[1].icon:IsShown(),
 				"a bag the slot gives no picture for shows its item's: " .. tostring(bs[1].icon._texture))
 			assert(not bs[2].icon:IsShown(), "and an empty slot still shows none")
+			-- ONLY AN ITEM THAT IS ONE OF THESE BAGS DRAWS THE ROW AGAIN (Josh
+			-- 2027-01-01, lag with an item's tooltip up)
+			do
+				local hadTimer, hadSee = S.Refresh, win.IsVisible
+				local drawn = 0
+				S.Refresh = function() drawn = drawn + 1 end
+				assert(S.Holds(22976) and not S.Holds(13968) and S.Holds(nil), "the bag in the row, no other item, and an unnamed one")
+				local said = S.events:GetScript("OnEvent")
+				S.itemQueued = nil
+				said(S.events, "ITEM_DATA_LOAD_RESULT", 13968, true)
+				assert(drawn == 0 and not S.itemQueued, "the trinket pointed at does not")
+				said(S.events, "ITEM_DATA_LOAD_RESULT", 22976, true)
+				assert(drawn == 1 or S.itemQueued, "the bag does")
+				S.itemQueued = nil
+				S.Refresh, win.IsVisible = hadTimer, hadSee
+			end
 			-- the record says what each slot read (Josh 2026-11-04: "Small brown
 			-- pouch icon isnt showing on the bag bar now")
 			local said = table.concat(S.Dump(), "\n")
@@ -12022,8 +11948,7 @@ if ok then
 				end
 				Tip.Hide()
 			end
-			for _, key in ipairs({ "currency", "bags", "durability", "itemlevel", "performance", "speed", "clock", "xp",
-				"expedition" }) do
+			for _, key in ipairs({ "currency", "bags", "durability", "itemlevel", "performance", "speed", "clock", "xp" }) do
 				BT.SetEnabled(key, true)
 			end
 			local gold = BT.GetModule("currency")
@@ -12050,24 +11975,6 @@ if ok then
 			local xp = BT.GetModule("xp")
 			xp.Build()
 			opened("Experience", function() xp.Tip() end, "Experience")
-			local exp = BT.GetModule("expedition")
-			exp.Build()
-			opened("Expedition", function() exp.Tip() end, "Nesingwary's Expedition")
-			-- THE ENEMIES KILLED LAST (Josh 2026-10-17), each with the mastery
-			-- it is working towards, in place of the closest masteries
-			local J = BT.Expedition
-			local c = J.Mine()
-			local hadKills, hadRecent, hadEnemy = c.kills, c.recent, J.Store().enemies[4242]
-			c.kills, c.recent = { [4242] = 12 }, { "Creature-0-4618-1-12-4242-0000AB" }
-			J.Store().enemies[4242] = { name = "Plainstrider", kind = "Beast", rank = "normal" }
-			Tip.lastError = nil
-			exp.Tip()
-			assert(Tip.lastError == nil, "the Expedition's tooltip broke: " .. tostring(Tip.lastError))
-			assert(Tip.Says("LAST KILLED") and Tip.Says("Plainstrider · Silver") and Tip.Says("12 / 50")
-				and not Tip.Says("CLOSEST MASTERIES"),
-				"the Expedition's tooltip lists the enemies killed last: " .. table.concat(Tip.Texts(), " | "))
-			Tip.Hide()
-			c.kills, c.recent, J.Store().enemies[4242], J.kept = hadKills, hadRecent, hadEnemy, nil
 			local tracker = BT.GetModule("tracker")
 			opened("A quest", function()
 				tracker.QuestTip(BT.Dock.Frame(), { title = "The Defias Brotherhood", zone = "Westfall", level = 14,
@@ -12243,6 +12150,47 @@ if ok then
 			for _, k in ipairs(kept) do
 				_G[k] = keep[k]
 			end
+		end },
+		{ "what FojjiCore does too is left to it, and is BeebMod's without it", function()
+			-- (Josh 2027-01-01, asked whether to bring these back for players
+			-- without FojjiCore: "Yes")
+			local F = BT.Fojji
+			local had = { rawget(_G, "C_AddOns"), rawget(_G, "IsLoggedIn"), rawget(_G, "UnitName") }
+			local loaded, state, logged = {}, 0, false
+			_G.C_AddOns = {
+				IsAddOnLoaded = function(name) return loaded[name] == true end,
+				DoesAddOnExist = function(name) return name == "FojjiCore" end,
+				GetAddOnEnableState = function() return state end,
+			}
+			_G.IsLoggedIn = function() return logged end
+			_G.UnitName = function() return "Beeb" end
+			assert(not F.Has("FojjiCore"), "switched off for this character: not here")
+			state = 2
+			assert(F.Has("FojjiCore") and not F.Has("FojjiCore_SpellRanks"), "on, and not loaded yet: it is coming")
+			logged = true
+			assert(not F.Has("FojjiCore"), "in the world and never loaded, as an out-of-date addon is: not here")
+			loaded.FojjiCore = true
+			assert(F.Has("FojjiCore"), "loaded: here")
+			-- the spells on the level tooltip, by the folder that lists them
+			local xp = BT.GetModule("xp")
+			local wasSpells, asked = xp.Spells, 0
+			xp.Spells = function()
+				asked = asked + 1
+				return { train = { { name = "Blink", sub = "", level = 1, id = 1, rank = 0 } }, soon = {}, listed = 1, known = 0 }
+			end
+			xp.Build()
+			xp.Tip()
+			assert(BT.Tip.Says("SPELLS"), "that folder switched off: BeebMod lists them")
+			BT.Tip.Hide()
+			loaded.FojjiCore_SpellRanks, asked = true, 0
+			xp.Tip()
+			assert(BT.Tip.Says("Experience") and not BT.Tip.Says("SPELLS") and asked == 0, "on: no list, and nothing read for one")
+			assert(xp.Status():find("left to FojjiCore", 1, true) and xp.Status():find("Well Rested", 1, true),
+				"What loaded says so: " .. xp.Status())
+			BT.Tip.Hide()
+			xp.Spells = wasSpells
+			_G.C_AddOns, _G.IsLoggedIn, _G.UnitName = had[1], had[2], had[3]
+			assert(not F.Has("FojjiCore") or had[1], "no such call on the client: not here")
 		end },
 		{ "every dock tooltip's sections step in, at the list size", function()
 			-- (Josh 2026-10-05: "Lets use the same indent and font sizes as
@@ -13395,9 +13343,96 @@ if ok then
 			mod.DropSpecs()
 			_G.UnitClass = function() return "Paladin", "PALADIN" end
 			local walks, wasTalentsFn = 0, mod.Talents
-			mod.Talents = function() walks = walks + 1 return {}, 0 end
+			local counted = function() walks = walks + 1 return { x = true }, 1 end
+			mod.Talents = counted
 			mod.StackSpecs() mod.StackSpecs() mod.StackSpecs(true) mod.StackSpecs(true)
 			assert(walks == 2, "the talents are read once for each place, not at every asking: " .. walks)
+			-- NOT LOADED IS NOT "NONE" (Josh 2026-12-30: "my 3 seal bars arent
+			-- showing on personal resource display"): the game had no talents
+			-- to give yet at a /reload, and that answer was kept
+			do
+				local ct, tr, sp, gt, tm = _G.C_ClassTalents, _G.C_Traits, _G.C_Spell, _G.GetTime, _G.C_Timer
+				local at, ready, tries, later = 5000, false, 0, {}
+				_G.GetTime = function() return at end
+				_G.C_Timer = { After = function(delay, fn) later[#later + 1] = { delay, fn } end }
+				_G.C_ClassTalents = { GetActiveConfigID = function() tries = tries + 1 return ready and 7 or nil end }
+				_G.C_Traits = {
+					GetConfigInfo = function() return { treeIDs = { 1 } } end,
+					GetTreeNodes = function() return { 1, 2 } end,
+					GetNodeInfo = function(_, node) return { activeEntry = { entryID = node }, currentRank = 1 } end,
+					GetEntryInfo = function(_, entry) return { definitionID = entry } end,
+					GetDefinitionInfo = function(def) return { spellID = ({ 1310735, 20049 })[def] } end,
+				}
+				_G.C_Spell = { GetSpellName = function(id) return ({ [1310735] = "Unsealed Wrath", [20049] = "Vengeance" })[id] end }
+				mod.Talents = wasTalentsFn
+				mod.DropSpecs()
+				T.DropTalents()
+				assert(#mod.StackSpecs() == 0 and #mod.StackSpecs(true) == 0, "at login the game has none to give")
+				at, ready = at + 5, true
+				assert(#mod.StackSpecs() == 1 and #mod.StackSpecs(true) == 1, "asked again once it has them, with no talent moved")
+				local n = tries
+				mod.StackSpecs() mod.StackSpecs(true)
+				at = at + 60
+				mod.StackSpecs() mod.StackSpecs(true)
+				assert(tries == n, "and kept from then on")
+				-- with nobody asking: looked for after a loading screen, and
+				-- those who show things by talent are told once
+				local heard, gone = 0, false
+				T.OnTalents(function() if not gone then heard = heard + 1 end end)
+				ready, later = false, {}
+				local onEvent = T.talentWatch:GetScript("OnEvent")
+				onEvent(T.talentWatch, "PLAYER_ENTERING_WORLD")
+				local function step()
+					local t = table.remove(later, 1)
+					at = at + t[1]
+					t[2]()
+				end
+				assert(#later == 1 and later[1][1] == T.TALENT_LOOKS[1], "a look soon after")
+				step()
+				assert(heard == 0 and #later == 1, "still none: one more look waits")
+				ready = true
+				step()
+				assert(heard == 1 and #later == 0 and T.TalentsRead(), "there now: told, and no more looks")
+				ready, later = false, {}
+				onEvent(T.talentWatch, "PLAYER_ENTERING_WORLD")
+				local looks = 0
+				while #later > 0 and looks < 20 do step() looks = looks + 1 end
+				assert(looks == #T.TALENT_LOOKS and heard == 1, "a character with no talents: the looks end")
+				-- somebody else reads them whole between two looks: still told,
+				-- and once (review, 2027-01-01)
+				ready, later = false, {}
+				onEvent(T.talentWatch, "PLAYER_ENTERING_WORLD")
+				step()
+				ready, at = true, at + 1.5
+				T.Talents()
+				assert(T.TalentsRead() and heard == 1, "read by another, nobody told yet")
+				step()
+				assert(heard == 2 and #later == 0, "told at the next look, and no more looks: " .. heard)
+				-- a talent the game can't name yet is not the whole answer
+				ready = true
+				local names = _G.C_Spell
+				-- and the bars made without it are not kept
+				for _, missing in ipairs({ 1310735, 20049 }) do
+					_G.C_Spell = { GetSpellName = function(id) return id ~= missing and names.GetSpellName(id) or nil end }
+					T.DropTalents()
+					mod.DropSpecs()
+					assert(#mod.StackSpecs() + #mod.StackSpecs(true) == 1, "the one with a name")
+					_G.C_Spell, at = names, at + 2
+					assert(#mod.StackSpecs() == 1 and #mod.StackSpecs(true) == 1, "and the other once it has one")
+				end
+				_G.C_Spell = { GetSpellName = function(id) return id == 20049 and "Vengeance" or nil end }
+				T.DropTalents()
+				T.Talents()
+				assert(not T.TalentsRead(), "one without a name: asked again")
+				_G.C_Spell = names
+				at = at + 2
+				assert(T.Talents()["Unsealed Wrath"] and T.TalentsRead(), "until it has one")
+				gone = true
+				mod.Talents = counted
+				_G.C_ClassTalents, _G.C_Traits, _G.C_Spell, _G.GetTime, _G.C_Timer = ct, tr, sp, gt, tm
+				T.DropTalents()
+				mod.DropSpecs()
+			end
 			mod.DropSpecs()
 			mod.StackSpecs()
 			assert(walks == 3, "and again after a talent moves")
@@ -14345,15 +14380,13 @@ if ok then
 
 			T.Set("preset", "class")
 		end },
-		{ "an enemy's tooltip: tags, your kills of it and its health", function()
+		{ "an enemy's tooltip: tags and its health", function()
 			-- THE TOOLTIP CANVAS, "C, EVERYTHING AS TAGS" (Josh 2026-10-17: "let's
 			-- proceed with the important tag colors"): what it is and what state
-			-- it is in as tags, the Expedition's kills of it as a row, and its
+			-- it is in as tags, and its
 			-- health as a line along the bottom
 			local mod = BT.GetModule("tooltips")
 			BT.SetEnabled("tooltips", true)
-			BT.SetEnabled("expedition", true)
-			local J = BT.Expedition
 			local keep = {}
 			for _, k in ipairs({ "UnitIsPlayer", "UnitCreatureType", "UnitCreatureFamily", "UnitCanAttack",
 				"UnitIsDead", "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitName", "GetUnitName",
@@ -14371,10 +14404,6 @@ if ok then
 			_G.UnitHealthMax = function() return 100 end
 			_G.UnitName = function() return "Mountain Cougar" end
 			_G.GetUnitName = function() return "Mountain Cougar" end
-			local c, s = J.Mine(), J.Store()
-			local hadKills, hadEnemy = c.kills[3068], s.enemies[3068]
-			c.kills[3068] = 4
-			s.enemies[3068] = { name = "Mountain Cougar", rank = "normal", kind = "Beast" }
 
 			local tip = _G.CreateFrame("Frame")
 			local lines, rights = {}, {}
@@ -14416,33 +14445,6 @@ if ok then
 			mod.Compose(tip, "target")
 			assert(tagsSaid() == "BEAST/plain CAT/plain SKINNABLE/skin",
 				"its type and family in grey, Skinnable in the colour of something to do: " .. tagsSaid())
-			local row = rowWith("4 kills")
-			assert(row and lines[row]:find("512:32:32:64", 1, true),
-				"your kills of it, under the Expedition's paw: " .. table.concat(lines, " | "))
-			assert(rights[row] == "Bronze 4/10", "and how far to its next mastery: " .. tostring(rights[row]))
-			-- QUIETER THAN THE QUESTS (Josh 2026-11-05: "The mastery is secondary
-			-- content"): its words and its metal both darker than a quest's ink
-			local ink, quest = inks[row], BT.UnitTip.INK
-			assert(ink[1] < quest[1] and ink[2] < quest[2] and ink[3] < quest[3]
-				and ink[4] < quest[1] and ink[5] < quest[2] and ink[6] < quest[3],
-				"the kills row is quieter than a quest's: " .. table.concat(ink, ","))
-			-- AND SET APART ("put some margin or a divider above it"): with no
-			-- quest rows above it, no rule; under a quest row, a blank line
-			-- with a faint rule across it
-			assert(not (tip.beebsKillsRule and tip.beebsKillsRule:IsShown()),
-				"with no quest above it, the gap under the tags is enough")
-			local hadRows = mod.QuestRows
-			mod.QuestRows = function(t) t:AddLine("Mountain Cougar Hide 2/5") end
-			lines = { "Mountain Cougar", "Level 3", "Cat", "Skinnable" }
-			mod.Compose(tip, "target")
-			mod.QuestRows = hadRows
-			row = rowWith("4 kills")
-			assert(row and lines[row - 1] == " " and lines[row - 2] == "Mountain Cougar Hide 2/5",
-				"under a quest row, a blank line first: " .. table.concat(lines, " | "))
-			assert(tip.beebsKillsRule and tip.beebsKillsRule:IsShown(), "with a rule across it")
-			lines = { "Mountain Cougar", "Level 3", "Cat", "Skinnable" }
-			mod.Compose(tip, "target")
-			assert(not tip.beebsKillsRule:IsShown(), "and the next tooltip with no quest has none")
 			local bar = mod.HealthFrame()
 			assert(bar and bar:IsShown() and bar._value == 40 and bar._max == 100,
 				"its health as a line along the bottom")
@@ -14469,8 +14471,6 @@ if ok then
 			assert(mod.HealthFrame()._height == mod.HEALTH_H, "two pixels on the bottom edge, in the look before")
 			mod.TILES_LOOK = true
 			mod.Compose(tip, "target")
-			-- (less the kills row's tuck: it is the last line, and sits nearer
-			-- the bottom - Josh 2026-11-05)
 			assert(mod.Skins()[tip] == nil
 				or mod.Skins()[tip].extraBottom == mod.UNIT.STRIP_H + 2 + mod.TAG_DROP,
 				"with room for the strip under the last line, and for the tags' drop: "
@@ -14485,22 +14485,14 @@ if ok then
 			assert(not bar:IsShown(), "no health line on the dead")
 			_G.UnitIsDead = function() return false end
 
-			-- one never killed, and none at all with the Expedition off
-			c.kills[3068] = nil
-			lines = { "Mountain Cougar", "Level 3" }
-			mod.Compose(tip, "target")
-			assert(rowWith("No kills yet"), "one you have not killed says so: " .. table.concat(lines, " | "))
-			BT.SetEnabled("expedition", false)
-			lines = { "Mountain Cougar", "Level 3" }
-			mod.Compose(tip, "target")
-			assert(not rowWith("kills"), "with the Expedition off, no row of it: " .. table.concat(lines, " | "))
-			BT.SetEnabled("expedition", true)
+			-- (the kills row went with the Expedition, 2026-12-31)
+			assert(not rowWith("kills"), "no word of kills: " .. table.concat(lines, " | "))
 
-			-- a player: no kills, no health line
+			-- a player: no health line
 			_G.UnitIsPlayer = function() return true end
 			lines = { "Mountain Cougar", "Level 3" }
 			mod.Compose(tip, "target")
-			assert(not rowWith("kills") and not bar:IsShown(), "a player has neither")
+			assert(not bar:IsShown(), "a player has none")
 
 			-- TWO OR THREE TAGS, NOT FIVE (Josh 2026-10-17: "I think we are
 			-- tagging too much stuff now", of Lieutenant Rotimer): the type and
@@ -14542,7 +14534,6 @@ if ok then
 			assert(lines[job] == mod.GUILD:format("<Stormpike Guard Recruitment Officer>"),
 				"the job in the guild's green: " .. lines[job])
 
-			c.kills[3068], s.enemies[3068] = hadKills, hadEnemy
 			for k, v in pairs(keep) do
 				_G[k] = v
 			end
@@ -14815,6 +14806,40 @@ if ok then
 			assert(mod.WrapOthers(tip) == 0, "once")
 			mod.ownEnd[tip] = nil
 			mod.TILES_LOOK = keepLook
+		end },
+		{ "one item level on a player: FojjiCore's is taken off its gear score line", function()
+			-- (Josh 2026-12-30: "FojiCore adds ilvl to tooltips")
+			local mod = BT.GetModule("tooltips")
+			BT.SetEnabled("tooltips", true)
+			local dot = "|cff777777  \194\183  |r"
+			local score = "Gear score |cffffb000679|r"
+			assert(mod.WithoutItemLevel(score .. dot .. "item level 56") == score, "the score stays, in its colour")
+			assert(mod.WithoutItemLevel("Gear score 679 \194\183 item level 56") == "Gear score 679", "a plain dot too")
+			for _, other in ipairs({ score, "Item Level 56", "Needs item level 50", "Upgrade to item level 60 now", "" }) do
+				assert(mod.WithoutItemLevel(other) == nil, "left as it is: " .. other)
+			end
+			assert(mod.WithoutItemLevel(nil) == nil, "no words")
+			local tip = _G.CreateFrame("Frame")
+			local lines = { "Aeki Xx", score .. dot .. "item level 55", score .. dot .. "item level 56" }
+			tip.GetName = function() return "OneIlvlTip" end
+			tip.NumLines = function() return #lines end
+			local shown = 0
+			tip.Show = function() shown = shown + 1 end
+			for i = 1, 3 do
+				local fs = _G.CreateFrame("FontString")
+				fs:SetText(lines[i])
+				_G["OneIlvlTipTextLeft" .. i] = fs
+			end
+			mod.ownEnd[tip] = 2
+			assert(mod.OneItemLevel(tip) == 0, "BeebMod has no item level for them: FojjiCore's stays")
+			mod.gearOn[tip] = true
+			assert(mod.OneItemLevel(tip) == 1 and shown == 1 and _G.OneIlvlTipTextLeft3:GetText() == score,
+				"taken off, and the tooltip measured again")
+			assert(_G.OneIlvlTipTextLeft2:GetText() == lines[2], "a line of BeebMod's own is not touched")
+			assert(mod.OneItemLevel(tip) == 0 and shown == 1, "once")
+			_G.OneIlvlTipTextLeft3:SetText(lines[3])
+			assert(mod.OneItemLevel(tip) == 1, "and again when FojjiCore writes it again")
+			mod.ownEnd[tip], mod.gearOn[tip] = nil, nil
 		end },
 		{ "at the minimap, the game's tooltip is hidden while Questie's path tooltip is up", function()
 			-- (Josh 2026-12-08: "conflicting tooltips for quests when questie is enabled")
@@ -15218,6 +15243,37 @@ if ok then
 				mod.ComposeItem(tipB, reaper())
 				local allB = table.concat(tb.lines, " | ")
 				assert(tb.lines[1] == "Arcanite Reaper" and tb.lines[2] == "Axe · Two-Hand", "the name, then what it is: " .. allB)
+				-- each of its lines is given its font once (the same day)
+				do
+					local put, times, most = BT.Fonts.Put, {}, 0
+					BT.Fonts.Put = function(fs, ...)
+						times[fs] = (times[fs] or 0) + 1
+						return put(fs, ...)
+					end
+					mod.ComposeItem(tipB, reaper())
+					BT.Fonts.Put = put
+					local seen = 0
+					for i = 1, #tb.lines do
+						for _, side in ipairs({ "TextLeft", "TextRight" }) do
+							local n = times[BT.UnitTip.LineOf(tipB, i, side)] or 0
+							seen, most = seen + n, math.max(most, n)
+						end
+					end
+					assert(seen >= 5 and most == 1, "each line's font is set once: " .. seen .. " in all, at most " .. most)
+				end
+				do
+					local shows, show = 0, tipB.Show
+					tipB.Show = function(...) shows = shows + 1 return show(...) end
+					mod.ComposeItem(tipB, reaper())
+					tipB.Show = show
+					assert(shows == 1 and table.concat(tb.lines, " | ") == allB, "a card is sized once, and reads the same: " .. shows)
+				end
+				-- the same words in the same face are measured once (Josh 2027-01-01)
+				do
+					local wide = BT.UnitTip.Measure("Words kept", 12, "name")
+					assert(BT.UnitTip.Measure("Words kept", 12, "name") == wide, "the same words, the same width")
+					assert(BT.UnitTip.Measure("Words kept a good deal longer", 12, "name") > wide, "and other words get their own")
+				end
 				local bb = mod.ItemBits(tipB)
 				assert(bb.band and bb.band._shown ~= false and bb.band._color[1] == 0.64, "a band in the item's quality colour")
 				local said = {}
@@ -16072,26 +16128,6 @@ if ok then
 			assert(said() == "1.7 DPS | 1.20 PER MANA | |cffe8edeb30|r damage over 18 sec · |cffe8edeb25|r mana · instant"
 				and not table.concat(t.lines, " | "):find("word of darkness", 1, true), "30 over 18 sec: " .. said())
 
-			-- an enemy's ability, from the Expedition's enemy page: its DPS by
-			-- its cooldown ("yes, use the cooldown for enemy abilities").
-			-- Stitches's Aura of Rot, 38 every 3 sec, is 12.7, not 25.3; a
-			-- Fireball's 64.5 every 8 sec is 8.1, not 25.8
-			local hadOwner = tip.GetOwner
-			tip.GetOwner = function() return { beebEnemyAbility = true } end
-			mod.ComposeSpell(tip, { id = 3106, lines = {
-				{ type = LT.SpellName, leftText = "Aura of Rot", leftColor = white, lineIndex = 1 },
-				{ type = LT.None, leftText = "Melee Range", lineIndex = 2 },
-				{ type = LT.None, leftText = "Instant", rightText = "3 sec cooldown", lineIndex = 3 },
-				{ type = LT.SpellDescription, leftText = "Inflicts 36 to 40 Nature damage to nearby enemies.",
-					leftColor = gold, wrapText = true, lineIndex = 4 },
-			} }, "spell")
-			assert(figs():find("^12%.7 DPS"), "38 every 3 sec: " .. said())
-			mod.ComposeSpell(tip, fireball, "spell")
-			assert(figs() == "8.1 DPS | 2.15 PER MANA", "64.5 every 8 sec: " .. figs())
-			tip.GetOwner = hadOwner
-			mod.ComposeSpell(tip, fireball, "spell")
-			assert(figs() == "25.8 DPS | 2.15 PER MANA", "yours, as fast as you can cast it: " .. figs())
-
 			-- A TALENT'S NAME (Josh 2026-11-10: "Seem to be missing skill names
 			-- on some talent tooltips", Seal of Command named "60 Mana"). The
 			-- talent window writes the name and rank, then adds the spell's
@@ -16865,14 +16901,41 @@ if ok then
 			assert(plains == 1 and spine._shown == false, "the client's clear still strips it back")
 			mod.DressPlain = dressPlain
 			-- one edge painted for a plain pass, not two
-			local paints, paint = 0, BT.Pill.PaintSurface
-			BT.Pill.PaintSurface = function(...)
+			local paints, paint = 0, BT.Pill.PaintSurfaceOnce
+			BT.Pill.PaintSurfaceOnce = function(...)
 				paints = paints + 1
 				return paint(...)
 			end
 			mod.DressPlain(tip)
-			BT.Pill.PaintSurface = paint
+			BT.Pill.PaintSurfaceOnce = paint
 			assert(paints == 1, "the plain pass paints the edge once: " .. paints)
+			-- AND NOT AGAIN WHILE NOTHING CHANGED (Josh 2027-01-01, lag with a
+			-- comparison up): a colour, the scale, the corners and the edge do
+			do
+				local f = _G.CreateFrame("Frame", nil, _G.UIParent)
+				local s = BT.Pill.Surface(f, "BACKGROUND", 0)
+				local fill, rim = { 0.1, 0.2, 0.3, 0.9 }, { 1, 1, 1, 1 }
+				local once = BT.Pill.PaintSurfaceOnce
+				assert(once(s, f, fill, rim, 1) and not once(s, f, fill, rim, 1), "the same surface is painted once")
+				BT.Pill.ShowSurface(s, false)
+				BT.Pill.ShowSurface(s, true)
+				assert(not once(s, f, fill, rim, 1), "putting it away and back needs no painting")
+				fill[2] = 0.5
+				assert(once(s, f, fill, rim, 1), "another colour does")
+				assert(once(s, f, fill, rim, 4), "and another edge")
+				local hadRadius = BT.Theme.Radius
+				local other = hadRadius() + 3
+				BT.Theme.Radius = function() return other end
+				local ok, painted = pcall(once, s, f, fill, rim, 4)
+				BT.Theme.Radius = hadRadius
+				assert(ok and painted, "and rounder corners: " .. tostring(painted))
+				local hadPx = BT.Pill.Px
+				once(s, f, fill, rim, 4)
+				BT.Pill.Px = function(_, n) return n and n * 1.25 end
+				ok, painted = pcall(once, s, f, fill, rim, 4)
+				BT.Pill.Px = hadPx
+				assert(ok and painted, "and another scale: " .. tostring(painted))
+			end
 			-- and the unit tooltip's put-away waits for the tooltip to go
 			local worn = mod.Skins()[_G.GameTooltip]
 			assert(worn, "GameTooltip is dressed")
@@ -16991,6 +17054,56 @@ if ok then
 			} })
 			assert(made.maker == "Lorelei" and #made.effects == 0, "a green maker line is who made it, not an enchant")
 			_G.Enum.TooltipDataLineType = keep
+
+			-- SIZES HELD FOR A CARD: the last one said for a line stands, they
+			-- are set together, and a clear forgets them (Josh 2027-01-01, lag)
+			do
+				local held = { GetName = function() return "AuditHeldTip" end }
+				local line = _G.CreateFrame("FontString")
+				line:SetFont("Fonts/ARIALN.TTF", 12, "")
+				_G.AuditHeldTipTextLeft2 = line
+				local function size() return (select(2, line:GetFont())) end
+				T.HoldSizes(held)
+				T.SizeLine(held, 2, 30, nil, "text")
+				T.SizeLine(held, 2, 20, nil, "text")
+				assert(size() == 12, "nothing set while they are held: " .. tostring(size()))
+				T.PutSizes(held)
+				assert(size() == BT.Fonts.Size(20), "the last size said: " .. tostring(size()))
+				T.SizeLine(held, 2, 25, nil, "text")
+				assert(size() == BT.Fonts.Size(25), "and not held after: " .. tostring(size()))
+				T.RestoreFonts(held)
+				assert(size() == 12, "put back: " .. tostring(size()))
+				T.HoldSizes(held)
+				T.SizeLine(held, 2, 30, nil, "text")
+				T.RestoreFonts(held)
+				T.PutSizes(held)
+				assert(size() == 12, "a clear forgets what was held: " .. tostring(size()))
+				-- only a line that was moved is hung in its place again
+				local hung, set = 0, line.SetPoint
+				line.SetPoint = function(...) hung = hung + 1 return set(...) end
+				T.SizeLine(held, 2, 20, nil, "text")
+				T.RestoreFonts(held)
+				assert(hung == 0, "a line only sized is not moved: " .. hung)
+				line.SetPoint = set
+				_G.AuditHeldTipTextLeft2 = nil
+			end
+
+			-- HOW LONG THE FRAMES TOOK, with BeebMod's work and without
+			do
+				local C = BT.Cpu
+				local had = { C.frames, C.workAt, C.workMs, C.pastAt, C.pastMs }
+				C.frames = { busy = { n = 0, ms = 0, ours = 0, top = 0 }, rest = { n = 0, ms = 0, ours = 0, top = 0 } }
+				C.workAt, C.workMs, C.pastAt, C.pastMs = 10.02, 0.5, 10, 6
+				assert(C.Frame(10, 10.02) and not C.Frame(10.02, 10.03), "which of them was busy")
+				C.Shares({ BeebMod = 0.1, Questie = 9 }, { BeebMod = 6, Questie = 2 })
+				C.Shares({ BeebMod = 4, Questie = 1 }, { BeebMod = 0.1 })
+				local said = table.concat(C.FrameLines(), " | ")
+				C.frames, C.workAt, C.workMs, C.pastAt, C.pastMs = had[1], had[2], had[3], had[4], had[5]
+				assert(said == "Other frames · 1 · 10.0 ms each, 0.5 of it BeebMod · longest 10.0 | "
+					.. "Frames with 2 ms or more of BeebMod · 1 · 20.0 ms each, 6.0 of it BeebMod · longest 20.0"
+					.. " | In those, by the game's count · 6.50 ms all addons |   5.00 ms  BeebMod |   1.50 ms  Questie",
+					"the busy frames apart from the rest: " .. said)
+			end
 
 			-- A LINE PUT BACK FOLLOWS ITS FONT OBJECT AGAIN, as it is now
 			local object = _G.CreateFont("AuditTipFont")
@@ -17325,27 +17438,37 @@ if ok then
 			BT.SortModules()
 			BT.Window.Reorder(dockPage)
 			BT.Dock.Relayout()
-			assert(pageKeys() == "minimap,buttons,xp,pet,pvp,teams,rep,expedition,ledgerline,metrics,tracker,micro",
+			assert(pageKeys() == "minimap,buttons,xp,pet,pvp,teams,rep,ledgerline,metrics,tracker,fojji,micro",
 				"no order is the default order: " .. pageKeys())
-			-- ANOTHER FEATURE'S ROW (Josh 2026-09-27): the Expedition's tab in the
-			-- Dock's block moves its line, and is gone while the Expedition is
+			-- a tab order saved before FojjiCore's panel was in the dock (Josh's)
+			do
+				BT.settings.order = { "minimap", "xp", "metrics", "tracker", "unitframes", "bars", "micro", "chat" }
+				BT.SortModules()
+				BT.Window.Reorder(dockPage)
+				assert(pageKeys():find("tracker,fojji,micro", 1, true), "with an older saved order, still between the two: " .. pageKeys())
+				BT.settings.order = nil
+				BT.SortModules()
+				BT.Window.Reorder(dockPage)
+			end
+			-- ANOTHER FEATURE'S ROW (Josh 2026-09-27): the Ledger's row in the
+			-- Dock's block moves its line, and is gone while its module is off
 			local W = BT.Window
-			BT.MoveModuleNextTo("expedition", "minimap")
+			BT.MoveModuleNextTo("ledgerline", "minimap")
 			W.Reorder(dockPage)
-			assert(pageKeys():find("^expedition,minimap"),
-				"dragged above the map, the Expedition's line goes above it: " .. pageKeys())
-			local expRow
+			assert(pageKeys():find("^ledgerline,minimap"),
+				"dragged above the map, the Ledger's line goes above it: " .. pageKeys())
+			local ledRow
 			for _, g in ipairs(dockPage.dockGroups) do
-				if g.key == "expedition" then
-					expRow = g.rows[1]
+				if g.key == "ledgerline" then
+					ledRow = g.rows[1]
 				end
 			end
-			BT.SetEnabled("expedition", false)
+			BT.SetEnabled("ledgerline", false)
 			W.SyncPage()
-			assert(expRow and not expRow:IsShown(), "switched off, its row leaves the Dock's list")
-			BT.SetEnabled("expedition", true)
+			assert(ledRow and not ledRow:IsShown(), "switched off, its row leaves the Dock's list")
+			BT.SetEnabled("ledgerline", true)
 			W.SyncPage()
-			assert(expRow:IsShown(), "and comes back with it")
+			assert(ledRow:IsShown(), "and comes back with it")
 			BT.settings.order = nil
 			BT.SortModules()
 			W.Rebuild()
@@ -17405,14 +17528,14 @@ if ok then
 					assert(at.rel ~= mod.eta and at.rel ~= mod.restedWord, "nothing hangs from the time or Rested")
 				end
 			end
-			for _, key in ipairs({ "xp", "rep", "pvp", "expedition", "ledgerline" }) do
+			for _, key in ipairs({ "xp", "rep", "pvp", "ledgerline" }) do
 				local m = BT.GetModule(key)
 				m.Build()
 				assert(m.eta._height and m.eta._height == m.text._height,
 					key .. ": the right side as tall as the left, so both sit on one line")
 			end
 			-- the others: slim lines, 22 tall, a bar 2 tall
-			for _, key in ipairs({ "rep", "pvp", "expedition", "ledgerline" }) do
+			for _, key in ipairs({ "rep", "pvp", "ledgerline" }) do
 				local f = BT.GetModule(key).Build()
 				assert(f.kind == "slim" and f.wantHeight == 22 and BT.GetModule(key).track._height == 2,
 					key .. " is a slim line under Level")
@@ -17878,7 +18001,7 @@ if ok then
 			-- 160 of 200 in all, the main hand at 20 of 50
 			worn = { [1] = { 50, 50 }, [5] = { 90, 100 }, [16] = { 20, 50 } }
 			mod.Update()
-			assert(section:IsShown(), "gear on, and the line is there")
+			assert(section:IsShown() and section.text._text == "80%" and not section.back:IsShown(), "gear on, and the cell is there, plain at 80%")
 			local d = mod.Read()
 			assert(d.pct == 80 and d.worst.name == "Main hand" and d.worst.pct == 40,
 				"all of it together, and the most worn piece: " .. tostring(d.pct))
@@ -17892,6 +18015,18 @@ if ok then
 			assert(mod.Cell(d).state == nil, "80% overall is plain: " .. tostring(mod.Cell(d).state))
 			worn[16] = { 0, 50 }
 			assert(mod.Cell().state == "alert", "but a broken piece still turns it red")
+			mod.Update()
+			assert(section.back:IsShown() and section.text._text == "1 broken",
+				"and the cell says so: " .. tostring(section.text._text))
+			worn[1], worn[5] = { 5, 50 }, { 10, 100 }
+			worn[16] = { 10, 50 }
+			mod.Update()
+			assert(section.text._text == "13%" and section.spec.state == "alert", "worn to 13%, the percentage in red: " .. section.text._text)
+			worn[1], worn[5], worn[16] = { 25, 50 }, { 50, 100 }, { 25, 50 }
+			mod.Update()
+			assert(section.spec.state == "warn" and section.back._color[2] > 0.7, "at half, amber")
+			worn = { [1] = { 50, 50 }, [5] = { 90, 100 }, [16] = { 0, 50 } }
+			mod.Update()
 			-- AND SAYS SO (Josh 2026-10-18, after trying thirds: "I didnt
 			-- realize my boots were red... 'Repair now' makes sense now")
 			mod.Tip()
@@ -18434,6 +18569,42 @@ if ok then
 			assert(BT.MapButtons.Claims(compartment), "and the map's own row leaves it alone")
 			assert(mod.Status():find("the addon compartment", 1, true), "What loaded names it: " .. mod.Status())
 
+			-- MADE LATE (Josh 2026-12-30, Core Loot Manager's button on the
+			-- map's edge: "Shouldnt it be on the addons row?"): LibDBIcon says
+			-- when it has made one, long after the last look
+			local clm
+			do
+				local hadStub, hadTimer = _G.LibStub, _G.C_Timer
+				local heard, registered, later = nil, 0, {}
+				local fire = mod.events:GetScript("OnEvent")
+				mod.listening = nil
+				_G.C_Timer = { After = function(delay, fn) later[#later + 1] = { delay, fn } end }
+				_G.LibStub = { GetLibrary = function() return nil end }
+				fire(mod.events, "ADDON_LOADED", "First")
+				assert(not mod.listening, "no library yet")
+				local lib = { objects = {}, RegisterCallback = function(who, event, fn)
+					assert(who == mod and event == "LibDBIcon_IconCreated", "listens for a button made")
+					heard, registered = fn, registered + 1
+				end }
+				_G.LibStub = { GetLibrary = function(_, major) return major == "LibDBIcon-1.0" and lib or nil end }
+				fire(mod.events, "ADDON_LOADED", "Second")
+				fire(mod.events, "PLAYER_ENTERING_WORLD")
+				assert(mod.listening and registered == 1, "once, when the library is there")
+				local delays = {}
+				for _, t in ipairs(later) do delays[t[1]] = true end
+				assert(delays[2] and delays[mod.LATE], "a look soon after the loading screen, and a late one")
+				for _, t in ipairs(later) do t[2]() end
+				later = {}
+				clm = button("LibDBIcon10_ClassicLootManager")
+				assert(clm._parent == map and #later == 0, "made late, and nothing looks by itself")
+				heard("LibDBIcon_IconCreated", clm, "ClassicLootManager")
+				assert(#later == 1, "one look, next frame")
+				later[1][2]()
+				assert(clm._parent == section and #mod.list == 5, "and it is in the row")
+				_G.LibStub, _G.C_Timer = hadStub, hadTimer
+				mod.listening = nil
+			end
+
 			-- off: every button goes back where it was, ring and all
 			BT.SetEnabled("buttons", false)
 			assert(a._parent == map and (a._scale or 1) == 1 and a.ring._alpha == 1,
@@ -18445,7 +18616,7 @@ if ok then
 			-- finds nothing and stays out of the dock tests that follow
 			for i = #map._children, 1, -1 do
 				local c = map._children[i]
-				if c == a or c == b or c == own or c == handMade then
+				if c == a or c == b or c == own or c == handMade or c == clm then
 					table.remove(map._children, i)
 				end
 			end
@@ -18461,13 +18632,14 @@ if ok then
 				onEvent(mod.events, "ADDON_LOADED")
 			end
 			onEvent(mod.events, "PLAYER_ENTERING_WORLD")
-			assert(#later == 2 and later[1][1] == 0.5 and later[2][1] == 2,
-				"six addons loading, one layout waiting, and the login's own: " .. #later)
+			assert(#later == 3 and later[1][1] == 0.5 and later[2][1] == 2 and later[3][1] == mod.LATE,
+				"six addons loading, one layout waiting, and the login's two, soon and late: " .. #later)
 			later[1][2]()
 			onEvent(mod.events, "ADDON_LOADED")
-			assert(laid == 1 and #later == 3, "once it has run, the next addon asks again")
+			assert(laid == 1 and #later == 4, "once it has run, the next addon asks again")
 			later[2][2]()
 			later[3][2]()
+			later[4][2]()
 			_G.C_Timer.After, mod.Layout = wasAfter, wasLayout
 		end },
 		{ "enemy nameplates wear ours, and the game's comes back when the enemy goes", function()
@@ -18925,8 +19097,18 @@ if ok then
 					rawset(_G, "UnitIsUnit", function(a, b2) return a == "player" and b2 == "player" end)
 					rawset(_G, "InCombatLockdown", function() return fight end)
 					rawset(_G, "ClearInspectPlayer", function() cleared = cleared + 1 end)
-					pvp.asked, pvp.asking, pvp.askAt = {}, nil, nil
+					pvp.asked, pvp.asking, pvp.askAt, pvp.others, pvp.letting = {}, nil, nil, nil, nil
 					_G.InspectFrame = nil
+					local hadClock, waiting = rawget(_G, "C_Timer"), {}
+					rawset(_G, "C_Timer", { After = function(s, fn) waiting[#waiting + 1] = { at = now + s, fn = fn } end })
+					local function tick(secs)
+						now = now + secs
+						local due = waiting
+						waiting = {}
+						for _, w in ipairs(due) do
+							if w.at <= now then w.fn() else waiting[#waiting + 1] = w end
+						end
+					end
 					assert(not pvp.AskRank("player"), "you are not asked about")
 					fight = true
 					assert(not pvp.AskRank("target"), "nobody is, in a fight")
@@ -18973,7 +19155,15 @@ if ok then
 						local mine, spec = pvp.Ready("Player-1-0000BBBB")
 						assert(mine and spec.name == "Retribution" and table.concat(spec.spent, "/") == "5/8/25",
 							"the tree with the most points, and each tree's points in order")
-						assert(pvp.asking == nil and cleared == 1, "both answers in: the game told it may forget them")
+						assert(pvp.asking == nil and cleared == 0, "both answers in, and another addon may still be reading them")
+						-- another ask in the meantime, and the game is told later still
+						tick(3)
+						pvp.OthersAsked("target")
+						tick(2.1)
+						assert(cleared == 0, "not while another addon's ask is fresh")
+						tick(5.1)
+						assert(cleared == 1, "nobody has asked for a while: the game told it may forget them")
+						pvp.others = nil
 						assert(pvp.SpecFor("target").name == "Retribution", "kept for their tooltip")
 						do
 							local words = tips.GearLine("target")
@@ -19041,6 +19231,35 @@ if ok then
 					_G.InspectFrame = { unit = "target", IsShown = function() return true end }
 					assert(not pvp.AskRank("target"), "and nobody while the inspect window is open")
 					assert(pvp.asking == nil and pvp.askSaid.lost >= 1, "an answer that never came is counted lost")
+					-- ANOTHER ADDON ASKS TOO (FojjiCore's gear score, 2027-01-01)
+					do
+						_G.InspectFrame = nil
+						pvp.asked, pvp.asking, pvp.askAt = {}, nil, nil
+						local before = #sent
+						rawset(_G, "NotifyInspect", function(unit)
+							sent[#sent + 1] = unit
+							pvp.OthersAsked(unit)
+						end)
+						_G.NotifyInspect("target")
+						assert(pvp.Busy(), "somebody has just asked")
+						assert(not pvp.AskRank("nameplate2") and #sent == before + 1, "another player waits")
+						assert(pvp.AskRank("target") and #sent == before + 1 and pvp.asking.guid == "Player-1-0000BBBB",
+							"the same player: one ask, and its answer is BeebMod's too")
+						assert(pvp.Ready("Player-1-0000BBBB") and pvp.Answered(), "both answers are taken")
+						pvp.asked = {}
+						now = now + pvp.ASK_EVERY + 0.1
+						assert(pvp.AskRank("target") and #sent == before + 2 and pvp.others.at < now and pvp.asking,
+							"BeebMod's own ask is not taken for another addon's")
+						_G.NotifyInspect("nameplate2")
+						assert(pvp.asking == nil and pvp.asked["Player-1-0000BBBB"] == nil,
+							"asked over: the answer is somebody else's, and they are asked about again next time")
+						now = now + pvp.ASK_EVERY + 0.1
+						_G.NotifyInspect("target")
+						pvp.Ready("Player-1-0000BBBB")
+						assert(pvp.AskRank("target") and #sent == before + 5, "an answer already in can't be heard: asked again")
+						pvp.others, pvp.letting = nil, nil
+					end
+					rawset(_G, "C_Timer", hadClock)
 					rawset(_G, "NotifyInspect", had[1]) rawset(_G, "CanInspect", had[2]) rawset(_G, "GetTime", had[3])
 					rawset(_G, "UnitIsPlayer", had[4]) rawset(_G, "UnitIsUnit", had[5]) rawset(_G, "InCombatLockdown", had[6])
 					rawset(_G, "ClearInspectPlayer", had[7])
@@ -19204,9 +19423,73 @@ if ok then
 					theirs = 3
 					fire(mod.events, "GROUP_ROSTER_UPDATE")
 					assert(f.group:IsShown() and colour(mod.GROUP_COLOUR.raid), "elsewhere in the raid: the orange ring")
+					-- THE GAME SAYS WHICH ONE (2027-01-01, audit): the raid is not
+					-- walked for each plate
+					do
+						local asked, same = 0, _G.UnitIsUnit
+						_G.GetNumGroupMembers = function() return 40 end
+						_G.UnitInRaid = function(unit) return unit == "nameplate2" and 38 or unit == "player" and 40 or nil end
+						_G.UnitIsUnit = function(a, b2)
+							asked = asked + 1
+							return (a == "raid40" and b2 == "player") or (a == "raid38" and b2 == "nameplate2")
+						end
+						_G.GetRaidRosterInfo = function(i) return "x", 0, i == 38 and 8 or i == 40 and 8 or 1 end
+						assert(mod.GroupOf("nameplate2") == "group" and asked <= 3, "asked about two, not forty: " .. asked)
+						-- a place on the list that is somebody else's: looked for
+						_G.UnitInRaid = function() return 1 end
+						assert(mod.GroupOf("nameplate2") == "group", "and found where it really is")
+						_G.UnitIsUnit = same
+					end
 					_G.UnitInRaid = function() return nil end
 					fire(mod.events, "GROUP_ROSTER_UPDATE")
 					assert(not f.group:IsShown(), "out of the raid: no dot")
+					-- A CROWD A FEW NAMES AT A TIME (Josh 2027-01-01): the first of a
+					-- frame at once, the rest over the next, hidden until then
+					do
+						local hadTime, hadTimer, hadFriend = _G.GetTime, _G.C_Timer, _G.UnitIsFriend
+						local now, later, wrote = 50, {}, {}
+						_G.GetTime = function() return now end
+						_G.C_Timer = setmetatable({ After = function(_, fn) later[#later + 1] = fn end }, { __index = hadTimer })
+						_G.UnitIsFriend = function() return true end
+						_G.UnitIsUnit = function() return false end
+						local hadPaint = mod.PaintFriend
+						mod.PaintFriend = function(p, src) wrote[#wrote + 1] = p.bmUnit return hadPaint(p, src) end
+						local function frame()
+							now = now + 0.02
+							local run = later
+							later = {}
+							for _, fn in ipairs(run) do fn() end
+						end
+						local N, tokens = mod.NAMES_A_FRAME, {}
+						for i = 1, N * 2 + 3 do
+							tokens[i] = "nameplate" .. (20 + i)
+							plates[tokens[i]] = plates[tokens[i]] or plate()
+							fire(mod.events, "NAME_PLATE_UNIT_ADDED", tokens[i])
+						end
+						local last, gone = mod.friends[tokens[#tokens]], mod.friends[tokens[N + 1]]
+						assert(#wrote == N and not last:IsShown(), "the first few at once: " .. #wrote)
+						-- one that leaves before its turn is not written
+						fire(mod.events, "NAME_PLATE_UNIT_REMOVED", tokens[N + 1])
+						frame()
+						assert(#wrote == N * 2 and not gone:IsShown(), "as many again in the next frame: " .. #wrote)
+						frame()
+						assert(#wrote == N * 2 + 2 and last:IsShown() and #mod.owed == 0, "and then the rest: " .. #wrote)
+						frame()
+						assert(#later == 0, "and nothing left running")
+						-- your target does not wait
+						for i = 1, N do
+							fire(mod.events, "NAME_PLATE_UNIT_ADDED", tokens[i])
+						end
+						_G.UnitIsUnit = function(a, b2) return a == tokens[N + 1] and b2 == "target" end
+						fire(mod.events, "NAME_PLATE_UNIT_ADDED", tokens[N + 1])
+						assert(gone:IsShown(), "your target's name at once")
+						for _, t in ipairs(tokens) do
+							fire(mod.events, "NAME_PLATE_UNIT_REMOVED", t)
+							if t ~= "nameplate21" then plates[t] = nil end
+						end
+						mod.PaintFriend = hadPaint
+						_G.GetTime, _G.C_Timer, _G.UnitIsFriend = hadTime, hadTimer, hadFriend
+					end
 					for _, n in ipairs(stubbed) do _G[n] = keep[n] end
 					mod.PaintFriend(f, F.Source("nameplate2"))
 				end
@@ -19602,6 +19885,54 @@ if ok then
 					fire(mod.events, "PLAYER_REGEN_ENABLED")
 					assert(cvars[mod.MINION_CVAR] == "1", "but as soon as it ends")
 					mod.ShowMinions(false)
+					-- THE MARK ABOVE A PLAYER IN A DUNGEON (Josh 2026-12-29): the
+					-- game's names-only setting, on inside and put back outside
+					local only, hadInside, inside, kind = mod.ONLY_NAME_CVAR, _G.IsInInstance, true, "party"
+					_G.IsInInstance = function() return inside, inside and kind or "none" end
+					cvars[only] = "0"
+					fire(mod.events, "PLAYER_ENTERING_WORLD")
+					assert(cvars[only] == "0", "the health bars are left alone unless asked")
+					mod.SetOpt("namesInside", true)
+					fire(mod.events, "PLAYER_ENTERING_WORLD")
+					assert(cvars[only] == "1", "names only inside a dungeon")
+					-- a battleground is an instance too (review, 2027-01-01)
+					for _, k in ipairs({ "pvp", "arena", "raid" }) do
+						kind = k
+						mod.NamesInside()
+						assert(cvars[only] == (k == "raid" and "1" or "0"), "and a raid, not a battleground or an arena: " .. k)
+					end
+					fire(mod.events, "PLAYER_ENTERING_WORLD")
+					inside = false
+					fire(mod.events, "PLAYER_ENTERING_WORLD")
+					assert(cvars[only] == "0" and mod.NamesInside() and cvars[only] == "0", "and as you had it outside")
+					-- one who has it on keeps it on
+					cvars[only], inside = "1", true
+					mod.NamesInside()
+					inside = false
+					mod.NamesInside()
+					assert(cvars[only] == "1", "your own names-only setting is left on")
+					-- its switch, and a fight
+					cvars[only], inside = "0", true
+					local part
+					for _, p in ipairs(mod:Parts()) do
+						if p.field == "namesInside" then
+							part = p
+						end
+					end
+					_G.InCombatLockdown = function() return true end
+					assert(not mod.NamesInside() and cvars[only] == "0", "not in a fight")
+					_G.InCombatLockdown = hadLock
+					fire(mod.events, "PLAYER_REGEN_ENABLED")
+					assert(cvars[only] == "1", "but as soon as it ends")
+					part.set(false)
+					assert(cvars[only] == "0" and part.get() == false, "switched off, the health bars are back")
+					part.set(true)
+					assert(cvars[only] == "1" and part.get() == true, "and on again")
+					-- (left on by the build that had it on by default: put back)
+					mod.SetOpt("namesInside", nil)
+					mod.NamesInside()
+					assert(cvars[only] == "0", "not asked for any more: as you had it")
+					_G.IsInInstance = hadInside
 					-- FORTY AT MOST (Josh 2026-10-17: "Fonra Silverblade is missing
 					-- nameplates"): What loaded says how many of the forty are out
 					assert(mod.Status():find("of 40 plates in use", 1, true), "What loaded says how many: " .. mod.Status())
@@ -20634,24 +20965,45 @@ if ok then
 			assert(next(reagentCells()) == nil, "a warrior has no reagents, and no cells for them")
 
 			as("ROGUE")
+			space.had = {}
 			carried = { [5140] = 12, [5530] = 3 }
 			space.Update()
 			local cells = reagentCells()
 			assert(cells["5140"] and cells["5140"].spec.text == "12" and cells["5140"].spec.icon == 6140
-				and cells["5530"], "a rogue's powders, a cell each: its icon and count")
+				and not cells["5140"].spec.state, "a rogue's powders, a cell each: its icon and count, plain at 12")
+			assert(cells["5530"] and cells["5530"].spec.state == "warn", "and three are low")
 			assert(cells["5140"].order > space.Build().order, "after the bags")
+			carried = { [5140] = 12 }
+			space.Update()
+			cells = reagentCells()
+			assert(cells["5530"] and cells["5530"].spec.state == "alert" and cells["5530"].spec.text == "0", "none left is red, and still there")
 
 			as("MAGE")
-			carried = { [17020] = 20 }
-			local list = space.ReagentCells()
-			assert(#list == 1 and list[1].key == 17020,
-				"a mage without teleport runes is not shown a red nought for them")
+			carried = { [17020] = 20, [17031] = 1 }
+			local function by(id)
+				for _, c in ipairs(space.ReagentCells()) do
+					if c.key == id then return c end
+				end
+			end
+			assert(by(17020) and not by(17020).state and by(17031) and not by(17031).state, "20 powders and one rune are fine, and in view")
+			assert(by(17032) and by(17032).text == "0" and not by(17032).state and by(17032).tint, "a rune never carried is a grey nought")
+			carried = { [17020] = 10 }
+			assert(by(17020).state == "warn" and by(17031).state == "alert", "ten powders are low, and the rune used is red")
+
+			-- A PALADIN'S (Josh's own bags, 2026-12-31): one Symbol of Divinity
+			-- is what you carry
+			as("PALADIN")
+			carried = { [17033] = 1, [21177] = 48 }
+			assert(by(17033) and by(21177) and not by(17033).state and not by(21177).state, "1 Divinity and 48 Kings are fine")
+			carried = { [17033] = 1, [21177] = 9 }
+			assert(by(21177).state == "warn", "nine Kings are low")
 
 			as("WARLOCK")
 			carried = {}
 			list = space.ReagentCells()
-			assert(#list == 1 and list[1].key == 6265 and list[1].state == "alert",
+			assert(list[1].key == 6265 and list[1].state == "alert",
 				"a warlock's shards show even at nothing, in red")
+			assert(list[2] and list[2].key == 5565 and not list[2].state, "and a stone never carried, in grey")
 
 			-- ONLY FOR SPELLS YOU KNOW (Josh 2026-10-18): a druid at level 10
 			-- knows no Rebirth and no Gift of the Wild, so the hover lists none
@@ -20673,6 +21025,14 @@ if ok then
 			for _, id in ipairs(space.CLASS_REAGENTS.DRUID) do
 				assert(id ~= 22147, "and no seed this client does not have")
 			end
+			-- a lower rank's seed left in a bag is not running out
+			learnt[20739] = true
+			carried = { [17034] = 1, [17035] = 2 }
+			list = space.ReagentCells()
+			assert(list[1].key == 17034 and not list[1].state and list[2].key == 17035 and list[2].state == "warn",
+				"only the highest Rebirth's seed is low")
+			carried = { [17035] = 2 }
+			assert(space.ReagentCells()[1].key == 17035, "and a lower rank's you have none of is not listed")
 			_G.IsPlayerSpell = nil
 			assert(#space.Reagents() == 7, "a client that cannot say lists them all")
 			_G.IsPlayerSpell, _G.IsSpellKnown = hadPlayer, hadKnown
@@ -20683,6 +21043,9 @@ if ok then
 			list = space.ReagentCells()
 			assert(list[1] and list[1].key == "ammo" and list[1].text == "1400",
 				"a hunter's ammunition, from the ammo slot")
+			assert(not list[1].state, "plain at 1400")
+			_G.GetInventoryItemCount = function() return 200 end
+			assert(space.ReagentCells()[1].state == "warn", "and amber at 200")
 			-- an empty slot can be counted as 1 (2026-12-21, review)
 			_G.GetInventoryItemCount = function() return 1 end
 			_G.GetInventoryItemTexture = function() return nil end
@@ -20766,7 +21129,7 @@ if ok then
 				"on the cell's middle, the words a pixel low - as a one-reading cell's")
 			assert(drawn[2].icon._points.LEFT.x > iconAt.x and drawn[3].icon._points.LEFT.x > drawn[2].icon._points.LEFT.x,
 				"one after another")
-			assert(drawn[3].text._textColor and drawn[3].text._textColor[2] < 0.5, "the red figure is red")
+			assert(drawn[3].back:IsShown() and drawn[3].back._color[2] < 0.5 and not drawn[1].back:IsShown(), "the bad figure is on red")
 			local parts = chips.all.spec.parts
 			assert(not parts.fps.state and parts.world.state == "alert", "the three states kept for the hover")
 			assert(mod.FpsState(40) == "warn" and mod.MsState(150) == "warn" and mod.MsState(20) == nil,
@@ -20817,8 +21180,7 @@ if ok then
 			-- minutes, a line each, each figure and its mark in its line's colour
 			assert(segs[1].color == mod.COLORS.fps and segs[1].tint == mod.COLORS.fps
 				and drawn[1].text._textColor[2] == mod.COLORS.fps[2], "the frame rate in its line's colour")
-			assert(drawn[3].text._textColor[1] > 0.9 and drawn[3].text._textColor[2] < 0.5,
-				"and a bad figure red, over its colour")
+			assert(drawn[3].text._textColor[2] == 1, "and a bad figure white on its red, not in its colour")
 			for k in pairs(mod.history) do mod.history[k] = {} end
 			mod.sampledAt = nil
 			assert(mod.Sample(60, 40, 40, 100) and not mod.Sample(61, 41, 41, 101) and mod.Sample(62, 42, 42, 102),
@@ -20852,14 +21214,67 @@ if ok then
 			BT.SetEnabled("performance", false)
 			_G.GetFramerate = nil
 		end },
+		{ "the dock's numbers: all of them in the grid, and a colour behind one that needs you", function()
+			-- (Josh 2027-01-01: "I like highlighting when they are a concern,
+			-- but I don't think we should hide them at all")
+			local B = BT.Dock
+			local had = {}
+			for _, key in ipairs({ "metrics", "currency", "bags", "durability", "performance", "foodwater" }) do
+				BT.SetEnabled(key, true)
+			end
+			for _, c in ipairs(B.Chips()) do
+				had[c] = c.wanted
+				c.wanted = false
+			end
+			local bags = BT.GetModule("bags").Build()
+			local gear = BT.GetModule("durability").Build()
+			local perf = BT.GetModule("performance").Build().all
+			bags:Set({ icon = "x", text = "48|cff8a9894/78|r" })
+			gear:Set({ icon = "x", text = "93%" })
+			bags.wanted, gear.wanted, perf.wanted = true, true, true
+			B.Relayout()
+			local grid = bags:GetParent()
+			local tall = grid.wantHeight
+			assert(bags:IsShown() and gear:IsShown() and not bags.back:IsShown() and not gear.back:IsShown(),
+				"fine, and in view, with nothing behind them")
+			-- dark on amber, in one ink, and no wider than its words
+			bags:Set({ icon = "x", text = "76|cff8a9894/78|r", state = "warn" })
+			assert(bags.back:IsShown() and bags.text._text == "76/78" and bags.text._textColor[1] < 0.3, "amber behind it, the words dark")
+			assert(bags.back._width == math.ceil(bags.text:GetStringWidth()) + 5, "no wider than its words: " .. tostring(bags.back._width))
+			gear:Set({ icon = "x", text = "18%", state = "alert" })
+			assert(gear.back:IsShown() and gear.back._color[1] > gear.back._color[2] * 2 and gear.text._textColor[2] == 1, "white on red")
+			B.Relayout()
+			assert(grid.wantHeight == tall, "and nothing moves for it")
+			bags:Set({ icon = "x", text = "48/78" })
+			assert(not bags.back:IsShown() and bags.text._textColor[1] > 0.7, "and plain again")
+			-- one figure of a cell that holds three
+			local mod = BT.GetModule("performance")
+			perf:Set(mod.Line(60, 40, 310))
+			assert(perf.segs[3].back:IsShown() and not perf.segs[1].back:IsShown() and not perf.segs[2].back:IsShown()
+				and perf.segs[3].text._text == "310ms", "the slow one alone")
+			perf:Set(mod.Line(60, 40, 40))
+			assert(not perf.segs[3].back:IsShown(), "and not once it is fine")
+			-- a broken piece says so
+			local dura = BT.GetModule("durability")
+			local cell = dura.Cell({ pct = 90, worst = { cur = 0, max = 50 }, items = { { cur = 0, max = 50 }, { cur = 50, max = 50 } } })
+			assert(cell.text == "1 broken" and cell.state == "alert", "a broken piece, not 90%: " .. cell.text)
+			for _, c in ipairs(B.Chips()) do
+				c.painted = nil
+				c.wanted = had[c] or false
+			end
+			for _, key in ipairs({ "currency", "bags", "durability", "performance", "foodwater" }) do
+				BT.SetEnabled(key, false)
+			end
+			B.Relayout()
+		end },
 		{ "Shift-drag moves the dock from any of its lines", function()
 			-- (Josh 2026-10-05: "Seems I am unable to drag the dock now"): the
 			-- target row was where a drag got through to the dock, and it went
-			BT.SetEnabled("expedition", true)
-			local m = BT.GetModule("expedition")
+			BT.SetEnabled("ledgerline", true)
+			local m = BT.GetModule("ledgerline")
 			local line = m.Build()
-			assert(line:GetScript("OnDragStart") and line:GetScript("OnDragStop"), "the Expedition's line is a handle")
-			for _, key in ipairs({ "xp", "rep", "pvp", "ledgerline", "tracker" }) do
+			assert(line:GetScript("OnDragStart") and line:GetScript("OnDragStop"), "the Ledger's line is a handle")
+			for _, key in ipairs({ "xp", "rep", "pvp", "tracker" }) do
 				local mod = BT.GetModule(key)
 				local f = mod and (mod.Build and mod.Build() or mod.Frame and mod.Frame())
 				assert(f and f:GetScript("OnDragStart"), key .. " is a handle too")
@@ -20878,41 +21293,308 @@ if ok then
 			assert(BT.Dock.Frame().dragging and BT.Dock.JustMoved(), "Shift-drag moves it")
 			line:GetScript("OnDragStop")(line)
 			assert(BT.settings.dockPos, "and where it was dropped is saved")
-			if BT.ExpeditionWindow.IsShown() then BT.ExpeditionWindow.Toggle() end
+			local book = BT.CensusWindow
+			book.Build()
+			book.Frame():Hide()
 			line:GetScript("OnMouseUp")(line, "LeftButton")
-			assert(not BT.ExpeditionWindow.IsShown(), "the release after a drag is not a click")
+			assert(not book.Frame():IsShown(), "the release after a drag is not a click")
 			clock = clock + 1
 			assert(not BT.Dock.JustMoved(), "a moment later it is")
 			line:GetScript("OnMouseUp")(line, "LeftButton")
-			assert(BT.ExpeditionWindow.IsShown(), "and a click opens the journal")
-			BT.ExpeditionWindow.Toggle()
+			assert(book.Frame():IsShown(), "and a click opens the Ledger")
+			book.Frame():Hide()
 			_G.IsShiftKeyDown, _G.GetTime = wasShift, wasTime
 			BT.settings.dockPos = nil
 		end },
-		{ "the Testing page's report says why your target's death did not count", function()
-			-- (Josh 2026-10-18, the squirrel): Modules/Expedition/Kills.lua, K.Missed
-			local K = BT.ExpeditionKills
-			local was = K.misses
-			K.misses = { { guid = "Creature-0-1-2-3-721-Q", name = "Squirrel",
-				why = "no spell or swing of yours in the 3 seconds before", corpseTag = false } }
-			local status = BT.GetModule("expedition").Status()
-			assert(status:find("last target not counted: Squirrel, no spell or swing of yours in the 3 seconds before (corpse's tag yours)", 1, true),
-				"the report names the miss: " .. status)
-			K.misses = {}
-			assert(not BT.GetModule("expedition").Status():find("not counted", 1, true), "and says nothing of one when there is none")
-			K.misses = was
+		{ "FojjiCore's dungeon bar and timer stand in the dock, and go back when switched off", function()
+			-- (Josh 2026-12-31: "Possible to add the Fojji dungeon widget into
+			-- the beebmod sidebar?")
+			local F, B = BT.Fojji, BT.Dock
+			local wasHook, wasNS = _G.hooksecurefunc, rawget(_G, "FojjiCoreNS")
+			_G.hooksecurefunc = function(obj, name, fn)
+				local orig = obj[name]
+				obj[name] = function(...) local r = orig(...) fn(...) return r end
+			end
+			local ok, err = pcall(function()
+				BT.SetFeature("dock", true)
+				BT.SetEnabled("fojji", true)
+				-- without FojjiCore: no section and no row on the Dock's page
+				local section = F.Build()
+				assert(not section:IsShown() and not F.Present(), "without FojjiCore, nothing in the dock")
+				local function pageRow()
+					BT.Window.SetView("dock")
+					BT.Window.SyncPage()
+					for _, r in ipairs(BT.Window.Panel("dock").rows) do
+						if r.module == "fojji" then return r end
+					end
+				end
+				assert(pageRow() and not pageRow():IsShown(), "and no row for it")
+
+				-- FojjiCore as its files make it: the timer at login, the bar
+				-- the first time it is wanted
+				local made = { UI = {}, Pocket = {} }
+				_G.FojjiCoreNS = { SRUI = made.UI, DJ = { Pocket = made.Pocket } }
+				local dragged = {}
+				local function button(parent, key)
+					local b = _G.CreateFrame("Button", nil, parent)
+					b.IsObjectType = function(_, kind) return kind == "Button" end
+					b.RegisterForDrag = function(_, with) dragged[key] = with or "nothing" end
+					return b
+				end
+				local timer, bar
+				made.UI.Create = function()
+					timer = _G.CreateFrame("Frame", "FojjiSpeedrunFrame", _G.UIParent)
+					timer.IsClampedToScreen = function() return true end
+					timer.SetClampedToScreen = function(f, on) f._clampedTo = on end
+					timer:SetFrameStrata("MEDIUM")
+					timer.bg = timer:CreateTexture()
+					timer.bg:SetAlpha(0.8)
+					timer.edges = { timer:CreateTexture() }
+					timer.hit, timer.grip = button(timer, "timer"), button(timer, "grip")
+					timer:SetWidth(195)
+					timer:SetHeight(120)
+					timer:SetPoint("TOPLEFT", _G.UIParent, "BOTTOMLEFT", 700, 500)
+					timer:Hide()
+				end
+				made.Pocket.Apply = function()
+					if not bar then
+						bar = _G.CreateFrame("Frame", "FojjiCoreDungeonPocket", _G.UIParent)
+						bar.IsClampedToScreen = function() return true end
+						-- (what it hangs from, as the client says; the stub says its parent)
+						bar.GetPoint = function(f)
+							local p = f._point
+							return p.point, p.rel, p.relPoint, p.x, p.y
+						end
+						bar.SetClampedToScreen = function(f, on) f._clampedTo = on end
+						bar:SetFrameStrata("MEDIUM")
+						bar.fill = bar:CreateTexture()
+						bar.head = button(bar, "bar")
+						bar.head.rule, bar.head.ruleTop = {}, {}
+						bar.corner = button(bar, "corner")
+						bar.corner.tex = {}
+						bar:SetHeight(32)
+					end
+					bar:ClearAllPoints()
+					bar:SetPoint("BOTTOMLEFT", timer, "TOPLEFT", 0, 4)
+					bar:SetWidth(195)
+					bar:Show()
+				end
+				-- A TIMER REFUSES A HOOKED FUNCTION (Josh 2026-12-31, an error at
+				-- every reload): FojjiCore gives Pocket.Apply to C_Timer.After
+				local hookedFns, hookWas = {}, _G.hooksecurefunc
+				_G.hooksecurefunc = function(obj, name, fn)
+					hookWas(obj, name, fn)
+					if fn then hookedFns[obj[name]] = true end
+				end
+				F.events:GetScript("OnEvent")(F.events, "ADDON_LOADED", "FojjiCore")
+				_G.hooksecurefunc = hookWas
+				assert(next(hookedFns) and F.heard.bar and F.heard.timer, "both of its functions are heard")
+				assert(not hookedFns[made.Pocket.Apply] and not hookedFns[made.UI.Create],
+					"and neither is left as one a timer refuses")
+				assert(pageRow():IsShown(), "with FojjiCore, a row on the Dock's page")
+				_G.FojjiCoreNS.SRUI.Create()
+				assert(timer:GetParent() == section and not section:IsShown(), "the timer is taken in as it is made, hidden as it was")
+				_G.FojjiCoreNS.DJ.Pocket.Apply()
+				-- (the client says so when the dock gives the section its width)
+				section:GetScript("OnSizeChanged")(section, section:GetWidth())
+				local room = section:GetWidth() - 2 * F.INSET
+				assert(bar:GetParent() == section and section:IsShown() and bar:GetWidth() == room,
+					"the bar when it is wanted, as wide as the dock: " .. tostring(bar:GetWidth()))
+				assert(section.wantHeight == 32 + 2 * F.PAD, "and the section as tall as it: " .. tostring(section.wantHeight))
+				assert(bar._point.rel == section and bar._point.point == "TOPLEFT", "standing in the section")
+				-- a run starts: the timer under the bar, fitted by its scale
+				timer:Show()
+				local fit = room / 195
+				assert(math.abs(timer:GetScale() - fit) < 1e-6 and timer:GetWidth() == 195, "the timer is scaled to the dock's width")
+				assert(math.abs(timer._point.y * fit + F.PAD + 32 + F.GAP) < 1e-6, "under the bar: " .. tostring(timer._point.y))
+				assert(section.wantHeight == math.ceil(F.PAD * 2 + 32 + F.GAP + 120 * fit), "the section holds both")
+				-- FojjiCore's own update: it stays where it is, and a taller
+				-- one makes the dock taller
+				local tall = B.Frame()._height
+				timer:SetWidth(195)
+				timer:SetHeight(180)
+				timer:SetPoint("TOPLEFT", _G.UIParent, "BOTTOMLEFT", 650, 480)
+				assert(timer._point.rel == section and B.Frame()._height > tall, "FojjiCore's update leaves it in the dock, which grows with it")
+				-- the bar opened
+				bar:SetHeight(290)
+				assert(section.wantHeight == math.ceil(F.PAD * 2 + 290 + F.GAP + 180 * fit), "the bar opened: the dock makes room")
+				bar:SetHeight(32)
+				-- the dock's look and its drag, not theirs
+				assert(timer.bg:GetAlpha() == 0 and bar.fill:GetAlpha() == 0 and bar.corner:GetAlpha() == 0, "their backgrounds are put away")
+				assert(dragged.timer == "nothing" and dragged.bar == "nothing" and timer._clampedTo == false, "and neither drags out of the dock")
+				-- done: the section goes with them
+				timer:Hide()
+				bar:Hide()
+				assert(not section:IsShown() and section.wantHeight == 0, "both hidden: no section")
+				bar:Show()
+				timer:Show()
+				-- switched off: each where FojjiCore last wanted it
+				BT.SetEnabled("fojji", false)
+				assert(timer:GetParent() == _G.UIParent and bar:GetParent() == _G.UIParent and not section:IsShown(), "off: they are FojjiCore's again")
+				assert(timer:GetScale() == 1 and timer:GetWidth() == 195 and timer._point.x == 650 and timer._point.y == 480,
+					"the timer where FojjiCore last put it: " .. tostring(timer._point.x))
+				assert(bar:GetWidth() == 195 and bar._point.rel == timer and bar._point.y == 4, "the bar on top of the timer again")
+				assert(timer.bg:GetAlpha() == 0.8 and bar.fill:GetAlpha() == 1 and bar.corner:GetAlpha() == 1
+					and dragged.timer == "LeftButton" and dragged.bar == "LeftButton" and timer._clampedTo == true
+					and timer:GetFrameStrata() == "MEDIUM", "with their look and their drag")
+				timer:SetPoint("TOPLEFT", _G.UIParent, "BOTTOMLEFT", 10, 20)
+				assert(timer._point.rel == _G.UIParent and timer._point.x == 10, "and BeebMod leaves them be")
+				-- on again, and off with the whole Dock
+				BT.SetEnabled("fojji", true)
+				assert(timer:GetParent() == section and section:IsShown(), "on again: back in the dock")
+				BT.SetFeature("dock", false)
+				assert(timer:GetParent() == _G.UIParent and timer._point.x == 10, "the Dock off: FojjiCore's again")
+				BT.SetFeature("dock", true)
+				assert(timer:GetParent() == section, "and back with it")
+				BT.SetEnabled("fojji", false)
+			end)
+			_G.hooksecurefunc, _G.FojjiCoreNS = wasHook, wasNS
+			_G.FojjiSpeedrunFrame, _G.FojjiCoreDungeonPocket = nil, nil
+			F.bar, F.timer, F.hosted, F.heard = nil, nil, {}, {}
+			BT.SetFeature("dock", true)
+			BT.SetEnabled("fojji", true)
+			BT.Dock.Relayout()
+			assert(ok, tostring(err))
+		end },
+		{ "FojjiCore's Group XP window and guild queue stand in the dock too", function()
+			-- (Josh 2027-01-01: "Yes")
+			local F = BT.Fojji
+			local wasHook, wasNS = _G.hooksecurefunc, rawget(_G, "FojjiCoreNS")
+			_G.hooksecurefunc = function(obj, name, fn)
+				local orig = obj[name]
+				obj[name] = function(...) local r = orig(...) fn(...) return r end
+			end
+			local ok, err = pcall(function()
+				BT.SetFeature("dock", true)
+				BT.SetEnabled("fojji", true)
+				local section = F.Build()
+				local dragged = {}
+				local function head(parent, key)
+					local b = _G.CreateFrame("Frame", nil, parent)
+					b.RegisterForDrag = function(_, with) dragged[key] = with or "nothing" end
+					return b
+				end
+				local function window(name, parent, w, h)
+					local f = _G.CreateFrame("Frame", name, parent)
+					f.IsClampedToScreen = function() return true end
+					f.fill = f:CreateTexture()
+					f:SetSize(w, h)
+					return f
+				end
+				local group, queue
+				local Lev, BG = {}, { Queue = {} }
+				-- as its files make them: the Group XP window the first time it
+				-- is shown, with the gold and the campfires hung on it
+				function Lev.Show()
+					if not group then
+						group = window("FojjiCoreLevelAll", _G.UIParent, 240, 100)
+						group.title = head(group, "group"):CreateFontString()
+						group.title.GetParent = function() return group.head end
+						group.head = head(group, "group")
+						group.gph = window(nil, group, 240, 80)
+						group.gph.head = head(group.gph, "gold")
+						group.gph.rate = group.gph.head:CreateFontString()
+						group.gph.rate.GetParent = function() return group.gph.head end
+						group.pop = window(nil, group, 300, 60)
+						group.pop:SetPoint("TOPLEFT", group, "TOPRIGHT", 4, 0)
+						group.gph:Hide()
+						group.pop:Hide()
+						group:SetPoint("TOPLEFT", _G.UIParent, "TOPLEFT", 40, -260)
+					end
+					group:Show()
+				end
+				function BG.Place(which)
+					local f = which == "queue" and queue
+					if f then
+						f:SetScale(1)
+						f:ClearAllPoints()
+						f:SetPoint("TOP", _G.UIParent, "CENTER", -250, 333)
+					end
+				end
+				local function makeQueue()
+					queue = window("FojjiCoreBattlegroundQueue", _G.UIParent, 240, 66)
+					queue.head = head(queue, "queue")
+					queue.note = queue:CreateFontString()
+					queue:Show()
+					_G.FojjiCoreNS.BG.Place("queue")
+				end
+				assert(not F.Present(), "nothing of FojjiCore's yet")
+				_G.FojjiCoreNS = { DJ = { Levelling = Lev }, BG = BG }
+				assert(F.Present(), "and then there is")
+				F.events:GetScript("OnEvent")(F.events, "ADDON_LOADED", "FojjiCore_DungeonJournal")
+				_G.FojjiCoreNS.DJ.Levelling.Show()
+				section:GetScript("OnSizeChanged")(section, section:GetWidth())
+				local room = section:GetWidth() - 2 * F.INSET
+				local fit = room / 240
+				local function near(a, b) return math.abs(a - b) < 1e-6 end
+				assert(group:GetParent() == section and section:IsShown() and near(group:GetScale(), fit) and group:GetWidth() == 240,
+					"the Group XP window, scaled to the dock: " .. tostring(group:GetScale()))
+				assert(section.wantHeight == math.ceil(F.PAD * 2 + 100 * fit), "as tall as it: " .. tostring(section.wantHeight))
+				assert(group.fill:GetAlpha() == 0 and group.gph.fill:GetAlpha() == 0 and group.pop.fill:GetAlpha() == 0,
+					"its background and its two panels' put away")
+				assert(dragged.group == "nothing" and dragged.gold == "nothing", "and neither heading drags it out")
+				-- the gold under it, and the campfires under that, not off the
+				-- dock's side. FojjiCore sets the window's height last
+				group.gph:Show()
+				group.pop:Show()
+				group:SetHeight(100)
+				local p = group.pop._point
+				local small = 240 / 300
+				assert(p.point == "TOPLEFT" and p.rel == group and p.relPoint == "BOTTOMLEFT" and near(group.pop:GetScale(), small)
+					and near(p.y * small, -(4 + 80 + 4)), "the campfires under the gold: " .. tostring(p.y))
+				local all = (100 + 4 + 80 + 4 + 60 * small) * fit
+				assert(section.wantHeight == math.ceil(F.PAD * 2 + all), "and the dock makes room: " .. tostring(section.wantHeight))
+				group.gph:Hide()
+				group:SetHeight(100)
+				assert(near(group.pop._point.y * small, -4), "the gold folded away: the campfires move up")
+
+				-- queued: the guild queue under it
+				makeQueue()
+				assert(queue:GetParent() == section and queue._point.rel == section and near(queue:GetScale(), fit),
+					"the queue as it is made")
+				assert(queue.fill:GetAlpha() == 0 and queue.note:GetAlpha() ~= 0 and dragged.queue == "nothing",
+					"its background put away, and its words left")
+				local both = section.wantHeight
+				queue:SetSize(240, 106)
+				assert(section.wantHeight >= both + math.floor(40 * fit) , "a longer list: a taller dock")
+				-- a new window in place of the old one
+				local old = queue
+				old:Hide()
+				makeQueue()
+				assert(queue ~= old and queue:GetParent() == section and old:GetParent() == _G.UIParent and #F.hosted == 2,
+					"another made in its place: that one")
+				queue:Hide()
+				group:Hide()
+				assert(not section:IsShown() and section.wantHeight == 0, "both closed: no section")
+				group:Show()
+				queue:Show()
+				-- off: each where FojjiCore wants it, the campfires at its side
+				BT.SetEnabled("fojji", false)
+				assert(group:GetParent() == _G.UIParent and group:GetScale() == 1 and group._point.x == 40 and group._point.y == -260,
+					"the window where it was")
+				assert(group.pop:GetScale() == 1 and group.pop._point.relPoint == "TOPRIGHT" and group.pop._point.x == 4,
+					"and the campfires off its side again")
+				assert(queue:GetParent() == _G.UIParent and queue._point.y == 333 and dragged.group == "LeftButton"
+					and dragged.gold == "LeftButton" and dragged.queue == "LeftButton" and group.fill:GetAlpha() == 1,
+					"the queue too, with their look and their drag")
+			end)
+			_G.hooksecurefunc, _G.FojjiCoreNS = wasHook, wasNS
+			_G.FojjiCoreLevelAll, _G.FojjiCoreBattlegroundQueue = nil, nil
+			F.group, F.queue, F.hosted, F.heard = nil, nil, {}, {}
+			BT.SetEnabled("fojji", true)
+			BT.Dock.Relayout()
+			assert(ok, tostring(err))
 		end },
 		{ "with the Dock off, the journals' lines stay under the header", function()
 			-- (Josh 2026-10-18: "I disabled everything except the ledger and
 			-- expedition ... but ledger and expedition are not showing up")
-			BT.SetEnabled("expedition", true)
 			BT.SetEnabled("ledgerline", true)
-			local exp, led = BT.GetModule("expedition"), BT.GetModule("ledgerline")
-			local hadExp, hadLed, hadDock = BT.settings.expeditionLine, BT.settings.ledgerLine, BT.FeatureOn("dock")
-			BT.settings.expeditionLine, BT.settings.ledgerLine = true, true
+			local led = BT.GetModule("ledgerline")
+			local hadLed, hadDock = BT.settings.ledgerLine, BT.FeatureOn("dock")
+			BT.settings.ledgerLine = true
 			BT.SetFeature("dock", true)
 			BT.Dock.Relayout()
-			assert(exp.Build():IsShown() and led.Build():IsShown(), "both lines up with the Dock on")
+			assert(led.Build():IsShown(), "the line up with the Dock on")
 			-- the Dock's own lines that are up
 			local own = {}
 			for _, key in ipairs({ "xp", "rep", "pvp", "tracker", "minimap" }) do
@@ -20925,7 +21607,7 @@ if ok then
 			assert(#own > 0, "and some of the Dock's own")
 			BT.SetFeature("dock", false)
 			BT.Dock.Relayout()
-			assert(exp.frame:IsShown() and led.frame:IsShown(), "the journals' lines stay with the Dock off")
+			assert(led.frame:IsShown(), "the Ledger's line stays with the Dock off")
 			for _, f in ipairs(own) do
 				assert(not f:IsShown(), "and the Dock's own lines go")
 			end
@@ -20936,37 +21618,34 @@ if ok then
 			local panel = W.Panel("dock")
 			local bright, dim = 0, 0
 			for _, r in ipairs(panel and panel.rows or {}) do
-				if r.spec and (r.spec.field == "expeditionLine" or r.spec.field == "ledgerLine") then
+				if r.spec and r.spec.field == "ledgerLine" then
 					assert(r._alpha == nil or r._alpha == 1, "a journal's row stays bright: " .. tostring(r._alpha))
 					bright = bright + 1
 				elseif r._alpha and r._alpha < 1 then
 					dim = dim + 1
 				end
 			end
-			assert(bright == 2 and dim > 0, ("the journals' two rows bright, the Dock's dimmed (%d, %d)"):format(bright, dim))
+			assert(bright == 1 and dim > 0, ("the Ledger's row bright, the Dock's dimmed (%d, %d)"):format(bright, dim))
 			BT.Window.Hide()
 			BT.SetFeature("dock", hadDock)
-			BT.settings.expeditionLine, BT.settings.ledgerLine = hadExp, hadLed
+			BT.settings.ledgerLine = hadLed
 			BT.Dock.Relayout()
 		end },
 		{ "a journal's line switched off while the Dock is off stays off", function()
 			-- (2026-10-05, audit): the Dock put both lines away, the lines were
 			-- switched off on its page, and the Dock brought them back
-			BT.SetEnabled("expedition", true)
 			BT.SetEnabled("ledgerline", true)
-			local exp, led = BT.GetModule("expedition"), BT.GetModule("ledgerline")
-			local hadExp, hadLed, hadDock = BT.settings.expeditionLine, BT.settings.ledgerLine, BT.FeatureOn("dock")
+			local led = BT.GetModule("ledgerline")
+			local hadLed, hadDock = BT.settings.ledgerLine, BT.FeatureOn("dock")
 			BT.SetFeature("dock", true)
-			assert(exp.Build():IsShown() and led.Build():IsShown(), "both lines up with the Dock on")
+			assert(led.Build():IsShown(), "the line up with the Dock on")
 			BT.SetFeature("dock", false)
-			exp:DockRow().set(false)
 			led:DockRow().set(false)
 			BT.SetFeature("dock", true)
-			assert(not exp.frame:IsShown() and not led.frame:IsShown(), "and they stay off when the Dock comes back")
-			exp:DockRow().set(true)
+			assert(not led.frame:IsShown(), "and it stays off when the Dock comes back")
 			led:DockRow().set(true)
-			assert(exp.frame:IsShown() and led.frame:IsShown(), "until their own switches bring them back")
-			BT.settings.expeditionLine, BT.settings.ledgerLine = hadExp, hadLed
+			assert(led.frame:IsShown(), "until its own switch brings it back")
+			BT.settings.ledgerLine = hadLed
 			BT.SetFeature("dock", hadDock)
 		end },
 		{ "switching the Ledger off closes its window", function()
@@ -22186,7 +22865,21 @@ if ok then
 				assert(not chips.water.wanted, "a warrior with no water has no water cell")
 				class = "MAGE"
 				mod.Update()
-				assert(chips.water.wanted and chips.water.spec.text == "0" and chips.water.spec.state == nil, "a mage with none sees 0, and not in amber")
+				assert(chips.water.wanted and chips.water.spec.text == "0" and chips.water.spec.state == "warn", "a mage who drank the last of it sees an amber 0")
+				mod.had = {}
+				mod.Update()
+				assert(chips.water.spec.text == "0" and chips.water.spec.state == nil, "one who never had any sees it plain")
+				-- LOW (Josh 2026-12-31): five or fewer, all kinds together
+				bags[0][6] = { 159, 5 }
+				mod.Update()
+				assert(chips.water.spec.state == "warn", "five waters are low")
+				bags[0][6] = { 159, 6 }
+				mod.Update()
+				assert(chips.water.spec.state == nil, "six are not")
+				assert(#mod.last.food.list == 2 and mod.last.food.best.count == 5 and chips.food.spec.state == nil,
+					"and five of the best food with jerky besides is not low")
+				bags[0][6] = { 6948, 1 }
+				mod.Update()
 				assert(mod.Status():find("food Alterac Swiss x5", 1, true), "What loaded says it: " .. mod.Status())
 				-- A BUTTON LEFT BY A FIGHT (the review, 2026-12-01): laid, a
 				-- fight starts, the pointer leaves, the fight ends
@@ -22313,7 +23006,9 @@ if ok then
 			local perf, dur = BT.GetModule("performance"), BT.GetModule("durability")
 			BT.SetEnabled("metrics", true)
 			BT.SetEnabled("performance", true)
-			assert(BT.Enabled("performance") and perf.Build().all.wanted, "a part is on while Metrics is")
+			assert(BT.Enabled("performance"), "a part is on while Metrics is")
+			local figures = perf.Build().all
+			assert(figures.wanted, "and its cell is wanted")
 			assert(BT.settings.modules.metrics == true,
 				"switching on is written down, not left blank for an old copy to fill")
 
@@ -22321,14 +23016,14 @@ if ok then
 			assert(not BT.Enabled("performance") and BT.Switched("performance"),
 				"Metrics off puts its parts away, and remembers each one's own switch")
 			BT.Dock.Relayout()
-			assert(not perf.Build().all:IsShown(), "and the cells go")
+			assert(not figures:IsShown(), "and the cells go")
 			BT.SetEnabled("metrics", true)
 			BT.Dock.Relayout()
-			assert(BT.Enabled("performance") and perf.Build().all:IsShown(), "on again brings them back")
+			assert(BT.Enabled("performance") and figures:IsShown(), "on again brings them back")
 
 			BT.SetEnabled("performance", false)
 			BT.Dock.Relayout()
-			assert(not perf.Build().all:IsShown() and BT.Enabled("metrics"), "one part off is only that part")
+			assert(not figures:IsShown() and BT.Enabled("metrics"), "one part off is only that part")
 
 			-- the Dock's page: a row with a switch per readout
 			BT.Window.SetView("dock")
@@ -22736,6 +23431,36 @@ if ok then
 				assert(pin._parent ~= map and not mod.hovering[pin] and pin._scale == nil and pin._shown ~= false
 					and pin._alpha ~= 0, "a map pin is not moved, sized, faded or put away")
 				assert(mod.IsPinned(pin) and not mod.IsPinned(other), "known as a pin by its name")
+				-- FojjiCore's pins (2027-01-01): plain frames with no name, hung
+				-- on the map itself
+				do
+					local way = drawn(_G.CreateFrame("Frame", nil, map))
+					local glow = drawn(_G.CreateFrame("Frame", nil, way))
+					local keyed = drawn(_G.CreateFrame("Frame", nil, map))
+					local theirButton = drawn(_G.CreateFrame("Button", nil, map))
+					for _, f in ipairs({ way, glow, keyed }) do
+						f.GetObjectType = function() return "Frame" end
+						f.GetName = function() return nil end
+					end
+					theirButton.GetObjectType = function() return "Button" end
+					local hadKids = rawget(map, "GetChildren")
+					map.GetChildren = function() return way, keyed, theirButton end
+					way.GetChildren = function() return glow end
+					map.SomeKey = keyed
+					mod.found = {}
+					mod.Apply()
+					for _, f in ipairs({ way, glow }) do
+						assert(mod.IsPinned(f) and not mod.hovering[f] and f._scale == nil and f._alpha ~= 0
+							and not (f._points or {}).BOTTOMLEFT, "a nameless pin on the map is left where its addon put it")
+					end
+					assert(mod.hovering[keyed] and mod.hovering[theirButton],
+						"a frame the game keeps under a key, and a nameless button, are icons as before")
+					-- and what BeebMod brought to the map is not taken for a pin
+					-- on the next pass
+					mod.Apply()
+					assert(not mod.IsPinned(keyed) and mod.hovering[keyed] and mod.IsPinned(way), "the same the second time")
+					map.GetChildren, map.SomeKey = hadKids, nil
+				end
 				cluster.GetChildren = function() return numbered, plainIcon, caption end
 				mod.found = {}
 				mod.Apply()
@@ -23271,6 +23996,44 @@ if ok then
 			assert(type(sized.scale) == "number",
 				"the size setting is applied to item tooltips too")
 		end },
+		{ "FojjiCore's line for a quest the card already names is left out", function()
+			-- (Josh 2026-12-31: "proceed with your recommendations")
+			local mod = BT.GetModule("tooltips")
+			local was = rawget(_G, "FojjiCoreNS")
+			_G.FojjiCoreNS = { DJ = { L = { NEEDED_FOR = "Needed for: %s" } } }
+			local quests = { { text = "Quest", right = "Red Silk Bandanas" } }
+			local function said(rows, with)
+				local out = {}
+				for _, r in ipairs(mod.WithoutQuests(rows, with or quests)) do
+					out[#out + 1] = r.text
+				end
+				return table.concat(out, ", ")
+			end
+			local price = { text = "Auction", right = "1g" }
+			local head = { text = "|T1:12:12|t |cff88ccffDungeon Journal|r", gap = true }
+			local bandanas, other = { text = "Needed for: Red Silk Bandanas" }, { text = "Needed for: Oh Brother" }
+			assert(said({ price, head, bandanas }) == "Auction", "the line goes, and the heading it stood alone under: "
+				.. said({ price, head, bandanas }))
+			assert(said({ head, bandanas, { text = "Another addon", gap = true } }) == "Another addon", "with another addon after it too")
+			assert(said({ head, { text = "Boss" }, bandanas }) == head.text .. ", Boss", "a heading with a boss under it stays")
+			assert(said({ head, bandanas, { text = "On your list" } }) == head.text .. ", On your list", "and one with a list under it")
+			assert(said({ head, other }) == head.text .. ", Needed for: Oh Brother", "a quest the card doesn't name stays")
+			assert(said({ head, bandanas }, {}) == head.text .. ", Needed for: Red Silk Bandanas", "and all of it where the card names none")
+			_G.FojjiCoreNS = nil
+			assert(said({ head, bandanas }) == head.text .. ", Needed for: Red Silk Bandanas", "without FojjiCore nothing is looked for")
+			_G.FojjiCoreNS = was
+			-- on the way in: a blank line over a row is written down
+			local lines = { "Red Silk Bandana", " ", "Dungeon Journal", "Needed for: Red Silk Bandanas" }
+			local tip = { NumLines = function() return #lines end, GetName = function() return "BeebModGapTip" end }
+			for i, words in ipairs(lines) do
+				_G["BeebModGapTipTextLeft" .. i] = { GetText = function() return words end }
+			end
+			local rows = mod.OthersLines(tip, { lines = { { lineIndex = 1 } } })
+			assert(rows and #rows == 2 and rows[1].gap and not rows[2].gap, "the heading had a blank line over it")
+			for i = 1, #lines do
+				_G["BeebModGapTipTextLeft" .. i] = nil
+			end
+		end },
 		{ "a price two addons both give is shown once", function()
 			-- (Josh 2026-12-29) Auctionator's and FojjiCore's "Auction" rows,
 			-- each with its own coins
@@ -23708,17 +24471,17 @@ if ok then
 			assert(not mod.Frame():IsShown(), "and ours goes away")
 			BT.SetEnabled("tracker", true)
 		end },
-		{ "in a dungeon, its own quests, and the boss notes under them", function()
-			-- ENCOUNTER NOTES (Josh 2026-11-06, the canvas's third board): in a
+		{ "in a dungeon, its own quests", function()
+			-- (Josh 2026-11-06, the canvas's third board): in a
 			-- dungeon the tracker lists the quests filed under it, followed or
-			-- not, and folds the rest under one line; the notes sit below
+			-- not, and folds the rest under one line
 			local names = { "C_QuestLog", "GetNumQuestLogEntries", "GetQuestLogTitle", "IsQuestWatched",
 				"GetNumQuestLeaderBoards", "GetQuestLogLeaderBoard", "IsInInstance", "GetInstanceInfo",
 				"GetRealZoneText", "UnitGUID", "UnitName", "UnitClassification", "UnitClass", "IsInGroup",
 				"UnitGroupRolesAssigned", "C_LFGListRoles" }
 			local keep = {}
 			for _, k in ipairs(names) do keep[k] = rawget(_G, k) end
-			local E, Q = BT.Encounter, BT.Quests
+			local Q = BT.Quests
 			local inside, place = false, "The Deadmines"
 			-- { title, heading?, level, followed? }
 			local log = {
@@ -23746,7 +24509,6 @@ if ok then
 			_G.IsInGroup = function() return false end
 			_G.UnitGroupRolesAssigned = function() return "NONE" end
 			_G.C_LFGListRoles = nil
-			E.run = { killed = {}, at = 1, held = false }
 
 			-- the log split: the dungeon's, followed or not, and the rest followed
 			local here, others = Q.Split("deadmines")
@@ -23786,290 +24548,18 @@ if ok then
 			tracker.Update()
 			assert(#shown("title") == 2, "going into a dungeon shuts the others again")
 
-			-- THE NOTES, in a panel beside the dock, opened by a tab on its
-			-- edge (Josh 2026-11-10, option A)
-			local enc = BT.GetModule("encounter")
-			BT.SetEnabled("encounter", true)
-			enc:OnEnable()
-			local f, tab = enc.Frame(), enc.Tab()
-			assert(f:IsShown() and f.body.boss._text == "Rhahk'Zor", "the notes open on the first boss: "
-				.. tostring(f.body.boss._text))
-			assert(f.body.where._text == "Boss 1 of 6", "with where it is in the run: " .. tostring(f.body.where._text))
-			assert(f.head.where._text == "The Deadmines", "the dungeon at the header's right")
-			assert(tab:IsShown() and tab.count._text == "1/6", "the tab says which boss of how many: " .. tostring(tab.count._text))
-			assert(f:GetParent() == BT.Dock.Frame() and tab:GetParent() == BT.Dock.Frame(), "both the dock's, to move and fade with it")
-			for _, item in ipairs(BT.Dock.stack or {}) do
-				assert(item.s.key ~= "encounter", "and no longer a section in the dock")
-			end
-			-- left of the dock, the tab on the panel's outer edge
-			local function at(frame, n)
-				local p = frame._points or {}
-				for point, a in pairs(p) do
-					if n == nil or point == n then return point, a.rel, a.relPoint end
-				end
-			end
-			assert(enc.side == "left" and select(2, at(f, "TOPRIGHT")) == BT.Dock.Frame()
-				and select(2, at(tab, "TOPRIGHT")) == f, "left of the dock, the tab on the panel's edge")
-			-- A TAB (Josh 2026-11-10: "remove the right border radius and border"):
-			-- level with the panel's top, its skin wider than it and cut off on
-			-- the inner side
-			assert(tab._point.y == 0 and tab.skin._width == enc.Tab().skin._width
-				and tab.skin._width > tab._width and select(2, at(tab.skin, "TOPLEFT")) == tab,
-				"level with the panel's top, its inner side cut off")
-			-- a click shuts it, for this character, and the tab moves to the dock
-			tab:GetScript("OnClick")(tab, "LeftButton")
-			assert(not f:IsShown() and tab:IsShown() and select(2, at(tab, "TOPRIGHT")) == BT.Dock.Frame(),
-				"a click on the tab shuts the panel and the tab stays on the dock")
-			assert(BT.settings.encounter.shut["Player-1-0000ABCD"] == true, "kept for this character")
-			enc.Update()
-			assert(not f:IsShown(), "and stays shut")
-			tab:GetScript("OnClick")(tab, "LeftButton")
-			assert(f:IsShown() and BT.settings.encounter.shut["Player-1-0000ABCD"] == nil, "and opens again")
-			-- the header folds it down to the boss
-			f.head:GetScript("OnClick")(f.head)
-			assert(f:IsShown() and f.body.boss:IsShown() and enc.lines == 0
-				and not f.body.roles.buttons[1]:IsShown(), "folded, the boss and the arrows only")
-			f.head:GetScript("OnClick")(f.head)
-			assert(enc.lines > 0 and f.body.roles.buttons[1]:IsShown(), "unfolded, the notes again")
-			-- UNDER THE MAP (Josh 2026-11-10: "attach it to the left of the level
-			-- row"): the map in the dock, the panel starts at its foot
-			do
-				local dockFrame = BT.Dock.Frame()
-				local map = BT.Dock.SectionFrame("minimap") or CreateFrame("Frame", nil, dockFrame)
-				local hadSections = BT.Dock.SectionFrame
-				BT.Dock.SectionFrame = function(k) if k == "minimap" then return map end return hadSections(k) end
-				local hadShown, hadBottom, hadTop = map:IsShown(), rawget(map, "GetBottom"), rawget(dockFrame, "GetTop")
-				local hadRoom = BT.Dock.Room
-				BT.Dock.Room = function() return 700 end
-				map:Show()
-				dockFrame.GetTop = function() return 760 end
-				map.GetBottom = function() return 560 end
-				BT.Dock.Relayout()
-				local rel, y = f._point.rel, f._point.y
-				assert(enc.down == 200 and rel == dockFrame and y == -200, "the panel starts at the map's foot: "
-					.. tostring(enc.down) .. " " .. tostring(y))
-				-- a map dragged low leaves too little room: the dock's top again
-				map.GetBottom = function() return 160 end
-				BT.Dock.Relayout()
-				assert(enc.down == 0, "under a map low in the dock, the dock's top")
-				-- no map: the dock's top
-				map:Hide()
-				BT.Dock.Relayout()
-				assert(enc.down == 0, "with no map, the dock's top")
-				map.GetBottom, dockFrame.GetTop = hadBottom, hadTop
-				if hadShown then map:Show() end
-				BT.Dock.SectionFrame, BT.Dock.Room = hadSections, hadRoom
-				BT.Dock.Relayout()
-			end
-			-- the dock on the left half of the screen: the panel goes to its right
-			do
-				local dockFrame = BT.Dock.Frame()
-				local hadCenter = rawget(dockFrame, "GetCenter")
-				dockFrame.GetCenter = function() return 10, 400 end
-				BT.Dock.Relayout()
-				assert(enc.side == "right" and select(2, at(f, "TOPLEFT")) == dockFrame
-					and select(2, at(tab, "TOPLEFT")) == f, "a dock on the left: the panel to its right")
-				dockFrame.GetCenter = hadCenter
-				BT.Dock.Relayout()
-			end
-			-- its switch is General's
-			BT.Settings.encounterRow.switch:SetOn(true)
-			BT.Settings.encounterRow.switch:GetScript("OnClick")(BT.Settings.encounterRow.switch)
-			assert(not BT.Enabled("encounter") and not f:IsShown() and not tab:IsShown(),
-				"switched off on General, the panel and its tab go")
-			BT.SetEnabled("encounter", true)
-			enc:OnEnable()
-
-			local fire = enc.events:GetScript("OnEvent")
-			-- a boss's nameplate and your target don't choose (Josh 2026-11-07)
-			guids.nameplate3 = "Creature-0-1-2-3-1763-00001"
-			fire(enc.events, "NAME_PLATE_UNIT_ADDED", "nameplate3")
-			unitNames.target = "Mr. Smite"
-			fire(enc.events, "PLAYER_TARGET_CHANGED")
-			assert(f.body.boss._text == "Rhahk'Zor", "a plate or a target leaves the boss shown: " .. tostring(f.body.boss._text))
-			unitNames.target = nil
-			-- a fight starting does, by its name
-			fire(enc.events, "ENCOUNTER_START", 1094, "Edwin VanCleef", 1, 5)
-			assert(f.body.boss._text == "Edwin VanCleef" and E.run.at == 7, "a fight starting shows its boss")
-			-- killed: the next boss alive, once for the two events a kill sends
-			fire(enc.events, "ENCOUNTER_END", 1094, "Edwin VanCleef", 1, 5, 1)
-			fire(enc.events, "BOSS_KILL", 1094, "Edwin VanCleef")
-			assert(f.body.boss._text == "Rhahk'Zor" and E.run.killed[7] and not E.run.killed[1],
-				"a kill moves on to the next one alive, once")
-			-- the arrows hold until a different boss is seen
-			f.body.next:GetScript("OnClick")(f.body.next)
-			assert(f.body.boss._text == "Sneed's Shredder", "an arrow shows the next")
-			-- (a wipe and another go: his kill is put aside for the one look,
-			-- since a dead boss fighting again is a new run, tested below)
-			E.run.killed[7] = nil
-			fire(enc.events, "ENCOUNTER_START", 1094, "Edwin VanCleef", 1, 5)
-			assert(f.body.boss._text == "Sneed's Shredder", "the boss seen last doesn't take it back")
-			E.run.killed[7] = true
-			fire(enc.events, "ENCOUNTER_START", 1091, "Sneed", 1, 5)
-			assert(f.body.boss._text == "Sneed's Shredder" and not E.run.held, "a different one does (Sneed is the Shredder's)")
-			-- a kill by a name none of ours has: the boss shown, and on to the next
-			fire(enc.events, "ENCOUNTER_END", 9999, "Somebody Else", 1, 5, 1)
-			fire(enc.events, "BOSS_KILL", 9999, "Somebody Else")
-			assert(E.run.killed[2] and not E.run.killed[3] and f.body.boss._text == "Gilnid",
-				"a kill by another name is the boss shown: " .. tostring(f.body.boss._text))
-			-- a wipe moves nothing
-			fire(enc.events, "ENCOUNTER_END", 9998, "Gilnid", 1, 5, 0)
-			assert(f.body.boss._text == "Gilnid" and not E.run.killed[3], "a wipe moves nothing")
-			-- kept through a reload: the same bosses dead, the same one shown
-			E.run, E.loaded = { killed = {}, at = 1, held = false }, false
-			enc.Update()
-			assert(f.body.boss._text == "Gilnid" and E.run.killed[2] and E.run.killed[7],
-				"a reload keeps the run: " .. tostring(f.body.boss._text))
-			-- but not a run the next evening
-			do
-				local wasNow = BT.Util.Now
-				local runs = BT.settings.encounter.runs["Player-1-0000ABCD"]
-				runs.seen = wasNow() - 2 * E.FRESH_AFTER
-				E.run, E.loaded = { killed = {}, at = 1, held = false }, false
-				enc.Update()
-				assert(f.body.boss._text == "Rhahk'Zor" and not E.run.killed[2], "a run the next evening starts clean")
-				-- THE LAST DUNGEON'S KILLS DON'T CHOOSE THIS ONE'S FIRST BOSS (Josh
-				-- 2026-11-15: Dalaran opened on its seventh after six kills in
-				-- Razorfen Kraul)
-				do
-					local kept = E.run
-					E.run = { lastKey = "somewhereelse", killed = { true, true, true }, at = 3, held = false, leftAt = 0 }
-					assert(E.Enter("deadmines", BT.EncounterNotes.deadmines) and E.run.at == 1,
-						"a new dungeon starts at its first boss: " .. tostring(E.run.at))
-					E.run = kept
-				end
-				-- A BOSS YOU KILLED, FIGHTING AGAIN, IS A NEW RUN (2026-11-11,
-				-- audit): the dungeon was reset and gone straight back into
-				fire(enc.events, "ENCOUNTER_START", 1, "Rhahk'Zor", 1, 5)
-				fire(enc.events, "ENCOUNTER_END", 1, "Rhahk'Zor", 1, 5, 1)
-				E.run.lastKill = nil
-				fire(enc.events, "ENCOUNTER_START", 2, "Sneed", 1, 5)
-				fire(enc.events, "ENCOUNTER_END", 2, "Sneed", 1, 5, 1)
-				assert(E.run.killed[1] and E.run.killed[2], "two bosses down")
-				fire(enc.events, "ENCOUNTER_START", 1, "Rhahk'Zor", 1, 5)
-				assert(not E.run.killed[1] and not E.run.killed[2] and f.body.boss._text == "Rhahk'Zor",
-					"a dead boss's fight starting clears the run's kills: " .. tostring(f.body.boss._text))
-				fire(enc.events, "ENCOUNTER_END", 1, "Rhahk'Zor", 1, 5, 0)
-				-- back as it was for what follows: Sneed's Shredder shown
-				E.run.at = 2
-			end
-
-			-- THE ROLE: the group's, then the finder's one tick, then a class that
-			-- can only deal damage (the talents answered nothing on Forever)
-			local R = E.Role
-			assert(select(2, R.Current()) == "none", "a priest with nothing to go on: DPS, and asked")
-			_G.UnitClass = function() return "Rogue", "ROGUE" end
-			assert(R.Current() == "dps" and select(2, R.Current()) == "class", "a rogue deals damage")
-			_G.UnitClass = function() return "Priest", "PRIEST" end
-			_G.C_LFGListRoles = { GetRoles = function() return { tank = true, healer = false, dps = false } end }
-			assert(R.Current() == "tank" and select(2, R.Current()) == "finder", "one box ticked in the finder")
-			_G.C_LFGListRoles = { GetRoles = function() return { tank = true, healer = true, dps = false } end }
-			assert(select(2, R.Current()) == "none", "two ticked say nothing")
-			_G.IsInGroup = function() return true end
-			_G.UnitGroupRolesAssigned = function() return "HEALER" end
-			assert(R.Current() == "healer" and select(2, R.Current()) == "group", "the group's role first")
-			-- the lines for a healer at Mr. Smite
-			E.Step(BT.EncounterNotes.deadmines, 2)
-			enc.Update()
-			local words = {}
-			for _, row in ipairs(enc.Rows()) do
-				if row:IsShown() then words[#words + 1] = row.words._text end
-			end
-			local said = table.concat(words, " / ")
-			assert(f.body.boss._text == "Mr. Smite" and said:find("Save your mana", 1, true)
-				and not said:find("Save your defensives", 1, true), "a healer reads the healer's line: " .. said)
-			-- and it stands out in the healer's colour, with the healer's icon
-			local lit = 0
-			for _, row in ipairs(enc.Rows()) do
-				if row:IsShown() and row.band:IsShown() and row.icon.what == "healer" then lit = lit + 1 end
-			end
-			assert(lit == 1, "one line washed in the healer's colour: " .. lit)
-			assert(select(2, R.Current()) == "group" and f.body.roles.buttons[2].on, "the healer button lit")
-			-- a click beats it, kept for the character
-			local dps
-			for _, b in ipairs(f.body.roles.buttons) do if b.key == "dps" then dps = b end end
-			dps:GetScript("OnClick")(dps)
-			assert(R.Current() == "dps" and select(2, R.Current()) == "pick"
-				and BT.settings.encounter.roles["Player-1-0000ABCD"] == "dps", "a click picks, for this character")
-			-- THE PICK CLICKED AGAIN IS LET GO (2026-11-11, audit): back to the
-			-- group's word, and a third click picks it once more
-			dps:GetScript("OnClick")(dps)
-			assert(select(2, R.Current()) == "group" and BT.settings.encounter.roles["Player-1-0000ABCD"] == nil
-				and f.body.roles.buttons[2].on, "the same button again goes back to the group's role")
-			dps:GetScript("OnClick")(dps)
-			assert(R.Current() == "dps" and select(2, R.Current()) == "pick", "and a click picks again")
-			-- a skill line says who can do it
-			E.Step(BT.EncounterNotes.deadmines, 1)
-			enc.Update()
-			local cookie
-			for _, row in ipairs(enc.Rows()) do
-				if row:IsShown() and row.icon.what == "kick" then cookie = row end
-			end
-			assert(f.body.boss._text == "Cookie" and cookie.icon.what == "kick"
-				and cookie.who._text == "Kick · Warrior, Rogue, Mage, Shaman", "Cookie's kick, and who can")
-			assert(f.body.where._text == "Optional · lower deck" and enc.Tab().count._text == "opt",
-				"an optional boss says so, on the tab too")
-
-			-- A DUNGEON WITH NO NOTES: its quests still, and no notes
+			-- a dungeon none of your quests is filed under
 			place = "The Drowned City"
 			tracker.Update()
-			enc.Update()
-			assert(not f:IsShown() and not enc.Tab():IsShown(), "no notes, no panel and no tab")
 			assert(#shown("title") == 0 and shown("fold")[1], "the quests narrowed all the same")
-			-- A WING (Scarlet Monastery): the instance goes by the monastery's
-			-- name, so the wing is the one whose boss is seen
-			place = "Scarlet Monastery"
-			enc.Update()
-			assert(f:IsShown() and f.body.boss._text == "Interrogator Vishas", "the first wing until a boss says otherwise: "
-				.. tostring(f.body.boss._text))
-			fire(enc.events, "ENCOUNTER_START", 1000, "Arcanist Doan", 1, 5)
-			assert(f.body.boss._text == "Arcanist Doan" and f.body.where._text == "Boss 2 of 2" and E.wing == "scarletmonasterylibrary",
-				"Doan's fight: the Library: " .. tostring(f.body.where._text))
-			E.wing = nil
-			-- DIRE MAUL'S THREE WINGS (the second batch, 2026-11-07): East until
-			-- a boss of another is fought
-			place = "Dire Maul"
-			enc.Update()
-			assert(f.body.boss._text == "Pusillin", "Dire Maul opens on East: " .. tostring(f.body.boss._text))
-			fire(enc.events, "ENCOUNTER_START", 1001, "Cho'Rush the Observer", 1, 5)
-			assert(f.body.boss._text == "King Gordok" and E.wing == "diremaulnorth",
-				"Cho'Rush's fight is the King's, in North: " .. tostring(f.body.boss._text))
-			E.wing = nil
-			-- a kill moves on past the optional bosses
-			do
-				local notes = BT.EncounterNotes.deadmines
-				E.run = { killed = { [1] = true, [2] = true, [3] = true, [4] = true }, at = 4, held = false }
-				assert(notes.bosses[E.NextLive(notes, 4)].name == "Captain Greenskin", "past Cookie to Greenskin")
-				E.run.killed[6], E.run.killed[7] = true, true
-				assert(notes.bosses[E.NextLive(notes, 7)].name == "Cookie", "and to Cookie when nothing else is left")
-				E.run = { killed = {}, at = 1, held = false }
-			end
-			place = "The Deadmines"
-
-			-- THE RECORD: a run written down, and done on the way out
-			E.Record()
-			fire(enc.events, "ENCOUNTER_START", 1094, "Edwin VanCleef", 1, 5)
-			local rec = BeebModDB.encounterDump
-			local lines = table.concat(rec.lines, "\n")
-			assert(lines:find("instance | The Deadmines", 1, true) and lines:find("ENCOUNTER_START | 1094", 1, true),
-				"the dungeon and a fight: " .. lines)
-			inside = false
-			E.NoteWhere()
-			assert(not E.recording and rec.lines[#rec.lines]:find("done", 1, true), "and done once you leave it")
-			BeebModDB.encounterDump = nil
-
-			-- made-up data: The Deadmines, wherever you are
-			E.demo = "deadmines"
-			enc.Update()
-			assert(f:IsShown(), "made-up data shows the notes outside")
-			E.demo = nil
+			-- the instance and its zone spelled apart: either finds the quests
+			_G.GetInstanceInfo = function() return "Deadmines Wing" end
+			_G.GetRealZoneText = function() return "The Deadmines" end
+			tracker.Update()
+			assert(#shown("title") == 2, "filed under the zone's name, found all the same: " .. #shown("title"))
 
 			for _, k in ipairs(names) do _G[k] = keep[k] end
-			E.run = { killed = {}, at = 1, held = false }
-			BT.settings.encounter = nil
-			enc.Update()
 			tracker.Update()
-			assert(not f:IsShown(), "and gone again outside")
 		end },
 		{ "in a battleground, its own quests, and both teams on the dock", function()
 			-- BATTLEGROUND TEAMS (Josh 2026-11-26: "roll it into beebmod and
@@ -24219,13 +24709,11 @@ if ok then
 			tracker.Update()
 			-- LESS IN A BATTLEGROUND (Josh 2026-11-26: "hide the ledger and
 			-- expidition in pvp to save some room")
-			BT.SetEnabled("expedition", true)
 			BT.SetEnabled("ledgerline", true)
-			local lines = { BT.Dock.SectionFrame("expedition"), BT.Dock.SectionFrame("ledgerline") }
-			lines[1]:Show()
-			lines[2]:Show()
+			local ledLine = BT.Dock.SectionFrame("ledgerline")
+			ledLine:Show()
 			BT.Dock.Relayout()
-			assert(lines[1]:IsShown() and lines[2]:IsShown() and not BT.Dock.Quiet(), "outside, the journals' lines stay")
+			assert(ledLine:IsShown() and not BT.Dock.Quiet(), "outside, the Ledger's line stays")
 			assert(#shown("title") == 2 and #shown("fold") == 0, "outside, the quests you follow and no fold")
 			assert(not section:IsShown() and T.match == nil and T.Place() == nil, "and no teams outside a battleground")
 
@@ -24240,11 +24728,11 @@ if ok then
 			assert(fold and fold.text._text == "2 other quests", "and one line for the rest")
 			assert(section:IsShown() and section.wantHeight > 0 and T.match and T.match.lo == 30,
 				"the teams are a section of the dock, in the 30-39 bracket")
-			assert(BT.Dock.Quiet() and not lines[1]:IsShown() and not lines[2]:IsShown(),
-				"and the Expedition's line and the Ledger's are put away")
-			lines[1]:Show()
+			assert(BT.Dock.Quiet() and not ledLine:IsShown(),
+				"and the Ledger's line is put away")
+			ledLine:Show()
 			BT.Dock.Relayout()
-			assert(not lines[1]:IsShown(), "a line shown again in a match is put away at the next layout")
+			assert(not ledLine:IsShown(), "a line shown again in a match is put away at the next layout")
 
 			-- the first look: levels at once, and Ann asked about though you are in a fight
 			T.Tick(now)
@@ -24262,7 +24750,7 @@ if ok then
 				"against usual at each one's level, in purple, and no bar under it: " .. tostring(mod.verdict:GetText()))
 			assert(BT.settings.pvpGear["Player-1-02"][1] == 35 and BT.settings.pvpGear["Player-1-02"][2] == 40,
 				"and Ann is kept for next time")
-			assert(pvp.asking == nil and inspected == nil, "the game told it may forget her")
+			assert(pvp.asking == nil, "both answers in: nobody is waited for")
 
 			-- Bob comes near: asked next
 			units.raid3.near = true
@@ -24388,6 +24876,18 @@ if ok then
 				assert(O.rows[1].name:GetText() == "Stables" and O.rows[1].state:GetText() == "Alliance"
 					and O.rows[4].name:GetText() == "Farm" and O.rows[5].name:GetText() == "Lumber Mill"
 					and O.rows[5].state:GetText() == "Horde", "the bases north to south, each with its side")
+
+				-- with FojjiCore's battleground part on, its map shows all this
+				-- (Josh 2027-01-01)
+				do
+					local hadAddOns = rawget(_G, "C_AddOns")
+					_G.C_AddOns = { IsAddOnLoaded = function(name) return name == "FojjiCore_Battlegrounds" end }
+					mod.Update()
+					assert(not block:IsShown() and mod.top == 0 and section.wantHeight == 78, "left to FojjiCore: the teams alone")
+					_G.C_AddOns = hadAddOns
+					mod.Update()
+					assert(block:IsShown() and mod.top > 0, "and back without it")
+				end
 
 				-- the Horde assaults the Stables: a minute on BeebMod's own clock
 				points[1][2] = 39
@@ -24569,7 +25069,7 @@ if ok then
 			T.Check()
 			tracker.Update()
 			assert(not section:IsShown() and T.match == nil, "outside again, no teams")
-			assert(lines[1]:IsShown() and lines[2]:IsShown(), "and the journals' lines are back")
+			assert(ledLine:IsShown(), "and the Ledger's line is back")
 			assert(#shown("title") == 2 and #shown("fold") == 0, "and every quest you follow")
 
 			-- A BATTLEGROUND PREVIEWED FROM THE TESTING PAGE (Josh 2026-11-26:
@@ -24581,7 +25081,7 @@ if ok then
 				BT.Dock.SetPreview("battleground", "Arathi Basin")
 				assert(T.Place() == "arathibasin" and T.match and T.match.preview == "Arathi Basin" and section:IsShown(),
 					"previewed: the teams' section shows outside a battleground")
-				assert(BT.Dock.Quiet() and not lines[1]:IsShown() and not lines[2]:IsShown(), "the journals' lines put away")
+				assert(BT.Dock.Quiet() and not ledLine:IsShown(), "the Ledger's line put away")
 				assert(O.head:GetText() == "ARATHI BASIN" and O.alliance:GetText() == "Alliance 1,020"
 					and O.rows[3].state:GetText():find("^Horde in 0:"), "Arathi Basin with made-up numbers, a base counting down: "
 					.. tostring(O.rows[3].state:GetText()))
@@ -24608,7 +25108,7 @@ if ok then
 				assert(mod.mode == "gear" and mod.gear:GetText() == "62.3" and O.head:GetText() == "ARATHI BASIN",
 					"and Arathi Basin at 60, with the level 60 card")
 				BT.Dock.ClearPreviews()
-				assert(T.match == nil and not section:IsShown() and lines[1]:IsShown() and lines[2]:IsShown(),
+				assert(T.match == nil and not section:IsShown() and ledLine:IsShown(),
 					"cleared: the dock as it was")
 			end
 
@@ -24690,7 +25190,6 @@ if ok then
 			BT.SetEnabled("currency", false)
 			BT.SetEnabled("clock", false)
 			BT.SetEnabled("micro", false)
-			BT.SetEnabled("expedition", false)
 			BT.SetEnabled("ledgerline", false)
 			BT.Dock.Relayout()
 			-- THE PANEL SAYS WHOSE IT IS (Josh 2026-09-21). The dock opens with
@@ -24887,7 +25386,7 @@ if ok then
 			-- and the launch reset's answer, with what it dropped (BT.DropBeta)
 			local keepCheck, keepDropped = BT.betaCheck, BT.betaDropped
 			BT.betaCheck = { realm = false, client = false, known = true }
-			BT.betaDropped = { books = 1, characters = 36251, ledger = 1, people = 8, journals = 10, enemies = 107, records = 51 }
+			BT.betaDropped = { books = 1, characters = 36251, ledger = 1, people = 8, records = 51 }
 			-- WITH COMMAS (2026-10-17, audit)
 			local keepTotal, keepCount = BT.boot.total, BT.boot.boundCount
 			BT.boot.total, BT.boot.boundCount = 150000, 149000
@@ -24900,7 +25399,7 @@ if ok then
 			assert(all:find("modules: ", 1, true) and all:find("saved file: ", 1, true)
 				and all:find("tooltip hooks: ", 1, true), "the build, the file, the modules and the hooks: " .. all)
 			assert(all:find("beta realm: no · beta client: no · beta records: dropped", 1, true)
-				and all:find("36,251 characters seen in 1 book · 8 people in the Ledger · 10 Expedition characters · 107 enemies · 51 other character records", 1, true),
+				and all:find("36,251 characters seen in 1 book · 8 people in the Ledger · 51 other character records", 1, true),
 				"what told the launch reset, and what it dropped: " .. all)
 			assert(all:find("150,000 characters in", 1, true) and all:find("149,000 at login", 1, true),
 				"counts are written with commas: " .. all)
@@ -24933,1237 +25432,6 @@ if ok then
 			assert(#said == 0, "nothing is said in chat: " .. table.concat(said, " | "))
 			assert(not BT.Demo.IsOn() and not BT.CensusWindow.IsShown()
 				and (BT.Notes.Get("Beeb Bob") or {}).note == note, "and nothing the old commands did is done")
-		end },
-		-- THE MENAGERIE (Josh 2026-09-25): a few kills, then the journal both
-		-- ways round, the dock's line and a toast, against the real widgets
-		{ "the Expedition: a few kills, the journal, the dock's line and a toast", function()
-			local J, V = BT.Expedition, BT.ExpeditionWindow
-			BT.SetEnabled("expedition", true)
-			local m = BT.GetModule("expedition")
-			-- QUIET WHILE OFF (Josh 2026-09-30, review): every unit's health is
-			-- heard while the Expedition is on, and not once it is off
-			assert(m.events._events.UNIT_HEALTH, "switched on, it hears the units' health")
-			assert(m.casts == nil, "and no enemy's casts: the game keeps their spells from addons")
-			local unheard = {}
-			m.events.UnregisterEvent = function(self, event)
-				unheard[event] = true
-				self._events[event] = nil
-			end
-			BT.SetEnabled("expedition", false)
-			assert(unheard.UNIT_HEALTH and unheard.NAME_PLATE_UNIT_ADDED and not unheard.PLAYER_ENTERING_WORLD,
-				"switched off, it hears none of them, and still hears the loading screen")
-			BT.SetEnabled("expedition", true)
-			assert(m.events._events.UNIT_HEALTH, "and on again, it hears them again")
-			m.events.UnregisterEvent = nil
-			-- THE WIKI'S CREDIT, ONCE (Josh 2026-09-28): at the foot of the
-			-- Expedition's settings page
-			local notes = BT.Window.FOOT.expedition
-			local credited = false
-			for _, t in ipairs(notes) do
-				credited = credited or (t:find("Warcraft Wiki", 1, true) and t:find("CC BY-SA 3.0", 1, true)) ~= nil
-			end
-			assert(credited, "the Expedition's settings page credits the Warcraft Wiki and its licence")
-			credited = false
-			for _, t in ipairs(notes) do
-				credited = credited or (t:find("VMaNGOS", 1, true) and t:find("GPL 2.0", 1, true)) ~= nil
-			end
-			assert(credited, "and the VMaNGOS database, where the abilities come from")
-			for npc = 1, 12 do
-				m.Kill({ npc = 250000 + npc, name = "Mob " .. npc, kind = npc % 2 == 0 and "Beast" or "Undead",
-					family = "Cat", rank = (npc == 3 and "rare") or ((npc == 5 or npc == 7) and "rareelite") or "normal", level = 5, zone = "Zephras Isle",
-					myLevel = 5, guid = "Creature-0-1-2-3-" .. (250000 + npc) .. "-X" }, "dead")
-			end
-			local points = J.Score("char")
-			local _, title = J.Rank(points)
-			assert(points >= 25 and title ~= "Greenhorn" and m.text:GetText():find(title),
-				("the dock's line says the rank (%s at %d): %s"):format(title, points, tostring(m.text:GetText())))
-			assert(not m.text:GetText():find("/10", 1, true),
-				"and no count after it, as the other lines have none: " .. m.text:GetText())
-			assert(m.eta:GetText():find("pts"), "and says the points")
-			BT.Dock.Relayout()
-			-- A SLIM LINE UNDER LEVEL (Josh 2026-10-05, the canvas "Dock meters:
-			-- level first"): no band behind it, its bar in its own ink blue
-			assert(m.frame.kind == "slim" and not (m.frame.beebsBand and m.frame.beebsBand:IsShown()),
-				"a slim line has no band behind it")
-			local fc = m.fill._color
-			assert(fc and math.abs(fc[1] - m.INK[1]) < 1e-6 and math.abs(fc[3] - m.INK[3]) < 1e-6,
-				"and the Expedition's bar is its own ink blue, not Experience's accent")
-			-- BIG FOR RANKS, SMALL FOR THE REST (Josh 2026-10-05: "I worry about
-			-- achievements being too spammy"): the new rank is the toast, and
-			-- nothing else is
-			local toast = BT.ExpeditionToast.Frame()
-			local shown = { toast and toast:IsShown() and toast.spec or nil }
-			for _, spec in ipairs(BT.ExpeditionToast.queue) do
-				shown[#shown + 1] = spec
-			end
-			local ranked, other = nil, nil
-			for _, spec in ipairs(shown) do
-				if spec.head == "Expedition rank" and spec.text:find(title) then
-					ranked = spec
-				else
-					other = spec
-				end
-			end
-			assert(ranked and ranked.quote == nil, "the new rank is toasted, with no line from Hemet")
-			assert(not other, "and nothing else is: " .. tostring(other and other.head))
-			-- the commendation is said on the dock's line, after a beat; the
-			-- unique kills are the points going up there
-			local pending = m.notices and m.notices.pending or {}
-			local firstPages
-			for _, it in ipairs(pending) do
-				firstPages = firstPages or (it.name == "First Pages" and it.kind == "commendation" and it)
-			end
-			assert(firstPages and firstPages.points == 5 and firstPages.onClick,
-				"ten unique kills earned First Pages, to be said on the line with a click to it")
-			assert((m.gain or 0) > 0, "and the unique kills put their points by the line's")
-			assert(BT.settings.expeditionDiscover == nil, "with no switch of their own")
-			-- THE RANK TOASTS' SWITCH: off, no toast for a rank
-			do
-				local T = BT.ExpeditionToast
-				local held = {}
-				for i, spec in ipairs(T.queue) do held[i] = spec end
-				for i = #T.queue, 1, -1 do T.queue[i] = nil end
-				BT.settings.expeditionToasts = false
-				assert(not m.RankToast(3, "Trapper") and #T.queue == 0, "rank toasts off: no toast")
-				BT.settings.expeditionToasts = nil
-				for i = #T.queue, 1, -1 do T.queue[i] = nil end
-				for i, spec in ipairs(held) do T.queue[i] = spec end
-			end
-			-- the notices are let go, so the line is the line again
-			m.notices, m.gain, m.gainToken = nil, nil, nil
-			m.Update()
-			-- as a click on its line in the dock does (/bt expedition did the
-			-- same until 2026-10-18)
-			V.Toggle()
-			assert(V.IsShown(), "the journal opens")
-			local f = V.Frame()
-			assert(f.journal:IsShown() and not f.commendations:IsShown(), "on the compendium")
-			-- A RAIL (Josh 2026-09-26): All, then a row per type with its count,
-			-- and the grid shows the one picked
-			local b = f.journal
-			local rail = b.railBox.rows
-			assert(rail[1].key == V.ALL and rail[1].chosen and rail[1].label:GetText() == "All"
-				and rail[1].count:GetText() == "12", "All comes first, picked: " .. tostring(rail[1].count:GetText()))
-			assert(rail[2].key == "Beast" and rail[2].label:GetText() == "Beasts" and rail[2].count:GetText() == "6",
-				"then a row per type, with its count: " .. tostring(rail[2].count:GetText()))
-			assert(rail[3].key == "Undead" and rail[3].count:GetText() == "6",
-				"the undead say theirs: " .. tostring(rail[3].count:GetText()))
-			-- six ordinary beasts at a point each; three undead at a point, the
-			-- rare at 5, two rare elites at 8 (the rail says how many, the
-			-- section still knows its points)
-			local entries = V.DrawRail(BT.Expedition.Pages(J.Counts(), "type", "name"), V.ALL)
-			assert(entries[2].points == 6 and entries[3].points == 24,
-				("and what each is worth: %s, %s"):format(tostring(entries[2].points), tostring(entries[3].points)))
-			local c = b.cards[1]
-			assert(c and c:IsShown() and c.npc and c.name:GetText():find("MOB") and c.kills:GetText() == "1"
-				and c.lore == nil,
-				"then a card per enemy, with its name and its kills, and no lore")
-			-- THE BORDER IS THE MASTERY (Josh 2026-09-26): each tier its own
-			-- ornaments, and only its own
-			local Card = BT.ExpeditionCard
-			local tc = Card.New(_G.UIParent)
-			Card.Layout(tc, 140)
-			assert(tc:GetHeight() == Card.Height(140) and Card.Height(140) == 141, "a card is as tall as what is on it, its category line too")
-			local function dressed(tier)
-				Card.Dress(tc, { name = "Test", kind = "Beast", lore = "", kills = "1", points = "1", tier = tier })
-				return {
-					corners = tc.corners[1]:IsShown(), second = tc.lines[2][1]:IsShown(), third = tc.lines[3][1]:IsShown(),
-					archIn = tc.archIn[1]:IsShown(), crest = tc.crest:IsShown(), sides = tc.sides[1]:IsShown(),
-					pendant = tc.pendant:IsShown(), fan = tc.fan:IsShown(), gems = tc.cornerGems[1]:IsShown(),
-				}
-			end
-			local t0, t1, t2, t3, t4 = dressed(0), dressed(1), dressed(2), dressed(3), dressed(4)
-			assert(not (t0.corners or t0.second or t0.archIn or t0.crest), "unmastered: one bare line")
-			assert(t1.corners and t1.second and not (t1.archIn or t1.crest), "bronze: the double line and a corner")
-			assert(t2.corners and not t2.crest, "silver: the diamond corner, no crest yet")
-			assert(t3.crest and t3.sides and t3.fan and not (t3.third or t3.pendant or t3.gems), "gold: crest, studs, fan")
-			assert(t4.third and t4.pendant and t4.gems and t4.crest, "platinum: all of it")
-			-- mastery never touches the arch: that is the rank's
-			assert(not (t0.archIn or t2.archIn or t4.archIn), "the arch is the same at every mastery")
-			-- THE ARCH IS THE RANK (Josh 2026-09-26): plain for an ordinary enemy,
-			-- silver for a rare, gold and bracketed for an elite
-			Card.Dress(tc, { name = "Plain", tier = 2, rank = "normal" })
-			assert(not tc.keystone:IsShown() and not tc.archIn[1]:IsShown() and not tc.archGems[1]:IsShown(),
-				"an ordinary enemy's arch is one plain line, with no gem")
-			Card.Dress(tc, { name = "Rare", tier = 0, rank = "rare" })
-			assert(tc.keystone:IsShown() and tc.archIn[1]:IsShown() and tc.archGems[1]:IsShown()
-				and not tc.brackets[1]:IsShown(), "a rare's arch is doubled, with a diamond on each step")
-			Card.Dress(tc, { name = "Elite", tier = 0, rank = "elite" })
-			assert(tc.brackets[1]:IsShown() and not tc.rays[1]:IsShown(), "an elite's has brackets at its foot")
-			Card.Dress(tc, { name = "Boss", tier = 0, rank = "worldboss" })
-			assert(tc.rays[1]:IsShown(), "and a world boss's has rays over the keystone")
-			-- NOT ALL AT ONCE (Josh 2026-09-27): each enemy's sheen starts at its
-			-- own point in the cycle, the same one each time
-			local d1, d2, d3 = Card.SweepDelay(6), Card.SweepDelay(7319), Card.SweepDelay(6109)
-			assert(d1 ~= d2 and d2 ~= d3 and d1 ~= d3 and math.max(d1, d2, d3) < 5.6 and math.min(d1, d2, d3) >= 0
-				and Card.SweepDelay(6) == d1, ("the platinum sheens are staggered (%.2f, %.2f, %.2f)"):format(d1, d2, d3))
-			-- THE RAYS BREAK THE BORDER (Josh 2026-09-27)
-			assert(tc.rayGround:IsShown() and tc.rayGround._height > 0,
-				"in a notch of the card's dark, clear of the border's inner lines")
-			Card.Dress(tc, { name = "Boss", tier = 3, rank = "worldboss" })
-			assert(not tc.rays[1]:IsShown() and not tc.rayGround:IsShown() and tc.crest:IsShown(),
-				"and give way to gold's crest over the keystone")
-			-- SMALLER, WITHOUT THE LORE (Josh 2026-09-26): the card is as tall as
-			-- what is on it, and the lore is the enemy's page's
-			Card.Layout(tc, 179)
-			Card.Dress(tc, { name = "Lore", tier = 0, lore = "words" })
-			assert(tc.lore == nil and Card.Height(179) == 180,
-				"no lore on the card, and the card no taller than it needs: " .. tostring(Card.Height(179)))
-			-- KILLS AND POINTS IN THE SHOULDERS (Josh 2026-09-26): up beside the
-			-- arch's top, not in a foot; the border says the mastery
-			assert(tc.kills._point.point == "TOP" and tc.kills._point.y < 0 and tc.points._point.point == "TOP"
-				and tc.tier == nil, "kills and points sit in the arch's shoulders, and no mastery word")
-			Card.Layout(tc, 140)
-			-- A LONG NAME, SMALLER (Josh 2026-09-26): down to a floor, and a short
-			-- one keeps its size
-			tc.name.GetStringWidth = function(self) return (self.fontSize or 10) * 20 end
-			Card.Dress(tc, { name = "Al'Aketh Stormcaller the Longwinded", tier = 0 })
-			assert(tc.nameFitted == 8, "a long name steps down to the floor: " .. tostring(tc.nameFitted))
-			tc.name.GetStringWidth = function() return 40 end
-			Card.Dress(tc, { name = "Vuldren", tier = 0 })
-			assert(tc.nameFitted == tc.nameSize, "a short one keeps its size")
-			tc.name.GetStringWidth = nil
-			-- THE GROUND FOLLOWS THE NOTCH (Josh 2026-09-26): clear in the corners
-			-- where the corner art steps in, whole where there is none
-			Card.Dress(tc, { name = "Plain", tier = 1 })
-			assert(tc.notched > 0 and tc.ground[2]:IsShown(), "a mastered card's corners are left clear")
-			Card.Dress(tc, { name = "Plain", tier = 0 })
-			assert(tc.notched == 0 and not tc.ground[2]:IsShown(), "an unmastered card is a whole rectangle")
-			-- the arch's outline closes: twelve runs, the last back to the first
-			local runs = Card.ArchRuns(100, 80, 0)
-			assert(#runs == 12 and runs[1][1] == 0 and runs[3][2] == 0 and runs[6][2] == 79, "the arch outline is whole")
-			-- a rank's second line runs OUTSIDE the first, so no strip of the
-			-- enemy shows between them (Josh 2026-09-26)
-			local out = Card.ArchRuns(100, 80, -3)
-			assert(out[1][1] < 0 and out[3][2] < 0 and out[6][2] > 79 and out[12][1] > 99, "the second line is outside the first")
-			tc:Hide()
-			local function shown(pred)
-				local n = 0
-				for _, card in ipairs(b.cards) do
-					if card:IsShown() and (not pred or pred(card)) then n = n + 1 end
-				end
-				return n
-			end
-			-- THREE ACROSS IN THE SMALLER WINDOW (Josh 2026-10-05), ONLY WHAT IS
-			-- IN VIEW: two rows and the top of a third, then the rest once the
-			-- strip scrolls to it
-			-- WITH ROOM FOR THE BORDERS (Josh 2026-09-27): far enough apart that
-			-- no crest, corner or pendant is cut off
-			assert(#b.layout.rows[1].items == 3 and b.layout.w >= 160,
-				"three across, near the cards' old size: " .. tostring(b.layout.w))
-			local reachTop, reachSide, reachFoot = BT.ExpeditionCard.Reach(b.layout.w)
-			assert(b.layout.gap >= 2 * reachSide and b.layout.left > reachSide and b.layout.top > reachTop
-				and b.layout.rowGap >= reachFoot + reachTop / 2 and b.layout.foot > reachFoot,
-				"the gaps and margins hold what the border reaches past a card")
-			-- A STRIP THAT SCROLLS (Josh 2026-09-27): the third row, part in
-			-- view, is drawn too - and its faces with it, whole, for the grid's
-			-- edge to clip (Josh 2026-09-28: "portraits go missing on scroll")
-			assert(shown() == 9, ("every row with any of itself in view is dealt (%d)"):format(shown()))
-			assert(not b.cards[1].portrait.covered and not b.cards[4].portrait.covered,
-				"a face wholly in view is up")
-			-- the third row's faces are up only if some of them is in view: the
-			-- view grew when the header got shorter (2026-10-15), so where they
-			-- fall is worked out rather than assumed
-			local row3 = b.layout.rows[3]
-			local _, faceY = BT.ExpeditionCard.Window(b.layout.w)
-			local room = b.grid:Room()
-			if room <= 0 then
-				room = BT.Book.HEIGHT - BT.Book.BODY_Y - BT.Book.COL_Y - BT.Book.PAD
-			end
-			local someInView = row3.y + faceY < room
-			assert((b.cards[9].portrait.covered == true) == not someInView,
-				"a face wholly under the view is put away, one partly in it is up")
-			assert(V.Crop(nil, 0, 40, 100) and V.Crop(nil, 40, 0, 100) and not V.Crop(nil, 60, 40, 100),
-				"a face with any of itself in view is shown; one wholly out of view is not")
-			local firstEnemy = b.cards[5].npc
-			b.grid:ScrollTo(b.layout.rows[3].y - b.layout.top)
-			assert(not b.cards[9].portrait.covered, "and it comes up once the strip scrolls to it")
-			assert(b.cards[5].npc == firstEnemy, "a row in view keeps its cards as the strip moves")
-			-- DRESSED ONCE FOR WHAT IT SHOWS (Josh 2026-09-30, review): a card
-			-- showing the same enemy is not dressed again with every step
-			do
-				local Card, dressed = BT.ExpeditionCard, 0
-				local wasDress = Card.Dress
-				Card.Dress = function(...)
-					dressed = dressed + 1
-					return wasDress(...)
-				end
-				local at = b.grid.offset
-				b.grid:ScrollTo(at - 1)
-				b.grid:ScrollTo(at)
-				assert(dressed == 0, "the strip moved, and no card in view was dressed again: " .. dressed)
-				V.Refresh()
-				assert(dressed > 0, "a redraw of the journal dresses them again")
-				Card.Dress = wasDress
-			end
-			-- GLIDING, AND AT REST ON A ROW (Josh 2026-09-27): a notch glides a
-			-- row; stopped between rows, the strip settles on the nearest
-			b.grid:ScrollTo(0)
-			local pitch = b.layout.h + b.layout.rowGap
-			b.grid:GetScript("OnMouseWheel")(b.grid, -1)
-			local glide = b.grid:GetScript("OnUpdate")
-			assert(glide, "the wheel starts a glide")
-			glide(b.grid, 0.05)
-			assert(b.grid.offset > 0 and b.grid.offset < pitch, "part of the way after a moment: " .. b.grid.offset)
-			glide(b.grid, 1)
-			assert(b.grid.offset == pitch and not b.grid:GetScript("OnUpdate"),
-				("and a row on when it stops (%d of %d)"):format(b.grid.offset, pitch))
-			b.grid:ScrollTo(pitch * 0.4)
-			b.grid:Settle()
-			b.grid:GetScript("OnUpdate")(b.grid, 1)
-			assert(b.grid.offset == 0, "let go short of half a row, it goes back to the row: " .. b.grid.offset)
-			b.grid:ScrollTo(0)
-			-- THE ENEMY ASKED FOR (Josh 2026-09-27: Ragnaros wore the spider):
-			-- the old model is cleared first, and asked again while none comes
-			do
-				local calls, laters = {}, {}
-				local m = { ClearModel = function() calls[#calls + 1] = "clear" end,
-					SetCreature = function(_, id) calls[#calls + 1] = "set " .. id end,
-					GetModelFileID = function() return nil end }
-				local wasAfter = _G.C_Timer.After
-				_G.C_Timer.After = function(_, fn) laters[#laters + 1] = fn end
-				V.Creature(m, 11502)
-				_G.C_Timer.After = wasAfter
-				assert(calls[1] == "clear" and calls[2] == "set 11502", "cleared, then asked: " .. table.concat(calls, ", "))
-				laters[1]()
-				assert(calls[3] == "set 11502", "and asked again while nothing has come")
-				m.GetModelFileID = function() return 123 end
-				laters[2]()
-				assert(#calls == 3, "but not once it has")
-			end
-			-- A FACE AT THE GRID'S EDGE (Josh 2026-09-28): drawn whole, and the
-			-- grid's edge clips it
-			local p9 = b.cards[9].portrait
-			local _, wy, _, wh = BT.ExpeditionCard.Window(b.layout.w)
-			local room = b.grid:Room() > 0 and b.grid:Room()
-				or (BT.Book.HEIGHT - BT.Book.BODY_Y - BT.Book.COL_Y - BT.Book.PAD)
-			b.grid:ScrollTo(b.layout.rows[3].y + wy + wh / 2 - room)
-			assert(not p9.covered, "a face part out of view is shown")
-			local rare
-			for _, card in ipairs(b.cards) do
-				if card:IsShown() and card.keystone:IsShown() then rare = card end
-			end
-			assert(rare, "a rare's card wears its gem at the top of the arch")
-			b.grid:ScrollTo(0)
-			-- LIFTED, NOT GROWN (Josh 2026-09-26): the card under the cursor
-			-- rises a few units over its shadow and stays its size, so its
-			-- model is never framed afresh
-			local restingY = c.slotY
-			local creatureCalls = 0
-			c.portrait.SetCreature = function() creatureCalls = creatureCalls + 1 end
-			c:GetScript("OnEnter")(c)
-			assert(c.lifted and c:GetScale() == 1 and c.slotY == restingY, "a card lifts under the cursor, its size unchanged")
-			assert(c.shadow and c.shadow[1]:IsShown() and c.lit[1]:IsShown(), "over a shadow of its own, and brighter")
-			assert(creatureCalls == 0, "and its model is left exactly as it was")
-			c:GetScript("OnLeave")(c)
-			assert(not c.lifted and not c.shadow[1]:IsShown(), "and settles when the cursor leaves")
-			c.portrait.SetCreature = nil
-			-- STILL PORTRAITS (Josh 2026-09-25): held on a frame where the
-			-- client can, paused where it can only pause, and said so
-			local held = { FreezeAnimation = function(self, a, v, fr) self.at = { a, v, fr } end }
-			assert(V.Freeze(held) and held.at[1] == 0 and held.at[3] == 0 and V.freezeWith == "FreezeAnimation",
-				"a portrait is held on the first frame of standing")
-			local paused = { SetPaused = function(self, on) self.paused = on end }
-			assert(V.Freeze(paused) and paused.paused == true and V.freezeWith == "SetPaused",
-				"or paused, where that is all the client has")
-			-- both, where it has both: the pause is what may stop the effects
-			local both = { FreezeAnimation = held.FreezeAnimation, SetPaused = paused.SetPaused }
-			assert(V.Freeze(both) and both.at and both.paused and V.freezeWith == "FreezeAnimation + SetPaused",
-				"held and paused, where it has both: " .. tostring(V.freezeWith))
-			-- A POPUP (Josh 2026-09-26): a click opens the enemy over the dimmed
-			-- grid, which stays where it was
-			c:GetScript("OnClick")(c)
-			assert(V.open == c.npc and b.dim:IsShown() and b.column:IsShown()
-				and b.page.name:GetText():upper() == c.name:GetText(), "a click opens an enemy's popup over the grid")
-			assert(b.page.kills.value:GetText() == "1" and b.page.mastery.value:GetText() == "None"
-				and b.page.ladder.rungs[1].name:GetText() == "Bronze"
-				and b.page.ladder.togo == nil and b.page.ladder.rungs[4].tick:IsShown(),
-				"with its kills, and a tick on the bar for each metal (no \"to go\")")
-			assert(b.page.count:GetText():find("^1 of 12") and b.page.next:IsShown(), "and where it is among the grid's")
-			-- A MAN OR A WOMAN (Josh 2026-10-03: "male/female icons to switch
-			-- between male/female models (if they exist)"): an enemy met as
-			-- both wears a pair on its card and over its page's model; a click
-			-- shows the other look on both, and is kept
-			do
-				local npc = c.npc
-				local m = J.Store().enemies[npc]
-				local ST = V.Stage
-				ST.SetMode("model")
-				ST.Paint(b.page, b.page.enemy)
-				assert(not c.sexes:IsShown() and not b.page.sexes:IsShown(), "an enemy met as one look has no pair")
-				m.looks = { [J.MALE] = 4001, [J.FEMALE] = 4002 }
-				V.Refresh()
-				local card
-				for _, k in ipairs(b.cards) do
-					if k.npc == npc and k:IsShown() then
-						card = k
-					end
-				end
-				assert(card and card.sexes:IsShown() and b.page.sexes:IsShown(),
-					"met as both, its card and its page wear the pair")
-				local asked = {}
-				local function set(model)
-					return function(_, id, look)
-						asked[#asked + 1] = model .. " " .. tostring(id) .. ":" .. tostring(look)
-					end
-				end
-				card.portrait.SetCreature, b.page.model.SetCreature = set("card"), set("page")
-				local woman = card.sexes.marks[J.FEMALE]
-				woman:GetScript("OnClick")(woman)
-				local said = table.concat(asked, ", ")
-				assert(BT.settings.expeditionUI.looks[npc] == J.FEMALE, "the choice is kept")
-				assert(said:find("card " .. npc .. ":4002", 1, true) and said:find("page " .. npc .. ":4002", 1, true),
-					"and the card and the page both show her: " .. said)
-				assert(woman.lit and not card.sexes.marks[J.MALE].lit and b.page.sexes.marks[J.FEMALE].lit,
-					"her mark is lit on both")
-				-- the other sex's model file is not a new body (and a redraw, and back)
-				local wasBody, bodies = J.Body, 0
-				J.Body = function() bodies = bodies + 1 end
-				card.portrait.GetModelFileID = function() return 119563 end
-				V.LearnBody(card.portrait)
-				assert(bodies == 0, "a look you chose is not learnt as the enemy's body")
-				J.Body, card.portrait.GetModelFileID = wasBody, nil
-				-- the pointer on a mark keeps the card lifted
-				card:GetScript("OnEnter")(card)
-				local man = card.sexes.marks[J.MALE]
-				man:GetScript("OnEnter")(man)
-				assert(card.lifted and man.hot, "the card stays lifted with the pointer on a mark")
-				man:GetScript("OnLeave")(man)
-				assert(not card.lifted, "and settles when the pointer leaves it for somewhere else")
-				-- the page's pair is the model's, not the map's
-				ST.SetMode("map")
-				ST.Paint(b.page, b.page.enemy)
-				assert(not b.page.sexes:IsShown(), "there is no pair over the map")
-				ST.SetMode("model")
-				ST.Paint(b.page, b.page.enemy)
-				V.SetLook(npc, nil)
-				card.portrait.SetCreature, b.page.model.SetCreature = nil, nil
-				m.looks = nil
-				V.Refresh()
-
-				-- A MODEL DRAWN IS A LOOK SEEN (Josh 2026-10-03: the card drew a
-				-- man and the page a woman): each says which, by its file
-				local MAN, WOMAN = 119940, 119563
-				local function draws(model, files, ids)
-					local i = 0
-					model.ClearModel = function(self) self.file = nil end
-					model.SetCreature = function(self)
-						i = i + 1
-						self.file = files[((i - 1) % #files) + 1]
-					end
-					model.GetModelFileID = function(self) return self.file or 0 end
-					model.GetDisplayInfo = function(self) return ids and ids[self.file] or 0 end
-					return function() return i end
-				end
-				local ids = { [MAN] = 4001, [WOMAN] = 4002 }
-				draws(card.portrait, { MAN }, ids)
-				card.portrait:SetCreature(npc)
-				V.LearnLook(card.portrait)
-				assert(m.looks and m.looks[J.MALE] == 4001 and not card.sexes:IsShown(),
-					"a portrait drawn as a man says so; one look is not a pair")
-				draws(b.page.model, { WOMAN }, ids)
-				b.page.model:SetCreature(npc)
-				V.LearnLook(b.page.model)
-				assert(m.looks[J.FEMALE] == 4002 and card.sexes:IsShown() and b.page.sexes:IsShown(),
-					"the page drawn as a woman, and the card and the page wear the pair at once")
-				-- chosen with no id to ask by: asked again until the game draws her
-				m.looks[J.FEMALE] = true
-				local asks = draws(card.portrait, { MAN, WOMAN })
-				local wasRerolls = V.lookStats.rerolls
-				V.SetLook(npc, J.FEMALE)
-				assert(card.portrait.file == WOMAN and asks() == 2 and V.lookStats.rerolls == wasRerolls + 1,
-					"chosen with no id, the card is asked again until it draws her: " .. asks())
-				assert(card.sexes.marks[J.FEMALE].lit and not card.sexes.marks[J.MALE].lit, "and her mark is lit")
-				-- a game that never draws her: asked a few times, then left
-				asks = draws(card.portrait, { MAN })
-				V.ShowLook(npc)
-				assert(asks() == 1 + V.REROLLS, "asked again no more than " .. V.REROLLS .. " times: " .. asks())
-				V.SetLook(npc, nil)
-
-				-- THE OTHER LOOK, ASKED FOR in the background, the open page's first
-				local exp = BT.GetModule("expedition")
-				local hadModel, hadOpen = exp.probeModel, V.open
-				local probe = _G.CreateFrame("PlayerModel")
-				exp.probeModel = probe
-				m.looks, m.lookTries, m.oneLook = { [J.MALE] = 4001 }, nil, nil
-				V.open = npc
-				draws(probe, { MAN, MAN, WOMAN }, ids)
-				_G.InCombatLockdown = function() return true end
-				assert(exp.ProbeTick() == "fight" and exp.probing == nil, "nothing is asked in a fight")
-				_G.InCombatLockdown = function() return false end
-				assert(exp.ProbeTick() == "asked" and exp.probing == npc, "out of it, the open enemy is asked for first")
-				exp.ProbeTick()
-				exp.ProbeTick()
-				assert(exp.ProbeTick() == "read" and J.Looks(m) and m.looks[J.FEMALE] == 4002 and m.lookTries == 3,
-					"a man, a man, then a woman: both found in three tries")
-				assert(not exp.WantsLook(npc, m) and b.page.sexes:IsShown(), "and asked no more, the pair on its page")
-				-- the same sex every time: settled as one look
-				m.looks, m.lookTries = { [J.MALE] = 4001 }, nil
-				draws(probe, { MAN }, ids)
-				for _ = 1, exp.PROBE_TRIES + 1 do
-					exp.ProbeTick()
-				end
-				assert(m.oneLook and m.lookTries == exp.PROBE_TRIES and not exp.WantsLook(npc, m),
-					"a man every time: one look, and not asked again")
-				-- a wolf's model is neither: settled after two
-				m.looks, m.lookTries, m.oneLook = nil, nil, nil
-				exp.probing = nil
-				draws(probe, { 123388 })
-				for _ = 1, exp.PROBE_NEITHER + 1 do
-					exp.ProbeTick()
-				end
-				assert(m.oneLook and m.lookTries == exp.PROBE_NEITHER and m.looks == nil,
-					"a model that is neither, twice: nothing to switch")
-				-- not drawn yet: asked again, and given up on for the session
-				m.oneLook, m.lookTries = nil, nil
-				exp.probing = nil
-				probe.SetCreature = function() end
-				probe.GetModelFileID = function() return 0 end
-				exp.ProbeTick()
-				assert(exp.ProbeTick() == "missed" and m.lookTries == nil, "a model not drawn is no try")
-				exp.probing, exp.probeModel, V.open = nil, hadModel, hadOpen
-				m.looks, m.lookTries, m.oneLook = nil, nil, nil
-				card.portrait.SetCreature, card.portrait.ClearModel = nil, nil
-				card.portrait.GetModelFileID, card.portrait.GetDisplayInfo = nil, nil
-				b.page.model.SetCreature, b.page.model.ClearModel = nil, nil
-				b.page.model.GetModelFileID, b.page.model.GetDisplayInfo = nil, nil
-				V.Refresh()
-			end
-			-- THE WHOLE LADDER (Josh 2026-09-27): Mor'Ladim at exactly Gold
-			-- (10 of 2/5/10/20) showed an empty bar; it runs under the names now
-			local share = V.LadderShare
-			assert(share(3, 10, 10, 20, 4) == 0.625, "just at Gold, the bar reaches Gold's name")
-			assert(share(3, 15, 10, 20, 4) == 0.75, "half way on to Platinum, half way between the names")
-			assert(share(0, 1, nil, 2, 4) == 0.0625 and share(4, 30, 20, nil, 4) == 1,
-				"a first kill a little way toward Bronze, every mastery the whole bar")
-			assert(b.page.ladder.fill:IsShown(), "an enemy with a kill shows some of the bar")
-			-- EVERY PART OF THE LINE UNDER THE NAME (Josh 2026-09-27): a rare
-			-- elite with no beast family kept only its type
-			local rareElite = BT.Expedition.Store().enemies[250005]
-			local family = rareElite.family
-			rareElite.family = nil
-			V.Open(250005)
-			local meta = b.page.meta:GetText() or ""
-			assert(meta:find("Rare elite", 1, true) and meta:find("Zephras Isle", 1, true) and meta:find("Level 5", 1, true),
-				"an enemy with no family still says its level, rank and zone: " .. meta)
-			rareElite.family = family
-			-- ONE CRITTER (Josh 2026-09-28, a Sickly Deer: "Critter · Level 5 ·
-			-- Critter"): a category that is its type is said once
-			local kind, rank = rareElite.kind, rareElite.rank
-			rareElite.kind, rareElite.rank = "Critter", "critter"
-			V.Open(250005)
-			meta = b.page.meta:GetText() or ""
-			local critters = 0
-			for _ in meta:gmatch("Critter") do critters = critters + 1 end
-			assert(critters == 1, "a critter is said to be a critter once: " .. meta)
-			rareElite.kind, rareElite.rank = kind, rank
-			V.Open(c.npc)
-			-- WHEN A MODEL ARRIVES (22:05, "Window.lua:486: attempt to call a
-			-- nil value"): the stub never loads one, so its handlers are run
-			-- here, as the client runs them - with a model file to learn
-			for _, m in ipairs({ b.page.model, c.portrait }) do
-				m.GetModelFileID = function() return 123456 end
-				m:GetScript("OnModelLoaded")(m)
-				m.GetModelFileID = nil
-			end
-			assert(BT.Expedition.Store().enemies[c.npc].body == 123456, "a model that arrives tells us its body")
-			-- THE LORE, SET OUT (Josh 2026-09-26): the best page bare, the
-			-- rest under headings with an ornament between, one credit last
-			local MJ = BT.Expedition
-			local wiki = MJ.WikiLore
-			MJ.WikiLore = function()
-				return { { title = "Timberling", text = "Bog beasts, [Fel Moss] and all." },
-					{ title = "Elemental", text = "Ageless spirits." },
-				{ title = "Timber Wolf (mob)", text = "Wolves of Northshire." } }
-			end
-			V.Refresh()
-			local lp = b.page.lorePieces
-			assert(not lp[1].rule:IsShown() and not lp[1].head:IsShown()
-				and lp[1].text:GetText() == "Bog beasts, Fel Moss and all.", "the best page first, bare, its links plain")
-			assert(lp[2].rule:IsShown() and lp[2].head:GetText() == "ELEMENTAL", "the next under its title, an ornament over it")
-			assert(lp[3].head:GetText() == "TIMBER WOLF", "a heading leaves off the wiki's \"(mob)\": " .. tostring(lp[3].head:GetText()))
-			-- an enemy the database gives no spells has no Abilities panel, and
-			-- the lore starts under the ladder
-			assert(not b.page.abilities:IsShown(), "no abilities panel without abilities")
-			local loreAt = b.page.loreBox._points.TOPLEFT.y
-			assert(loreAt == -b.page.loreTop, "the lore under the ladder: " .. tostring(loreAt))
-			assert(b.page.loreFrom == nil,
-				"and no credit under the enemy: it is on the Expedition's settings page")
-			-- ABILITIES FROM THE DATABASE (Josh 2026-09-30): the enemy's spells
-			-- from Modules/Expedition/AbilityData.lua, named by the game; a spell
-			-- this client doesn't have is left out
-			do
-				local npc = b.page.loreFor
-				local data, hadSpell = BT.ExpeditionAbilities, _G.C_Spell
-				assert(type(data) == "table" and data[2177] and data[2177][1] == 5884,
-					"the database's list is loaded: a Writhing Highborne casts Banshee Curse")
-				-- (21150: Azuregos's "Summon Player", the server's own mechanic,
-				-- left out: Josh 2026-10-18)
-				local NAMES = { [5884] = "Banshee Curse", [133] = "Fireball", [143] = "Fireball", [21150] = "Summon Player" }
-				_G.C_Spell = { GetSpellInfo = function(id)
-					return NAMES[id] and { name = NAMES[id], iconID = 136183 } or nil
-				end }
-				data[npc] = { 5884, 133, 143, 21150, 999999 }
-				V.Refresh()
-				-- IN VIEW (Josh 2026-10-03: "the abilities need to be in a more
-				-- prominent position"): a panel of their own under the ladder,
-				-- and the lore under that
-				local panel, piece = b.page.abilities, b.page.abilityRow
-				assert(panel:IsShown() and piece.icons._parent == panel, "its abilities, in a panel of their own")
-				-- a frame with no size is not drawn, nor what is in it
-				local pts = piece.icons._points
-				assert(pts.TOPLEFT and pts.TOPLEFT.rel == panel and pts.RIGHT and pts.RIGHT.rel == panel,
-					"the row is held at both sides of the panel, so it has a width")
-				assert(b.page.loreBox._points.TOPLEFT.y < loreAt,
-					"and the lore starts under them: " .. tostring(b.page.loreBox._points.TOPLEFT.y))
-				for _, lore in ipairs(b.page.lorePieces) do
-					assert(not (lore.head:IsShown() and tostring(lore.head:GetText()):find("ABILITIES")),
-						"not a section of the lore any more")
-				end
-				-- A ROW OF ICONS (Josh 2026-10-01): two ranks as one, an unknown
-				-- spell left out, side by side, and no words
-				local cells = piece.icons and piece.icons.cells
-				assert(piece.icons:IsShown(), "the abilities are icons")
-				assert(cells[1]:IsShown() and cells[2]:IsShown() and not (cells[3] and cells[3]:IsShown()),
-					"one icon for each ability, and none for the server's Summon Player")
-				assert(cells[1].spell.name == "Banshee Curse" and cells[2].spell.name == "Fireball",
-					"in order of their names")
-				local _, _, _, x1, y1 = cells[1]:GetPoint(1)
-				local _, _, _, x2, y2 = cells[2]:GetPoint(1)
-				assert(y1 == y2 and x2 - x1 == 38, "on one line, a margin between: " .. tostring(x2 - x1))
-				assert(b.page.lorePieces[2].head:GetText() == "ELEMENTAL", "and the lore's pages one after another")
-				-- the game's own card for an ability: its name and description
-				local tip, asked = _G.GameTooltip, nil
-				local hadSet = tip.SetSpellByID
-				tip.SetSpellByID = function(_, id) asked = id end
-				cells[2]:GetScript("OnEnter")(cells[2])
-				assert(asked == 133, "the pointer on Fireball's icon shows Fireball's card: " .. tostring(asked))
-				cells[2]:GetScript("OnLeave")(cells[2])
-				tip.SetSpellByID = hadSet
-				data[npc], _G.C_Spell = nil, hadSpell
-				V.Refresh()
-				assert(not panel:IsShown() and not piece.icons:IsShown(), "and an enemy without abilities has no panel")
-				assert(not cells[1]:IsShown(), "none at all")
-				assert(b.page.loreBox._points.TOPLEFT.y == loreAt, "and the lore moves back up")
-			end
-			MJ.WikiLore = wiki
-			V.Refresh()
-			-- THE STAGE AS A MAP (Josh 2026-09-28): a switch in its corner, the
-			-- whole zone fitted with a dot for each kill, a dungeon's loading
-			-- screen, and a word when there is nothing to draw
-			local ST, pg = V.Stage, b.page
-			assert(ST and pg.view and pg.map, "a Model · Map switch on the stage")
-			local art = { lw = 1002, lh = 668, tw = 256, th = 256, cols = 4, files = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 } }
-			local fit = ST.Layout(art, 310, 218, 1)
-			assert(math.abs(fit.k - 310 / 1002) < 1e-9 and fit.x == 0 and fit.y > 0 and math.abs(fit.w - 310) < 1e-9,
-				"the whole zone, its shape kept, as big as the stage allows")
-			local pieces = ST.Tiles(art, fit.k)
-			local last = pieces[12]
-			assert(#pieces == 12 and math.abs(last.r - (1002 - 768) / 256) < 1e-9 and math.abs(last.b - (668 - 512) / 256) < 1e-9,
-				"the last row and column only as much of their tiles as is map")
-			local x, y = ST.Place(fit, 0.5, 0.5)
-			assert(math.abs(fit.x + x - 155) < 1e-6 and math.abs(fit.y + y - 109) < 1e-6, "a spot in the middle of the zone is in the middle")
-			-- ZOOMED AND MOVED (Josh 2026-09-28: "if we could zoom and pan the map")
-			local close = ST.ZoomAt(art, fit, 2, 155, 109)
-			local cx, cy = ST.Place(close, 0.5, 0.5)
-			assert(close.zoom == 2 and math.abs(close.w - 620) < 1e-6 and math.abs(close.x + cx - 155) < 1e-6
-				and math.abs(close.y + cy - 109) < 1e-6, "the wheel comes closer, and what was under the pointer stays under it")
-			local moved = ST.Move(art, close, 50, 0)
-			assert(math.abs(moved.x - (close.x + 50)) < 1e-6, "a drag moves it")
-			local edge = ST.Move(art, close, 10000, 10000)
-			assert(edge.x == 0 and edge.y == 0, "but never so far that the map leaves the stage")
-			assert(ST.Move(art, fit, 100, 100).x == fit.x, "and the whole zone, fitted, does not move at all")
-			assert(ST.ZoomAt(art, fit, 1000, 0, 0).zoom == ST.ZOOM_MAX and ST.ZoomAt(art, fit, 0.001, 0, 0).zoom == 1,
-				"no closer than " .. ST.ZOOM_MAX .. " times, and no further than the whole zone")
-			local enemy = MJ.Store().enemies[c.npc]
-			local hadArt, hadSpots, hadMap, hadInstance = V.MapArt, enemy.spots, enemy.map, enemy.instance
-			local hadZone, hadX, hadY = enemy.zone, enemy.mx, enemy.my
-			V.MapArt = function() return { lw = 1002, lh = 668, tw = 256, th = 256, cols = 4,
-				files = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 } } end
-			enemy.map, enemy.spots, enemy.instance, enemy.mx, enemy.my = 1438, { { 1438, 0.2, 0.3 }, { 1438, 0.6, 0.7 } }, nil, nil, nil
-			pg.map._width, pg.map._height = 310, 218
-			ST.SetMode("map")
-			local drawn, tiles, dots = ST.Paint(pg, enemy)
-			assert(drawn == "map" and tiles == 12 and dots == 2 and not pg.model:IsShown() and pg.map:IsShown(),
-				"the map instead of the model, with a dot for each kill: " .. tostring(drawn))
-			-- ROUND AND SEE-THROUGH (Josh 2026-09-28), ONE SIZE (Josh 2026-10-03:
-			-- "All the map pins should be the same size")
-			assert(pg.map.dots[2]._width == ST.DOT and pg.map.dots[4]._width == ST.DOT,
-				"every kill's dot the same size: " .. tostring(pg.map.dots[2]._width) .. " and " .. tostring(pg.map.dots[4]._width))
-			assert(tostring(pg.map.dots[2]._texture):find("TempPortraitAlphaMask", 1, true),
-				"a disc, not a square")
-			assert(pg.map.dots[2]._drawSub == 2 and pg.map.dots[1]._drawSub == 1
-				and pg.map.dots[4]._drawSub == 2 and pg.map.dots[3]._drawSub == 1,
-				"each dot drawn over its ring")
-			assert(pg.hint:GetText():find("2 kills marked", 1, true) and pg.hint:GetText():find("Wheel: zoom", 1, true),
-				"and the hint says so: " .. tostring(pg.hint:GetText()))
-			-- the wheel over the map, then Reset view: the whole zone again
-			local hadCursor = _G.GetCursorPosition
-			_G.GetCursorPosition = function() return 0, 0 end
-			pg.map:GetScript("OnMouseWheel")(pg.map, 1)
-			assert(pg.map.fit.zoom > 1, "the wheel over the map comes closer")
-			pg.reset:GetScript("OnClick")(pg.reset)
-			assert(pg.map.fit.zoom == 1, "and Reset view shows the whole zone again")
-			-- the drag follows the pointer only while the button is down
-			-- (Josh 2026-09-30, review)
-			assert(not pg.map:GetScript("OnUpdate"), "the map does nothing each frame until it is dragged")
-			pg.map:GetScript("OnMouseDown")(pg.map)
-			assert(pg.map:GetScript("OnUpdate"), "a drag follows the pointer")
-			pg.map:GetScript("OnMouseUp")(pg.map)
-			assert(not pg.map:GetScript("OnUpdate"), "and stops when it is let go")
-			_G.GetCursorPosition = hadCursor
-			enemy.instance, enemy.zone = "party", "The Deadmines"
-			assert(ST.Paint(pg, enemy) == "screen" and pg.map.screen._texture:find("LoadScreenDeadmines", 1, true),
-				"a dungeon's enemy: its loading screen, there being no map")
-			assert(pg.hint:GetText() == "Killed in a dungeon. Dungeons have no map.", "and the hint says so")
-			enemy.zone = "Some Forever Crypt"
-			ST.Paint(pg, enemy)
-			assert(pg.map.screen._texture:find("LoadScreenDungeon", 1, true), "one the list does not know: the game's dungeon screen")
-			enemy.instance, enemy.zone = "raid", "Molten Core"
-			ST.Paint(pg, enemy)
-			assert(pg.hint:GetText() == "Killed in a raid. Raids have no map.",
-				"a raid's enemy is met in a raid: " .. tostring(pg.hint:GetText()))
-			-- BY ITS ZONE TOO (2026-10-17, audit): a dungeon's enemy killed
-			-- before kills noted where they were is still in a dungeon
-			enemy.instance, enemy.zone = nil, "The Deadmines"
-			assert(ST.Paint(pg, enemy) == "screen" and pg.hint:GetText() == "Killed in a dungeon. Dungeons have no map.",
-				"a dungeon's enemy from before, by its zone: its loading screen")
-			enemy.zone = hadZone
-			local artWas = V.MapArt
-			V.MapArt = function() return nil end
-			assert(ST.Paint(pg, enemy) == "none" and pg.map.note:GetText() == "The game has no map of this zone.",
-				"a place with no map says so: " .. tostring(pg.map.note:GetText()))
-			V.MapArt = artWas
-			enemy.instance, enemy.spots, enemy.map, enemy.mx = nil, nil, nil, nil
-			assert(ST.Paint(pg, enemy) == "none" and pg.map.note:GetText() == "No kills marked yet. Kill one to mark the map.",
-				"nothing on record: says so, and what fills it")
-			ST.SetMode("model")
-			assert(ST.Paint(pg, enemy) == "model" and pg.model:IsShown() and not pg.map:IsShown(), "and back to the model")
-			V.MapArt, enemy.spots, enemy.map, enemy.instance = hadArt, hadSpots, hadMap, hadInstance
-			enemy.zone, enemy.mx, enemy.my = hadZone, hadX, hadY
-			b.page.next:GetScript("OnClick")(b.page.next)
-			assert(V.open == V.enemies[2].npc and b.page.count:GetText():find("^2 of 12"), "the arrow steps to the next")
-			b.page:GetScript("OnKeyDown")(b.page, "LEFT")
-			assert(V.open == c.npc, "and the arrow key back")
-			b.page:GetScript("OnKeyDown")(b.page, "LEFT")
-			assert(V.open == V.enemies[12].npc, "round from the first to the last")
-			-- THE KEYS GO BACK TO THE GAME (2026-12-21, review): after an arrow
-			-- the page kept every key until the next one, and a fight that began
-			-- in between left it so
-			do
-				local passes
-				b.page.SetPropagateKeyboardInput = function(_, on) passes = on end
-				local hadAfter, nextFrame = _G.C_Timer.After, {}
-				_G.C_Timer.After = function(_, fn) nextFrame[#nextFrame + 1] = fn end
-				b.page:GetScript("OnKeyDown")(b.page, "RIGHT")
-				assert(passes == false and #nextFrame > 0, "the arrow is the page's own")
-				for _, fn in ipairs(nextFrame) do fn() end
-				assert(passes == true, "and a frame later the keys are the game's again")
-				b.page:GetScript("OnKeyDown")(b.page, "LEFT")
-				b.page:GetScript("OnEvent")(b.page, "PLAYER_REGEN_DISABLED")
-				assert(passes == true, "and as a fight begins")
-				_G.C_Timer.After, b.page.SetPropagateKeyboardInput = hadAfter, nil
-			end
-			b.page:GetScript("OnKeyDown")(b.page, "ESCAPE")
-			assert(V.open == nil and not b.dim:IsShown() and V.IsShown(), "Escape closes the popup, not the window")
-			assert(c.portrait:IsShown() and not c.portrait.covered, "and the grid's portraits come back")
-			-- one portrait behind the popup's model, one off to the side
-			local function at(f, l, t, w, h)
-				f.GetLeft = function() return l end
-				f.GetTop = function() return t end
-				f.GetWidth = function() return w end
-				f.GetHeight = function() return h end
-			end
-			local stage, behind, beside = b.page.stage, c.portrait, b.cards[5].portrait
-			at(stage, 500, 700, 448, 220)
-			at(behind, 520, 650, 150, 100)
-			at(beside, 1100, 650, 150, 100)
-			c:GetScript("OnClick")(c)
-			assert(not behind:IsShown() and beside:IsShown() and not beside.covered,
-				"only a portrait behind the popup's model is put away; the rest stay, dimmed")
-			b.page:GetScript("OnKeyDown")(b.page, "ESCAPE")
-			assert(behind:IsShown(), "and it comes back when the popup closes")
-			for _, f in ipairs({ stage, behind, beside }) do
-				f.GetLeft, f.GetTop, f.GetWidth, f.GetHeight = nil, nil, nil, nil
-			end
-			c:GetScript("OnClick")(c)
-			-- YOURS TO FRAME (Josh 2026-09-26): right-drag moves it, the wheel
-			-- comes closer, Reset view is the client's framing again
-			local pm = b.page.model
-			local cursor = _G.GetCursorPosition
-			assert(not pm:GetScript("OnUpdate"), "the model does nothing each frame until it is dragged")
-			pm:GetScript("OnMouseDown")(pm, "RightButton")
-			_G.GetCursorPosition = function() return 420, 310 end
-			pm:GetScript("OnUpdate")(pm, 0.1)
-			pm:GetScript("OnMouseUp")(pm, "RightButton")
-			assert(not pm:GetScript("OnUpdate"), "and stops when it is let go")
-			assert(math.abs(pm.panY - 0.2) < 1e-9 and math.abs(pm.panZ - 0.1) < 1e-9,
-				("right-drag moves it right and up (%s, %s)"):format(tostring(pm.panY), tostring(pm.panZ)))
-			pm:GetScript("OnMouseWheel")(pm, 1)
-			assert(pm.zoom < 1, "the wheel comes closer")
-			_G.GetCursorPosition = cursor
-			b.page.reset:GetScript("OnClick")(b.page.reset)
-			assert(pm.panY == 0 and pm.panZ == 0 and pm.zoom == 1 and pm.facing == 0,
-				"Reset view puts it back as the client framed it")
-			-- THE MAP BEHIND THE PORTRAIT (Josh 2026-09-26): a patch no wider
-			-- than a tile, from the tiles it touches, placed to fill the card
-			local art = { lw = 1002, lh = 668, tw = 256, th = 256, cols = 4, files = {} }
-			for f = 1, 12 do art.files[f] = 1000 + f end
-			local pieces = V.ArtPieces(art, 0.5, 0.5, 138, 104)
-			local area, inRange = 0, true
-			for _, p in ipairs(pieces) do
-				area = area + p.w * p.h
-				for _, v in ipairs({ p.l, p.r, p.t, p.b }) do
-					inRange = inRange and v >= 0 and v <= 1
-				end
-			end
-			assert(#pieces >= 1 and #pieces <= 4 and inRange and math.abs(area - 138 * 104) < 0.5,
-				("the patch fills the card from at most four tiles (%d pieces, %.1f of %d)"):format(#pieces, area, 138 * 104))
-			local corner = V.ArtPieces(art, 0, 0, 138, 104)
-			assert(corner[1].file == 1001 and corner[1].l == 0 and corner[1].t == 0,
-				"a spot at the map's corner keeps the patch on the map")
-			b.dim:GetScript("OnMouseDown")(b.dim, "LeftButton")
-			assert(V.open == nil and b.column:IsShown() and not b.dim:IsShown(), "a click outside it closes the popup")
-			-- CARDS OR A LIST (Josh 2026-09-26): the list is three slim rows
-			-- across, and the cards are put away while it is up
-			b.layouts.buttons[2]:GetScript("OnClick")(b.layouts.buttons[2])
-			local rowsShown = 0
-			for _, r in ipairs(b.rows or {}) do
-				if r:IsShown() then rowsShown = rowsShown + 1 end
-			end
-			assert(b.layout.list and rowsShown == 12 and shown() == 0,
-				("the list shows every enemy as a row, and no cards (%d rows, %d cards)"):format(rowsShown, shown()))
-			local row = b.rows[1]
-			assert(row.name:GetText() and row.kills:GetText() == "1" and row.npc, "a row has the enemy's name and kills")
-			-- A TABLE (Josh 2026-09-28: "column headers, and a single row for
-			-- each enemy. Keep the avatars."): one row an enemy, as wide as the grid,
-			-- a cell a column, and the headings over it
-			assert(b.layout.rows[1] and #b.layout.rows[1].items == 1 and #b.layout.rows == 12,
-				"one enemy a row")
-			assert(b.listHead:IsShown() and b.listHead.labels[1]:GetText() == "NAME"
-				and b.listHead.labels[#b.listHead.labels]:GetText() == "PTS", "the column headings over the list")
-			local m1 = MJ.Store().enemies[row.npc]
-			assert(row.cells.type:GetText() == MJ.KindOf(m1) and row.cells.zone == nil and row.cells.family == nil
-				and row.cells.rank:GetText() ~= nil and row.cells.tier:GetText() ~= nil and row.face ~= nil,
-				"each row's cells: rank, type, level, kills, mastery, points, and its face (no family or zone in the narrower window)")
-			-- THE ROW'S RIM IS THE MASTERY, THICKER FOR EACH METAL, AND THE
-			-- NAME IS THE RANK (Josh 2026-10-18: "same as the card view", then
-			-- "Maybe we should just color the mobs name instead?")
-			do
-				local Card, panels = BT.ExpeditionCard, BT.Pill.Panels()
-				local tier = MJ.Mastery(1, m1)
-				local h = panels[row]
-				assert(h.edgeColour[1] == Card.TIERS[tier].color[1] and h.edgeColour[3] == Card.TIERS[tier].color[3]
-					and h.ownThick == V.LIST_THICK[tier], "the row's rim is its mastery's metal, as thick as it")
-				assert(V.LIST_THICK[1] < V.LIST_THICK[2] and V.LIST_THICK[2] < V.LIST_THICK[3]
-					and V.LIST_THICK[3] < V.LIST_THICK[4], "each metal thicker than the one before")
-				for t = 1, 4 do
-					local mc = MJ.MASTERY[t].color
-					assert(Card.TIERS[t].color[1] == mc[1] and Card.TIERS[t].color[2] == mc[2] and Card.TIERS[t].color[3] == mc[3],
-						"the cards' metals are the masteries': " .. MJ.MASTERY[t].name)
-				end
-				local wasRank = m1.rank
-				m1.rank = "normal"
-				V.Refresh()
-				local c = row.name._textColor
-				assert(c[1] == 1 and c[2] == 1 and c[3] == 1, "an ordinary enemy's name is white")
-				m1.rank = "elite"
-				V.Refresh()
-				local _, _, gold = V.CategoryOf(m1)
-				c = row.name._textColor
-				assert(c[1] == gold[1] and c[2] == gold[2] and c[3] == gold[3] and c[2] < 1,
-					"an elite's in its rank's colour, as its Rank cell")
-				m1.rank = wasRank
-				V.Refresh()
-				assert(row.edge == nil and row.ringOut == nil, "and no edge or ring by the face")
-			end
-			local cols = V.ListColumns(b.layout.w)
-			local lastCol = cols[#cols]
-			assert(cols[1].w >= 150 and lastCol.x + lastCol.w <= b.layout.w,
-				"the name has room, and every column fits the row: " .. cols[1].w .. " wide for names")
-			assert(b.listHead.labels[2]._points.BOTTOMLEFT.x == b.layout.left + cols[2].x,
-				"each heading over its column")			-- SORTED BY ITS HEADINGS (Josh 2026-09-28: "Should be able to click
-			-- the headers to sort asc/desc")
-			local function heading(key)
-				for _, btn in ipairs(b.listHead.buttons) do
-					if btn.key == key then return btn end
-				end
-			end
-			local function names()
-				local out = {}
-				for _, e in ipairs(V.enemies) do out[#out + 1] = e.m.name end
-				return out
-			end
-			heading("name"):GetScript("OnClick")(heading("name"))
-			local up = names()
-			assert(up[1] == "Mob 1" and up[2] == "Mob 10" and up[#up] == "Mob 9", "a heading sorts by its column, A to Z first: " .. table.concat(up, ","))
-			assert(heading("name").arrow:IsShown() and not heading("kills").arrow:IsShown(), "with an arrow on that heading alone")
-			heading("name"):GetScript("OnClick")(heading("name"))
-			local down = names()
-			assert(down[1] == "Mob 9" and down[#down] == "Mob 1", "the same heading again, the other way round")
-			heading("points"):GetScript("OnClick")(heading("points"))
-			local top = V.enemies[1]
-			assert(MJ.EnemyPoints(top.m, top.n) >= MJ.EnemyPoints(V.enemies[#V.enemies].m, V.enemies[#V.enemies].n)
-				and MJ.EnemyPoints(top.m, top.n) > 1, "a column of numbers starts with the most")
-			-- a level read beats the skull it once showed (2026-10-17, audit)
-			assert(V.ColumnValue({ m = { skull = true, lo = 35, hi = 35 } }, "level") == 35
-				and V.ColumnValue({ m = { skull = true } }, "level") == 1000,
-				"the level column sorts a level read as that level, and a skull alone above everything")
-			b.sorts.buttons[2]:GetScript("OnClick")(b.sorts.buttons[2])
-			assert(not heading("points").arrow:IsShown(), "and the toolbar's sort takes over from a heading")
-			-- A COLUMN THE TABLE NO LONGER HAS (2026-10-17, audit)
-			do
-				local u = BT.settings.expeditionUI
-				u.listSort, u.listDesc = "family", true
-				V.Refresh()
-				assert(u.listSort == nil and u.listDesc == nil,
-					"a table saved sorted by a column it no longer has takes the toolbar's order")
-			end
-			b.sorts.buttons[1]:GetScript("OnClick")(b.sorts.buttons[1])
-			row:GetScript("OnClick")(row)
-			assert(V.open == row.npc and b.dim:IsShown(), "a row opens the enemy's popup")
-			-- HIDDEN MID-DRAG (2026-10-17, audit): the model lets go
-			do
-				local pm, hadCursor = b.page.model, _G.GetCursorPosition
-				_G.GetCursorPosition = function() return 100, 100 end
-				pm:GetScript("OnMouseDown")(pm, "LeftButton")
-				assert(pm:GetScript("OnUpdate") and pm.turning, "a drag turns the model")
-				pm:GetScript("OnHide")(pm)
-				assert(not pm:GetScript("OnUpdate") and not pm.turning, "and a model hidden mid-drag lets go")
-				_G.GetCursorPosition = hadCursor
-			end
-			b.page.close:GetScript("OnClick")(b.page.close)
-			assert(V.open == nil and not b.dim:IsShown(), "and its close button closes it")
-			b.layouts.buttons[1]:GetScript("OnClick")(b.layouts.buttons[1])
-			assert(not b.layout.list and shown() == 9 and not b.rows[1]:IsShown(), "and the cards come back")
-			assert(not b.listHead:IsShown(), "without the headings")
-			-- a row of the rail shows its type alone
-			rail[3]:GetScript("OnClick")(rail[3])
-			assert(rail[3].chosen and not rail[1].chosen and shown() == 6
-				and shown(function(card) return card.keystone:IsShown() end) == 3,
-				("picked on the rail, the undead alone (%d)"):format(shown()))
-			rail[1]:GetScript("OnClick")(rail[1])
-			assert(rail[1].chosen and shown() == 9, "and All is all of them again")
-			-- SEARCH (Josh 2026-09-27): typing goes to All and keeps the matches
-			rail[3]:GetScript("OnClick")(rail[3])
-			local edit = b.search.edit
-			local wasAfter = _G.C_Timer.After
-			_G.C_Timer.After = function(_, fn) fn() end
-			edit:SetText("mob 7")
-			edit:GetScript("OnTextChanged")(edit)
-			assert(rail[1].chosen and shown() == 1 and b.cards[1].name:GetText() == "MOB 7",
-				("a search is of All, and shows what matches (%d)"):format(shown()))
-			assert(not b.search.hint:IsShown() and b.search.clear:IsShown(), "with a cross to empty it")
-			edit:SetText("zzzz")
-			edit:GetScript("OnTextChanged")(edit)
-			assert(shown() == 0 and b.noMatch:IsShown(), "nothing found says so")
-			rail[3]:GetScript("OnClick")(rail[3])
-			edit:GetScript("OnTextChanged")(edit)
-			assert(V.query == nil and edit:GetText() == "" and rail[3].chosen and shown() == 6,
-				"a section picked ends the search")
-			_G.C_Timer.After = wasAfter
-			rail[1]:GetScript("OnClick")(rail[1])
-			-- VIEWS (Josh 2026-09-25): by zone, then by mastery
-			b.groups.buttons[2]:GetScript("OnClick")(b.groups.buttons[2])
-			assert(rail[2].label:GetText() == "Zephras Isle" and rail[2].count:GetText() == "12"
-				and not (rail[3] and rail[3]:IsShown()),
-				"grouped by zone, one zone on the rail: " .. tostring(rail[2].label:GetText()))
-			for i = 1, 2 do
-				m.Kill({ npc = 250011, name = "Mob 11", kind = "Undead", zone = "Zephras Isle",
-					guid = "Creature-0-1-2-3-250011-again" .. i }, "dead")
-			end
-			b.sorts.buttons[2]:GetScript("OnClick")(b.sorts.buttons[2])
-			assert(b.cards[1].npc == 250011 and b.cards[1].kills:GetText() == "3",
-				"sorted by mastery, the most killed is first: " .. tostring(b.cards[1].name:GetText()))
-			b.sorts.buttons[1]:GetScript("OnClick")(b.sorts.buttons[1])
-			assert(b.cards[1].name:GetText() == "MOB 1", "and back to A to Z")
-			b.groups.buttons[1]:GetScript("OnClick")(b.groups.buttons[1])
-			assert(rail[2].key == "Beast", "and back to types")
-			f.views.buttons[2]:GetScript("OnClick")(f.views.buttons[2])
-			assert(f.commendations:IsShown() and not f.journal:IsShown(), "the commendations view")
-			assert(f.commendations.rows[1]:IsShown(), "with its rows drawn")
-			assert(f.commendations.heads[1].text:GetText() == "UNIQUE KILLS"
-				and f.commendations.heads[1].count:GetText() == "30 points",
-				"what the unique kills are worth comes first: 9 at a point, a rare at 5, two rare elites at 8 - "
-					.. tostring(f.commendations.heads[1].count:GetText()))
-			assert(f.commendations.heads[2].text:GetText() == "MASTERIES", "then the masteries")
-			-- EARNED, AT A GLANCE (Josh 2026-09-27): lit and ticked; a tally
-			-- (what each unique kill is worth) is neither; and a view of the
-			-- earned alone, or of what is still to do
-			local ach = f.commendations
-			local function drawnRows()
-				local out = {}
-				for _, r in ipairs(ach.rows) do
-					if r:IsShown() then out[#out + 1] = r end
-				end
-				return out
-			end
-			local kindRow, earnedRow = ach.rows[1], nil
-			for _, r in ipairs(drawnRows()) do
-				earnedRow = earnedRow or (r.check:IsShown() and r)
-			end
-			assert(not kindRow.check:IsShown() and earnedRow and earnedRow.lit:IsShown(),
-				"a tally is plain, and an earned row is lit, with a tick")
-			assert(ach.tally:GetText():find("^%d+ of %d+ earned$"), "and the page says how many")
-			local tallies = 0
-			for _, g in ipairs(V.Groups(MJ.Counts())) do
-				if g.count then tallies = tallies + #g.list end
-			end
-			local everything = #drawnRows()
-			ach.shows.buttons[2]:GetScript("OnClick")(ach.shows.buttons[2])
-			local earnedRows = drawnRows()
-			for _, r in ipairs(earnedRows) do
-				assert(r.check:IsShown(), "Earned shows only what is earned: " .. tostring(r.title:GetText()))
-			end
-			ach.shows.buttons[3]:GetScript("OnClick")(ach.shows.buttons[3])
-			local todoRows = drawnRows()
-			for _, r in ipairs(todoRows) do
-				assert(not r.check:IsShown(), "In progress shows only what is not: " .. tostring(r.title:GetText()))
-			end
-			assert(#earnedRows > 0 and #todoRows > 0 and #earnedRows + #todoRows + tallies == everything,
-				("the two views and the tallies are All between them (%d + %d + %d of %d)")
-					:format(#earnedRows, #todoRows, tallies, everything))
-			ach.shows.buttons[1]:GetScript("OnClick")(ach.shows.buttons[1])
-			-- A TALLY BY THE TILE (2026-10-17, audit): in the Masteries group,
-			-- an enemy nearest its next mastery has its count and its bar, and
-			-- a tier somebody is at wears its metal
-			local nearTile
-			for _, r in ipairs(drawnRows()) do
-				if (r.title:GetText() or ""):find("^Mob") then
-					nearTile = nearTile or r
-				end
-			end
-			assert(nearTile and nearTile.right:GetText():find("^%d+ / %d+$") and nearTile.track:IsShown(),
-				"an enemy near its next mastery says how near, with a bar: "
-					.. tostring(nearTile and nearTile.right:GetText()))
-			local gold, plat = MJ.MASTERY[3], MJ.MASTERY[4]
-			BT.Book.DrawCommendations(ach, { ranks = MJ.RANKS, badge = MJ.RankBadge, points = 0, groups = {
-				{ key = "mastery", title = "Masteries", count = "5 points", list = {
-					{ id = "t:gold", title = "Gold", color = gold.color, points = 5, need = 1, have = 1, right = "1 enemy" },
-					{ id = "t:plat", title = "Platinum", color = plat.color, points = 0, need = 1, have = 0,
-						right = "0 enemies" },
-					{ id = "n:1", title = "Defias Bandit", points = 5, need = 100, have = 57, text = "100 kills" },
-				} },
-			} })
-			local goldTile, platTile, near = ach.rows[1], ach.rows[2], ach.rows[3]
-			assert(goldTile.title._textColor[1] == gold.color[1] and goldTile.title._textColor[3] == gold.color[3]
-				and not goldTile.check:IsShown() and not goldTile.track:IsShown() and goldTile.right:GetText() == "1 enemy",
-				"a tier somebody is at wears its metal, and is a count, not earned")
-			assert(platTile.title._textColor[3] < plat.color[3], "a tier nobody is at is grey")
-			assert(near.right:GetText() == "57 / 100" and near.track:IsShown() and near.fill:IsShown()
-				and not near.check:IsShown(), "57 kills of 100 says so, with its bar: " .. tostring(near.right:GetText()))
-			V.Refresh()
-			-- THE PAGE REDRAWN (Josh 2026-09-28): a rail with a row a group to
-			-- show it alone, and the points; the rank is the header's now
-			-- (UI/Book.lua)
-			local rail = ach.rail
-			local points, _, _, uniquePoints, masteryPoints = MJ.Points(MJ.Counts("char"))
-			local rankN, rankTitle = MJ.Rank(points)
-			local box = f.rank
-			assert(box.name:GetText() == rankTitle and box.line:GetText() == ("Rank %d of 10"):format(rankN)
-				and box.points:GetText():find(points, 1, true),
-				"the strip says the rank and the points: " .. tostring(box.points:GetText()))
-			assert(box.stats[1].label:GetText() == "KILLS" and box.stats[3].value:GetText() == tostring(points)
-				and not f.quote, "with the kills, the unique kills and the points, and no keeper's line")
-			-- THE BADGE (Josh 2026-09-29): the rank's own
-			assert(box.badge._texture == MJ.RankBadge(rankN) and box.badge._texture:find("Ranks\\rank" .. rankN, 1, true),
-				"the header shows the rank's badge: " .. tostring(box.badge._texture))
-			-- and at the start of its line in the dock, the shield alone
-			local em = BT.GetModule("expedition")
-			em.Update()
-			assert(em.badge and em.badge._texture == MJ.RankBadge(rankN)
-				and em.badge._texCoord and em.badge._texCoord[1] == BT.Dock.LINE_ICON_CROP[1],
-				"the dock's line starts with the rank's shield: " .. tostring(em.badge and em.badge._texture))
-			-- a preview from the Testing page shows another rank's, then yours again
-			BT.Dock.SetPreview("expedition", 10)
-			assert(em.badge._texture == MJ.RankBadge(10), "a previewed rank's badge")
-			-- and the Commendations page draws it too, as if just reached
-			assert(box.badge._texture == MJ.RankBadge(10) and box.name:GetText() == "Expedition Leader"
-				and box.next:GetText() == "Highest rank"
-				and ach.ladder.rungs[10].glow:IsShown() and not ach.ladder.rungs[10].badge._grey,
-				"the header's badge, title and line and the row of ranks follow the preview: " .. tostring(box.name:GetText()))
-			local xpMod = BT.GetModule("xp")
-			-- (the Level line is there only below the level cap)
-			if xpMod.shield and xpMod.frame:IsShown() then
-				BT.Dock.SetPreview("level", 60)
-				assert(tostring(xpMod.shield.number:GetText()) == "60" and xpMod.shield.rim._texture == xpMod.RIMS[7],
-					"the level previewed, on 60's rim")
-			end
-			BT.Dock.ClearPreviews()
-			assert(em.badge._texture == MJ.RankBadge(rankN), "and cleared, your own again")
-			-- and the ten ranks above the tiles: lit to yours, faded after it
-			local ladder = ach.ladder
-			assert(#ladder.rungs == 10 and ladder.rungs[10].name:GetText() == "Expedition Leader"
-				and ladder.rungs[10].badge._texture == MJ.RankBadge(10), "the ten ranks, each with its badge")
-			for i, r in ipairs(ladder.rungs) do
-				assert((r._grey == nil and r.badge._grey or false) == (i > rankN) and r.glow:IsShown() == (i == rankN),
-					("rank %d is lit up to yours (%d) and faded after it"):format(i, rankN))
-			end
-			ladder.rungs[10]:GetScript("OnEnter")(ladder.rungs[10])
-			ladder.rungs[10]:GetScript("OnLeave")(ladder.rungs[10])
-			-- a new rank's toast carries its badge, larger than an icon
-			-- A TOAST OPENS ITS COMMENDATION (Josh 2026-09-29: "I clicked the
-			-- Blooded toast and it took me here"): its group, everything
-			-- shown, and its tile outlined
-			local wantGroup, wantItem
-			for _, g in ipairs(V.Groups(MJ.Counts())) do
-				if not g.count and not wantItem then
-					wantGroup, wantItem = g.key, g.list[#g.list]
-				end
-			end
-			local u = MJ.Store() and BT.settings.expeditionUI
-			u.commendationShow, u.commendationPick = "done", "all"
-			V.Hide()
-			assert(V.ShowCommendation(wantItem.id) and V.IsShown(), "the toast's click opens the window")
-			assert(u.view == "commendations" and u.commendationShow == "all" and u.commendationPick == wantGroup,
-				("on its group (%s), everything shown"):format(tostring(u.commendationPick)))
-			local outlined
-			for _, r in ipairs(ach.rows) do
-				if r:IsShown() and r.focus[1]:IsShown() then
-					assert(not outlined, "only one tile is outlined")
-					outlined = r
-				end
-			end
-			assert(outlined and outlined.title:GetText() == wantItem.title,
-				"and its tile is outlined: " .. tostring(outlined and outlined.title:GetText()))
-			V.Show(nil, "commendations")
-			for _, r in ipairs(ach.rows) do
-				assert(not r.focus[1]:IsShown(), "opened plainly, nothing is outlined")
-			end
-			u.commendationPick = "all"
-			V.Refresh()
-			local TT = BT.ExpeditionToast
-			local heldQueue = TT.queue
-			for i = #heldQueue, 1, -1 do heldQueue[i] = nil end
-			local toastFrame = TT.Build()
-			toastFrame:Hide()
-			BT.GetModule("expedition").SampleRankToast()
-			local shownSpec = toastFrame.spec
-			assert(shownSpec and shownSpec.badge == MJ.RankBadge(rankN) and shownSpec.text:find(rankTitle, 1, true)
-				and toastFrame.icon._texture == shownSpec.badge and toastFrame.icon:GetHeight() == TT.BADGE_H,
-				"the rank toast shows the badge, the shield alone, as tall as it has room for")
-			local c = BT.Dock.LINE_ICON_CROP
-			local at = toastFrame.icon._points and toastFrame.icon._points.CENTER
-			assert(toastFrame.icon._texCoord and toastFrame.icon._texCoord[3] == c[3]
-				and at and at.x == TT.SLOT_X,
-				"cropped to the shield, at its own place in the toast")
-			-- the next toast with an icon has the whole of it again, where icons go
-			TT.Next()
-			TT.Push({ head = "Expedition", text = "An icon", icon = TT.RANK_ICON })
-			assert(toastFrame.icon._texCoord and toastFrame.icon._texCoord[3] == 0
-				and toastFrame.icon:GetHeight() == TT.ICON_SIZE and toastFrame.icon._points.CENTER
-				and toastFrame.icon._points.CENTER.x == TT.SLOT_X,
-				"an ordinary icon whole again, its middle where the badge's was")
-			TT.Next()
-			local earnedN, allN = ach.tally:GetText():match("^(%d+) of (%d+)")
-			assert(rail.rows[1].count:GetText() == ("%s / %s"):format(earnedN, allN), "and how many are earned of all")
-			local sums = rail.foot.rows
-			assert(sums[1].value:GetText() == tostring(uniquePoints) and sums[2].value:GetText() == tostring(masteryPoints)
-				and sums[4].value:GetText() == tostring(points), "and where the points come from, and their total")
-			assert(rail.rows[1].label:GetText() == "All" and rail.rows[1].chosen, "All first on the rail, and chosen")
-			local discovery
-			for _, r in ipairs(rail.rows) do
-				if r.key == "discover" then discovery = r end
-			end
-			discovery:GetScript("OnClick")(discovery)
-			local heads = {}
-			for _, h in ipairs(ach.heads) do
-				if h:IsShown() then heads[#heads + 1] = h.text:GetText() end
-			end
-			assert(#heads == 1 and heads[1] == "DISCOVERY" and discovery.chosen, "a group on the rail shows that group alone")
-			rail.rows[1]:GetScript("OnClick")(rail.rows[1])
-			-- tiles two across
-			local t1, t2 = ach.rows[1], ach.rows[2]
-			assert(t1._points.TOPLEFT.y == t2._points.TOPLEFT.y and t2._points.TOPLEFT.x > t1._points.TOPLEFT.x,
-				"commendations as tiles, side by side")
-			-- WHEN, AND BY WHAT (Josh 2026-09-28: "Earned dates and where")
-			local by = next(MJ.Store().enemies)
-			local line = V.EarnedLine({ at = 1790000000, by = by, group = "discover" })
-			assert(line:find("^Earned ") and line:find(MJ.Store().enemies[by].name, 1, true),
-				"an earned one says when, and the kill that earned it: " .. line)
-			-- JUST THIS CHARACTER (Josh 2026-09-29): no All characters to pick
-			assert(f.scopes == nil and not f.subtitle:GetText():find("All characters"), "the journal is this character's alone")
-			f.views.buttons[1]:GetScript("OnClick")(f.views.buttons[1])
-			-- A PAGE OF ITS OWN (Josh 2026-09-25): its switch at the top; its
-			-- line is a row of the Dock's page, dragged there
-			BT.Window.Build()
-			BT.Window.SetView("expedition")
-			assert(BT.Window.View() == "expedition" and BT.Window.Panel("expedition").enable,
-				"the Expedition has a page, with its switch on it")
-			-- LORE FROM THE QUEST LOG (Josh 2026-09-26): each quest read once,
-			-- its words kept, and the log's selection put back as it was
-			local saved = {}
-			for _, g in ipairs({ "GetNumQuestLogEntries", "GetQuestLogTitle", "SelectQuestLogEntry", "GetQuestLogSelection",
-				"GetQuestLogQuestText", "GetNumQuestLeaderBoards", "GetQuestLogLeaderBoard", "C_QuestLog", "QuestLogFrame" }) do
-				saved[g] = _G[g]
-			end
-			local selected = 7
-			local log = {
-				{ "Zephras Isle", true },
-				{ "Storm Warning", false, 4401, "The stormcallers gather on the cliffs. Al'Aketh Stormcaller leads them. Stop him.",
-					{ "Al'Aketh Stormcaller slain: 0/1" } },
-			}
-			_G.C_QuestLog = nil
-			_G.QuestLogFrame = nil
-			_G.GetNumQuestLogEntries = function() return #log end
-			_G.GetQuestLogTitle = function(i) local e = log[i]; return e[1], 1, nil, e[2], false, false, nil, e[3] end
-			_G.SelectQuestLogEntry = function(i) selected = i end
-			_G.GetQuestLogSelection = function() return selected end
-			_G.GetQuestLogQuestText = function() local e = log[selected]; return e and e[4] or "", "" end
-			_G.GetNumQuestLeaderBoards = function(i) return #(log[i][5] or {}) end
-			_G.GetQuestLogLeaderBoard = function(j, i) return log[i][5][j], "monster", false end
-			J.Learn({ npc = 252068, name = "Al'Aketh Stormcaller", kind = "Humanoid", zone = "Zephras Isle" })
-			local read = m.ReadQuests()
-			local al = J.Store().enemies[252068]
-			assert(read == 1 and al.lore and al.lore.quest == "Storm Warning"
-				and al.lore.line == "Al'Aketh Stormcaller leads them.",
-				"a quest in the log gives the enemy it names its lore: " .. tostring(al.lore and al.lore.line))
-			assert(selected == 7, "and the log's selection is put back")
-			assert(m.ReadQuests() == 0, "a quest already kept is not read again")
-			J.Store().quests[4401] = nil
-			_G.QuestLogFrame = { IsShown = function() return true end }
-			assert(m.ReadQuests() == 0, "nothing is read while the quest log is open in front of you")
-			-- A QUEST WITH NO STORY (Josh 2026-09-30, review): the selection is
-			-- put back whenever it moved, after a quest that gave nothing to read too
-			_G.QuestLogFrame = nil
-			log[2] = { "Silent Quest", false, 4402, "" }
-			selected = 7
-			assert(m.ReadQuests() == 0 and selected == 7,
-				"a quest with no story still puts the selection back: " .. tostring(selected))
-			for g, v in pairs(saved) do _G[g] = v end
-			al.lore = nil
-			-- A BOSS FIGHT WON (2026-10-17, audit): the boss's points are on the
-			-- dock's line at once, not at the next kill, and a rank they reach
-			-- is toasted
-			do
-				local c = MJ.Mine()
-				local hadBest, toasts = c.bestRank, BT.settings.expeditionToasts
-				BT.settings.expeditionToasts = false
-				m.Kill({ npc = 259950, name = "Mob Boss", kind = "Humanoid", rank = "elite", level = 5,
-					zone = "The Deadmines", instance = "party", myLevel = 5, guid = "Creature-0-1-2-3-259950-B" }, "dead")
-				m.notices, m.gain, m.gainToken = nil, nil, nil
-				local before = MJ.KeptScore()
-				local toasted
-				local wasToast = m.RankToast
-				m.RankToast = function(rank) toasted = rank end
-				c.bestRank = MJ.Rank(before + 4) - 1
-				assert(m.EncounterWon("Mob Boss") and m.eta:GetText():find(tostring(before + 4), 1, true)
-					and toasted == MJ.Rank(before + 4) and not m.EncounterWon("Mob Boss"),
-					"a boss marked after its kill puts its points on the line and checks the rank, once: "
-						.. tostring(m.eta:GetText()))
-				m.RankToast = wasToast
-				local s = MJ.Store()
-				s.enemies[259950], c.kills[259950], c.first[259950] = nil, nil, nil
-				for id, by in pairs(c.earnedBy or {}) do
-					if by == 259950 then c.earned[id], c.earnedBy[id] = nil, nil end
-				end
-				c.bestRank, BT.settings.expeditionToasts, MJ.kept = hadBest, toasts, nil
-				m.Update()
-			end
-			m.SampleNotice()
-			V.Toggle()
-			assert(not V.IsShown(), "and a second click closes it")
-			BT.ExpeditionToast.Next()
 		end },
 		-- THE LISTS THE CLIENT HOLDS, READ (2026-10-17, audit): the census's
 		-- readers of a /who answer, the friends list, a battleground's
@@ -26604,6 +25872,34 @@ if ok then
 				ARGS[e] = {}
 			end
 			-- (fired by the logout check after this, which looks at what it packs)
+			-- NOBODY HEARS THE WHOLE CITY (Josh 2027-01-01: "lag when many
+			-- players are around in major cities"). A unit event is asked for
+			-- plainly only where other units are the point of it: a name over
+			-- each head, a pet or a target beside a party member.
+			do
+				local EVERYONE = {
+					["Nameplates.lua"] = { UNIT_FACTION = true, UNIT_FLAGS = true, UNIT_HEALTH = true, UNIT_MAXHEALTH = true,
+						UNIT_LEVEL = true, UNIT_NAME_UPDATE = true },
+					["UnitFrames.lua"] = { UNIT_PET = true, UNIT_TARGET = true },
+					-- your own pet is the only one the game says these of
+					["Pet.lua"] = { UNIT_HAPPINESS = true, UNIT_PET_EXPERIENCE = true },
+				}
+				local loud = {}
+				for i = 1, #ALL_FRAMES do
+					local f = ALL_FRAMES[i]
+					local fn = f._scripts and f._scripts.OnEvent
+					local src = fn and debug.getinfo(fn, "S").short_src or ""
+					if fn and not src:find("tests/", 1, true) then
+						local may = EVERYONE[src:match("[^/\\]+$") or ""] or {}
+						for event, who in pairs(f._events or {}) do
+							if who == "all" and event:find("^UNIT_") and not may[event] then
+								loud[#loud + 1] = event .. " in " .. src
+							end
+						end
+					end
+				end
+				assert(#loud == 0, "heard for every unit in range: " .. table.concat(loud, ", "))
+			end
 			local SKIP = { PLAYER_LOGOUT = true }
 			local was = SECRET_UNIT.Save()
 			SECRET_UNIT.Install()
@@ -26707,7 +26003,7 @@ if ok then
 			assert(fired > 150 and frames > 20 and ticked > 5, "the step reached the frames and the tickers")
 			-- the routers no step had reached before this one
 			local unheard = {}
-			for _, file in ipairs({ "Modules/Pickpocket/Pickpocket.lua", "Modules/Expedition/Expedition.lua",
+			for _, file in ipairs({ "Modules/Pickpocket/Pickpocket.lua",
 				"Modules/XP/XP.lua", "Modules/Currency/Currency.lua", "Modules/Rep/Rep.lua", "Modules/PvP/PvP.lua",
 				"Modules/Ledger/Groups.lua", "Modules/Ledger/Duels.lua", "UI/Welcome.lua", "Core/Reach.lua" }) do
 				if not heard[file] then
@@ -26768,6 +26064,25 @@ do
 			end
 		end
 		assert(BT.db.guids == nil, "and no GUID index goes into the file")
+		-- A BIG BOOK, FOLDED AT LOGIN AND OPENED AT LOGOUT (Josh 2027-01-01,
+		-- Core/DB.lua), by the handlers that do it in the game
+		do
+			local hadFrom, count = BT.DB.FOLD_FROM, (BT.DB.Count(BT.db))
+			BT.DB.FOLD_FROM = 1
+			BT.DB.PackAll(BT.db)
+			BT.Boot.handlers.PLAYER_ENTERING_WORLD(nil, nil, false, false)
+			assert(BT.db.folded and BT.db.folded.n > 0 and BT.DB.Count(BT.db) >= count, "folded behind the loading screen")
+			local f = BT.db.folded
+			BT.Boot.handlers.PLAYER_ENTERING_WORLD(nil, nil, false, false)
+			assert(BT.db.folded == f, "and not again at the next one")
+			count = BT.DB.Count(BT.db)
+			-- a book that will not open does not keep another from it
+			BeebModDB.realms["Broken|All"] = { players = {}, folded = { n = 1, taken = 0, gone = {}, 7, {} } }
+			BT.Collect.Handlers.PLAYER_LOGOUT()
+			BeebModDB.realms["Broken|All"] = nil
+			assert(BT.db.folded == nil and BT.DB.Count(BT.db) == count, "everyone is back in the file at logout")
+			BT.DB.FOLD_FROM = hadFrom
+		end
 	end)
 	if good then
 		print("ok   logout packs the book, and it reads the same")

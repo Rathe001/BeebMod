@@ -1,11 +1,11 @@
--- The journals' window: one shape for the Expedition and the Ledger (Josh
--- 2026-10-05).
+-- The journal's window (Josh 2026-10-05). Two journals shared it until
+-- 2026-12-31, when the Expedition went; the Ledger has it alone now.
 --
 -- SISTER JOURNALS (Josh 2026-10-04: "Ledger and expedition should have
 -- similar experiences ... Trying to make these like sister features, so the
 -- learned familiarity of one will apply to both"; the canvas "Sister
--- journals", locked 2026-10-05: "Lock it in and start building"). Both
--- windows are this one, 760 wide, as the settings window is:
+-- journals", locked 2026-10-05: "Lock it in and start building"). The
+-- window is 760 wide, as the settings window is:
 --
 --   the title    the book's name, whose book it is, and the tabs, on one row
 --   the rank     a strip under it: your rank's badge and title, the bar to
@@ -14,7 +14,7 @@
 --   each page    a rail down the left that picks what the page shows, a
 --                toolbar over the column to its right, and the column
 --
--- Commendations is the same page in both books (Bk.Commendations): the ten
+-- Commendations is Bk.Commendations: the ten
 -- ranks across the top, the groups and where the points come from on the
 -- rail, and the commendations two across.
 local _, BT = ...
@@ -74,7 +74,7 @@ Bk.Big = big
 -- under the title made the header read as a quest window, and took 142 pixels
 -- with the tabs. The header is the book's name and tabs on one row, and your
 -- rank on a strip under it. (The keeper spoke in a new rank's toast until
--- 2026-10-18, Modules/Expedition/Toast.lua.)
+-- 2026-10-18, Modules/Ledger/Toast.lua.)
 
 -- The tabs: words with a line under the one you are on, in the title row.
 -- `buttons`, `Select` and `Relayout` (after a tab is hidden, the rest close up).
@@ -587,11 +587,10 @@ function Bk.Search(parent, hint, width, onText)
 end
 
 -- ---------------------------------------------------------------------------
--- Commendations: the same page in both books
+-- Commendations
 -- ---------------------------------------------------------------------------
 --
--- THE TEN RANKS ACROSS THE TOP (the Expedition's since 2026-09-29, both
--- books' now): a badge each, joined by a line that fills as far as your
+-- THE TEN RANKS ACROSS THE TOP (since 2026-09-29): a badge each, joined by a line that fills as far as your
 -- points go; ranks behind you lit, yours with a gold glow, the ones ahead
 -- grey. Under them the rail - All, then each group with its count - with
 -- where the points come from at its foot; and the commendations two across,
@@ -871,7 +870,7 @@ end
 -- An item is { id, title, text, points, need, have, color, right, at }; a
 -- group with a `count` is a tally (what each unique kill or note is worth),
 -- not things to earn, though a tile of it with a `need` above 1 and no
--- `right` is still drawn with its bar (the masteries nearest to being earned).
+-- `right` is still drawn with its bar.
 function Bk.DrawCommendations(a, d)
 	local accent = BT.Widgets.ACCENT
 	Bk.DrawStrip(a.strip, d.ranks, d.badge, d.points or 0, d.colour)
@@ -938,11 +937,9 @@ function Bk.DrawCommendations(a, d)
 				r:ClearAllPoints()
 				r:SetPoint("TOPLEFT", a.list.content, "TOPLEFT", col * (tileW + Bk.TILE_GAP), -y)
 				r:SetWidth(tileW)
-				-- A TALLY BY THE TILE, NOT THE GROUP (2026-10-17, audit): the
-				-- Masteries group is a tally, and its five enemies nearest their
-				-- next mastery lost their "57 / 100" and their bar with it. A
+				-- A TALLY BY THE TILE, NOT THE GROUP (2026-10-17, audit): a
 				-- tile of a tally group is a tally when it says its own count
-				-- (`right`) or has nothing to count up to; one with kills to go
+				-- (`right`) or has nothing to count up to; one with some to go
 				-- has its bar.
 				local tally = g.count ~= nil and (it.right ~= nil or (it.need or 0) <= 1)
 				local done = it.have >= it.need and not tally
@@ -956,7 +953,7 @@ function Bk.DrawCommendations(a, d)
 				r.title:ClearAllPoints()
 				r.title:SetPoint("TOPLEFT", done and 27 or 12, -9)
 				r.title:SetPoint("RIGHT", r.points, "LEFT", -8, 0)
-				-- a mastery's name wears its metal
+				-- an item with a colour of its own wears it on its name
 				local c = it.color
 				if done then
 					r.points:SetTextColor(accent[1], accent[2], accent[3])

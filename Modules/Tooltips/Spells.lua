@@ -129,11 +129,10 @@ end
 -- The client's lines, sorted into what the tooltip shows; nil for a shape
 -- this does not know. `kind`: "spell" or "aura". `fresh`: lines fetched,
 -- not drawn, so none says which tooltip line it went on; all are shown.
--- `enemy`: an enemy's ability, whose DPS goes by its cooldown.
 -- `head`: the name, its colour, what goes under it and any rows before the
 -- spell's own, where the tooltip wrote them above the spell's lines
 -- (M.AppendedHead); the spell's first line is then not its name.
-function M.ReadSpell(data, kind, fresh, enemy, head)
+function M.ReadSpell(data, kind, fresh, head)
 	if type(data) ~= "table" or type(data.lines) ~= "table" then
 		return nil
 	end
@@ -331,14 +330,6 @@ function M.ReadSpell(data, kind, fresh, enemy, head)
 			each = amount / over
 		elseif amount and secs and not over then
 			each = amount / math.max(secs, gcd)
-		end
-		-- AN ENEMY'S NO FASTER THAN ITS COOLDOWN (Josh 2026-10-18: "yes, use the
-		-- cooldown for enemy abilities"): Stitches's Aura of Rot does its 38
-		-- once every 3 sec, 12.7 a second, not 25.3 by the global cooldown. A
-		-- spell of yours keeps the figure for casting it as fast as you can.
-		local cd = enemy and M.CastSeconds(spell.cooldown)
-		if each and cd and cd > 0 then
-			each = math.min(each, amount / cd)
 		end
 		-- BOTH FIGURES AT THE TOP RIGHT (Josh 2026-10-17: "I'm also not 100%
 		-- sold on the healing per mana and casts to empty line... Just go ahead
@@ -1330,16 +1321,6 @@ do
 	end
 end
 
--- Whether the tooltip shows an enemy's ability: the Expedition's enemy pages
--- mark their ability icons so (Modules/Expedition/Window.lua, V.SpellIcons)
-function M.ShowsEnemyAbility(tip)
-	if not tip.GetOwner then
-		return false
-	end
-	local ok, owner = pcall(tip.GetOwner, tip)
-	return ok and type(owner) == "table" and owner.beebEnemyAbility == true
-end
-
 -- A TALENT'S NAME (Josh 2026-11-10: "Seem to be missing skill names on some
 -- talent tooltips", Seal of Command named "60 Mana"). The talent window
 -- writes a talent's name and rank itself, then adds the spell's lines under
@@ -1456,7 +1437,7 @@ function M.ComposeSpell(tip, data, kind)
 		end
 		kind = "spell"
 	end
-	local spell = M.ReadSpell(data, kind, fresh, M.ShowsEnemyAbility(tip), head)
+	local spell = M.ReadSpell(data, kind, fresh, head)
 	if spell then
 		for _, row in ipairs(others or {}) do
 			spell.rows[#spell.rows + 1] = { text = row.text, rgb = row.rgb or ITEM_INK, right = row.right, rrgb = row.rrgb,
@@ -1477,6 +1458,8 @@ function M.ComposeSpell(tip, data, kind)
 		if not ok then
 			ok, err = pcall(M.WriteSpell, tip, spell, icon)
 		end
+		-- (a card that broke part way was never shown by M.ShowTip)
+		BT.UnitTip.PutSizes(tip)
 		if not ok then
 			BT.Err("tooltips.spell: " .. tostring(err))
 		end

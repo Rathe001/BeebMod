@@ -238,7 +238,8 @@ end
 M.events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UNIT_PET", "UNIT_PET_EXPERIENCE", "UNIT_HAPPINESS", "PET_UI_UPDATE",
 	"PET_BAR_UPDATE", "UNIT_LEVEL", "UNIT_NAME_UPDATE" }) do
-	pcall(M.events.RegisterEvent, M.events, event)
+	BT.Util.Hear(M.events, event, event == "UNIT_PET" and "player"
+		or (event == "UNIT_LEVEL" or event == "UNIT_NAME_UPDATE") and "pet" or nil)
 end
 M.events:SetScript("OnEvent", function(_, event, unit)
 	if not BT.Enabled("pet") then

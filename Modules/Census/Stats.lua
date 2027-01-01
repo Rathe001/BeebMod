@@ -608,7 +608,7 @@ end
 function S.Census(db, now, filter)
 	local t = begin(now or U.Now(), filter, db)
 	local view = reader(db)
-	for key, row in pairs(DB.Players(db)) do
+	for key, row in DB.Rows(db) do
 		count(t, view(key, row), key, row)
 	end
 	return finish(t)
@@ -621,20 +621,17 @@ end
 -- the game's Lua ran a 2,000-character slice at 49 ms (Josh 2026-09-29).
 -- The book's size comes back with the step, so a caller can tell whether a
 -- slice at a time is worth it.
--- The book is listed first, so characters seen while it runs wait for the
--- next one rather than upsetting the walk.
+-- It counts the book as it was when it started (DB.Pieces), so characters
+-- seen while it runs wait for the next one rather than upsetting the walk.
 S.JOB_SLICE = 2000
 function S.CensusJob(db, now, filter, per)
-	-- the row as it was when listed, and its key: a packed row is read with
-	-- its key (which is its name) and the book's words
-	local list, keys = {}, {}
-	for key, p in pairs(DB.Players(db)) do
-		list[#list + 1] = p
-		keys[#list] = key
-	end
+	-- a piece of the book at a time: each row and its key, since a packed row
+	-- is read with its key (which is its name) and the book's words
+	local nextPiece, total = DB.Pieces(db)
+	local keys, list = nextPiece()
+	local done, inPiece = 0, 0
 	local t = begin(now or U.Now(), filter, db)
 	local view = reader(db)
-	local at = 0
 	per = per or S.JOB_SLICE
 	-- WHAT IT COUNTED, AS IT WAS WHEN IT STARTED (Josh 2026-09-30, review).
 	-- The census window's recount runs over many frames, and a bracket
@@ -646,24 +643,32 @@ function S.CensusJob(db, now, filter, per)
 	return function(budget)
 		local clock = budget and type(debugprofilestop) == "function" and debugprofilestop or nil
 		local started = clock and clock()
-		local stop = clock and #list or math.min(#list, at + per)
-		local i = at
-		while i < stop do
-			i = i + 1
-			count(t, view(keys[i], list[i]), keys[i], list[i])
-			-- the clock is asked every hundred: asking it is not free either
-			if clock and i % 100 == 0 and clock() - started >= budget then
-				break
+		local did = 0
+		while keys do
+			if inPiece >= #keys then
+				keys, list = nextPiece()
+				inPiece = 0
+			else
+				if not clock and did >= per then
+					break
+				end
+				inPiece = inPiece + 1
+				did = did + 1
+				count(t, view(keys[inPiece], list[inPiece]), keys[inPiece], list[inPiece])
+				-- the clock is asked every hundred: asking it is not free either
+				if clock and did % 100 == 0 and clock() - started >= budget then
+					break
+				end
 			end
 		end
-		at = i
-		if at >= #list then
+		done = done + did
+		if not keys or done >= total then
 			local census = finish(t)
 			census.key = key
 			return census
 		end
-		return nil, (#list > 0 and at / #list or 1)
-	end, #list
+		return nil, (total > 0 and done / total or 1)
+	end, total
 end
 
 -- What a chart is a chart OF. The unidentified are mentioned only when there

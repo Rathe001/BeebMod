@@ -56,6 +56,10 @@
 --
 -- NOT HERE: the gates' countdown (no record began before the gates opened)
 -- and the wait at a graveyard (the game's own window counts that down).
+--
+-- ONLY WITHOUT FOJJICORE (Josh 2027-01-01, asked whether to bring this back
+-- for players who don't have it: "Yes"). It was taken out on 2026-12-31 as
+-- FojjiCore's. With that addon on, FojjiCore does it and this stands aside.
 local _, BT = ...
 local CreateFrame = BT.Cpu.For("Modules/PvP/Objectives.lua")
 
@@ -625,7 +629,7 @@ end
 -- Drawn again from what the game says now. How tall the block is: nothing
 -- outside a battleground it knows.
 function O.Update(parent, now)
-	local s = O.Read(now)
+	local s = not BT.Fojji.Has("FojjiCore_Battlegrounds") and O.Read(now) or nil
 	O.state = s
 	if not s then
 		if O.frame then

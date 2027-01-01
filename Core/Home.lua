@@ -39,12 +39,10 @@ end
 --   newer   the one touched last is kept (a session, a purse, a rank)
 --   append  the second list goes on the end of the first (XP pace samples)
 --   sum     numbers add up, tables field by field; the session is the newer
---   journal the Expedition's page of a character (joinJournal)
 BT.BY_CHARACTER = {
 	{ "xp", "newer" }, { "clock", "newer" }, { "currency", "newer" }, { "rep", "newer" }, { "pvp", "newer" },
 	{ "pvpPace", "newer" },
 	{ "purses", "newer" }, { "xpPace", "append" }, { "pickpocket", "sum" },
-	{ "expedition", "journal", "chars" }, { "expedition", "newer", "sessions" },
 }
 
 local function tableAt(settings, row)
@@ -180,55 +178,6 @@ local function sum(to, from)
 	return to
 end
 
--- THE EXPEDITION'S PAGE OF A CHARACTER (Modules/Expedition/Journal.lua):
--- kills add up, a first kill and a feat keep their earliest day, and the last
--- kill and the recent ones are the later record's.
-local function joinJournal(to, from)
-	to.kills, to.first, to.earned = to.kills or {}, to.first or {}, to.earned or {}
-	for npc, n in pairs(type(from.kills) == "table" and from.kills or {}) do
-		if type(n) == "number" then
-			to.kills[npc] = (tonumber(to.kills[npc]) or 0) + n
-		end
-	end
-	for npc, at in pairs(type(from.first) == "table" and from.first or {}) do
-		if type(at) == "number" then
-			to.first[npc] = math.min(tonumber(to.first[npc]) or at, at)
-		end
-	end
-	for id, at in pairs(type(from.earned) == "table" and from.earned or {}) do
-		local had = to.earned[id]
-		if type(had) ~= "number" or (type(at) == "number" and at < had) then
-			to.earned[id] = at
-			if type(from.earnedBy) == "table" and from.earnedBy[id] ~= nil then
-				to.earnedBy = to.earnedBy or {}
-				to.earnedBy[id] = from.earnedBy[id]
-			end
-		end
-	end
-	if type(from.bestRank) == "number" then
-		to.bestRank = math.max(tonumber(to.bestRank) or 0, from.bestRank)
-	end
-	if type(from.last) == "table" and (type(to.last) ~= "table" or touched(from.last) >= touched(to.last)) then
-		to.last = from.last
-	end
-	if type(from.recent) == "table" and next(from.recent) ~= nil then
-		to.recent = from.recent
-	end
-	for k, v in pairs(from) do
-		if to[k] == nil then
-			to[k] = v
-		elseif k ~= "kills" and k ~= "first" and k ~= "earned" and k ~= "earnedBy" and k ~= "last" and k ~= "recent"
-			and type(v) == "table" and type(to[k]) == "table" then
-			for kk, vv in pairs(v) do
-				if to[k][kk] == nil then
-					to[k][kk] = vv
-				end
-			end
-		end
-	end
-	return to
-end
-
 -- `from` into `to` by the rule; what is kept
 function BT.JoinRecords(how, to, from)
 	if type(from) ~= "table" then
@@ -244,8 +193,6 @@ function BT.JoinRecords(how, to, from)
 			to[#to + 1] = v
 		end
 		return to
-	elseif how == "journal" then
-		return joinJournal(to, from)
 	end
 	return sum(to, from)
 end

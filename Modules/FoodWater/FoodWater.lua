@@ -162,6 +162,13 @@ function M.HasMana()
 	return not (type(class) == "string" and M.NO_MANA[class])
 end
 
+-- LOW (Josh 2026-12-31): amber at this many or fewer,
+-- all the food you may use counted together, and not only the best. Three of
+-- the best with a stack of the next is not running out.
+M.LOW = 5
+-- the kinds you have carried since you logged in or reloaded
+M.had = {}
+
 -- the two cells' readings: { food = { best, list }, water = { best, list } }
 function M.Read()
 	local held, read = M.Held()
@@ -174,14 +181,22 @@ function M.Read()
 	return out
 end
 
--- a cell's picture and words. None is a grey "0" and never amber: a warrior
--- with no bread is not in trouble.
+-- a cell's picture and words. None is a grey "0": a warrior with no bread is
+-- not in trouble. None after you had some is amber, as the last few were.
 function M.Cell(kind, reading)
 	local best = reading and reading.best
 	if not best then
+		if M.had[kind] then
+			return { icon = M.EMPTY[kind], text = "0", state = "warn" }
+		end
 		return { icon = M.EMPTY[kind], text = "0", tint = { 0.6, 0.6, 0.6, 1 } }
 	end
-	return { icon = M.IconOf(best.id) or M.EMPTY[kind], text = tostring(best.count) }
+	local all = 0
+	for _, held in ipairs(reading.list or { best }) do
+		all = all + held.count
+	end
+	return { icon = M.IconOf(best.id) or M.EMPTY[kind], text = tostring(best.count),
+		state = all <= M.LOW and "warn" or nil }
 end
 
 -- ---------------------------------------------------------------------------
@@ -346,6 +361,9 @@ function M.Update()
 	M.last = M.Read()
 	for _, kind in ipairs(M.KINDS) do
 		local reading = M.last[kind]
+		if reading.best then
+			M.had[kind] = true
+		end
 		M.chips[kind]:Set(M.Cell(kind, reading))
 		-- food for everybody; water for a class with mana, or anyone carrying it
 		local wanted = kind == "food" or reading.best ~= nil or M.HasMana()

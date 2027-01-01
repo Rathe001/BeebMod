@@ -12,9 +12,9 @@ cancel or no action icon."
 
 64x64 and WHITE, with the shape in the alpha channel, as the crosshair is, so
 one vertex colour tints each. The ring is the crosshair's outer ring, so the
-three read as one set. Lua, as scripts/make-cards.lua is, so it needs
+three read as one set. Lua, so it needs
 nothing but the Lua the tests run on. Every pixel is sampled 8 x 8 times
-and averaged, as that script does.
+and averaged.
 
     lua scripts/make-reach-icons.lua
 ]]

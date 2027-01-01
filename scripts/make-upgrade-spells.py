@@ -10,8 +10,8 @@
 #
 # (SpellItemEnchantment and SpellAuraOptions too, for what is put on a weapon.)
 # (SpellPower too. The second argument is the VMaNGOS database's sqlite file,
-# for the threat a tank's abilities add: see scripts/make-dungeon-names.py for
-# where it comes from. Without it no ability has threat of its own.)
+# for the threat a tank's abilities add: https://github.com/vmangos/core,
+# release db_latest, db-sqlite-*.zip. Without it no ability has threat of its own.)
 #
 # Run it again after a patch that changes spells. The file it makes is
 # shipped: Upgrades finds your spells by id in it, in any language.

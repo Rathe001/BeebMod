@@ -27,6 +27,15 @@
 --
 -- Anything that walks `players` itself sees strings, and a string has no
 -- fields: `row.note` is nil, `row.note = x` is an error.
+--
+-- AND A BIG BOOK, FOLDED WHILE YOU PLAY (Josh 2027-01-01; see FOLDED, below).
+-- `players` is then only the rows this session has touched. So nothing reads
+-- `db.players` to find somebody or to walk everybody:
+--
+--   DB.Raw(db, key)      the row as it is kept, a table or a string
+--   DB.Rows(db)          every row as it is kept, for reading
+--   DB.Players(db)       the whole table, to change: a folded book is opened
+--   DB.Loose(db)         only the rows out of the fold: every table there is
 local _, BT = ...
 local CreateFrame, C_Timer = BT.Cpu.For("Core/DB.lua")
 
@@ -100,9 +109,358 @@ function DB.Slim(db)
 	return done
 end
 
+-- FOLDED (Josh 2027-01-01, the performance audit). The game tidies its memory
+-- a little at a time, but one table is always gone through in one piece. The
+-- book was one table of 94,707 rows, and each pass over it cost about ten
+-- milliseconds, a dropped frame, several times over a busy evening. A string
+-- costs a pass nothing, however long. So once a login has settled, the packed
+-- rows are joined into DB.SLOTS long strings, each row in the one its name
+-- picks, and `players` keeps only the rows that are not plain packed ones.
+--
+--   db.folded = { [1..SLOTS] = "\nName\trow\nName\trow\n", n = how many rows
+--                 they hold, taken = how many of those have come out since,
+--                 gone = { [name] = true } for a row that was merged away }
+--
+-- A row somebody asks for (DB.Get) comes out as a table in `players`. The
+-- strings are never written again, so its old copy stays in them: a row in
+-- `players` is always the true one.
+--
+-- NOTHING CAN BE LOST BY IT. At logout the rows go back into `players`
+-- (DB.PackAll) and the file is as it always was. The strings are on the book,
+-- which is saved, so if that ever fails the file has everyone in them and the
+-- next login opens it (BT.Bind, DB.OpenAll).
+DB.SLOTS = 256
+-- a smaller book is not worth folding
+DB.FOLD_FROM = 5000
+local ROW = "([^\t\n]+)\t([^\n]*)\n"
+
+local function slot(key)
+	local n = #key
+	local a, b = key:byte(1, 2)
+	local x, y, z = key:byte(math.max(1, n - 2), n)
+	return ((a or 0) * 5 + (b or 0) * 31 + (x or 0) * 3 + (y or 0) * 7 + (z or 0) * 17 + n) % DB.SLOTS + 1
+end
+
+-- THE ROWS OF THE STRINGS, FOR A SEARCH: taking them apart costs five times
+-- what walking a table does, and a search runs at each letter you type. While
+-- the Ledger's search page is up they are kept taken apart (DB.Warm), and let
+-- go a minute after it was last wanted.
+DB.WARM_FOR, DB.WARM_SLICE = 60, 4
+local warm = setmetatable({}, { __mode = "k" })
+
+local function warmRows(db)
+	local w = warm[db]
+	return w and w.of == db.folded and w.at >= DB.SLOTS and w.rows or nil
+end
+
+local function warmSlot(w)
+	w.at = w.at + 1
+	for key, row in w.of[w.at]:gmatch(ROW) do
+		w.rows[key] = row
+	end
+	return w.at >= DB.SLOTS
+end
+
+local function clock()
+	return type(GetTime) == "function" and GetTime() or 0
+end
+
+-- (one timer a book: let go once nobody has wanted it for DB.WARM_FOR)
+local function cool(db)
+	local w = warm[db]
+	if not w then
+		return
+	end
+	local left = w.used + DB.WARM_FOR - clock()
+	if left <= 0 then
+		warm[db] = nil
+	else
+		C_Timer.After(left + 0.1, function() cool(db) end)
+	end
+end
+
+local function warming(db)
+	local w = warm[db]
+	if not (w and w.of == db.folded) then
+		local had = w ~= nil
+		w = { of = db.folded, at = 0, rows = {}, used = clock() }
+		warm[db] = w
+		if not had then
+			C_Timer.After(DB.WARM_FOR, function() cool(db) end)
+		end
+	end
+	w.used = clock()
+	return w
+end
+
+-- The search page is up: the rows made ready a few milliseconds a frame, and
+-- kept while this goes on being called.
+function DB.Warm(db)
+	db = db or BT.db
+	if not (db and db.folded and C_Timer and C_Timer.After) then
+		return false
+	end
+	local w = warming(db)
+	if w.at >= DB.SLOTS or w.going then
+		return w.at >= DB.SLOTS
+	end
+	w.going = true
+	local function slice()
+		if warm[db] ~= w or w.of ~= db.folded then
+			return
+		end
+		local ms = type(debugprofilestop) == "function" and debugprofilestop or nil
+		local from = ms and ms()
+		local did = 0
+		while w.at < DB.SLOTS and (did < 1 or (ms and ms() - from < DB.WARM_SLICE) or (not ms and did < 8)) do
+			warmSlot(w)
+			did = did + 1
+		end
+		if w.at < DB.SLOTS then
+			C_Timer.After(0, slice)
+		else
+			w.going = nil
+		end
+	end
+	C_Timer.After(0, slice)
+	return false
+end
+
+-- a row still in the strings, as its string, or nil
+local function inFold(db, key)
+	local f = db.folded
+	if not f or type(key) ~= "string" or f.gone[key] then
+		return nil
+	end
+	local rows = warmRows(db)
+	if rows then
+		return rows[key]
+	end
+	local s = f[slot(key)]
+	local _, e = s:find("\n" .. key .. "\t", 1, true)
+	return e and s:match("^[^\n]*", e + 1) or nil
+end
+
+-- the row as it is kept, a table or a string; it stays where it is
+function DB.Raw(db, key)
+	db = db or BT.db
+	if not (db and db.players and key) then
+		return nil
+	end
+	local p = db.players[key]
+	if p == nil then
+		p = inFold(db, key)
+	end
+	return p
+end
+
+-- a row out of the book for good
+local function drop(db, key)
+	db.players[key] = nil
+	if db.folded then
+		db.folded.gone[key] = true
+	end
+end
+
+-- The packed rows joined into strings. Returns how many, or 0 for a book that
+-- is small or folded already. A row that says no class stays out: it is one
+-- the census still asks the client about (Sightings.lua, C.Backfill).
+function DB.Fold(db)
+	if not (db and type(db.players) == "table") or db.folded then
+		return 0
+	end
+	local packed = 0
+	for _, row in pairs(db.players) do
+		if type(row) == "string" then
+			packed = packed + 1
+		end
+	end
+	if packed < DB.FOLD_FROM then
+		return 0
+	end
+	local parts, loose, n = {}, {}, 0
+	for i = 1, DB.SLOTS do
+		parts[i] = { "\n" }
+	end
+	for key, row in pairs(db.players) do
+		-- (a name or a row with a tab or a line's end in it could not be
+		-- found again: there is none, and one would stay out)
+		if type(row) == "string" and type(key) == "string" and key ~= "" and P.HasClass(row)
+			and not key:find("%c") and not row:find("%c") then
+			local t = parts[slot(key)]
+			local c = #t
+			t[c + 1], t[c + 2], t[c + 3], t[c + 4] = key, "\t", row, "\n"
+			n = n + 1
+		else
+			loose[key] = row
+		end
+	end
+	local f = { n = n, taken = 0, gone = {} }
+	for i = 1, DB.SLOTS do
+		f[i] = table.concat(parts[i])
+		parts[i] = nil
+	end
+	-- both at once, and only when every string is made
+	db.players, db.folded = loose, f
+	return n
+end
+
+-- Every row back in `players`. Returns how many came out of the strings.
+--
+-- FEWER THAN WENT IN IS A DAMAGED FILE (review, 2027-01-01). The strings used
+-- to be kept whole then: every row was saved twice, the same error came at
+-- each login, and a row taken out since came back from them. The book opens
+-- with the rows that can be read, and only the pieces that can't be are kept,
+-- in db.unread.
+function DB.Open(db)
+	local f = db and db.folded
+	if type(f) ~= "table" then
+		return 0
+	end
+	db.players = db.players or {}
+	local players, gone = db.players, f.gone or {}
+	local n, back = 0, 0
+	for i = 1, DB.SLOTS do
+		for key, row in (f[i] or ""):gmatch(ROW) do
+			n = n + 1
+			if players[key] == nil and not gone[key] then
+				players[key] = row
+				back = back + 1
+			end
+		end
+	end
+	warm[db] = nil
+	db.folded = nil
+	if n < (f.n or 0) then
+		for i = 1, DB.SLOTS do
+			local left = (f[i] or ""):gsub(ROW, "")
+			if left:find("[^\n]") then
+				db.unread = type(db.unread) == "table" and db.unread or {}
+				db.unread[#db.unread + 1] = left
+			end
+		end
+		BT.Err(("the saved book was damaged: %d of %d characters could be read"):format(n, f.n))
+	end
+	return back
+end
+
+-- every book in the file, at login (and at logout, each by itself)
+function DB.OpenAll(realms)
+	for _, book in pairs(type(realms) == "table" and realms or {}) do
+		if type(book) == "table" then
+			DB.Open(book)
+		end
+	end
+end
+
+function DB.FoldAll(realms)
+	local n = 0
+	for _, book in pairs(type(realms) == "table" and realms or {}) do
+		if type(book) == "table" then
+			n = n + DB.Fold(book)
+		end
+	end
+	return n
+end
+
 function DB.Players(db)
 	db = db or BT.db
+	if db and db.folded then
+		DB.Open(db)
+	end
 	return db and db.players or {}
+end
+
+function DB.Loose(db)
+	db = db or BT.db
+	return db and db.players or {}
+end
+
+-- Every row as it is kept: key, and a table or a string. For reading: a row
+-- asked for by name meanwhile (DB.Get) can come out of the fold into the
+-- table being walked, so keep the keys and ask after. `keep`: a search, which
+-- will be back with the next letter (DB.Warm).
+function DB.Rows(db, keep)
+	db = db or BT.db
+	local players = db and db.players or {}
+	local f = db and db.folded
+	if not f then
+		return pairs(players)
+	end
+	local gone, rows = f.gone, warmRows(db)
+	if not rows and keep and C_Timer and C_Timer.After then
+		local w = warming(db)
+		while not warmSlot(w) do end
+		rows = w.rows
+	elseif rows then
+		warm[db].used = clock()
+	end
+	local loose, key, row, at, more = true, nil, nil, 0, nil
+	return function()
+		if loose then
+			key, row = next(players, key)
+			if key ~= nil then
+				return key, row
+			end
+			loose = false
+		end
+		while true do
+			if rows then
+				key, row = next(rows, key)
+				if key == nil then
+					return nil
+				end
+			else
+				key = nil
+				if more then
+					key, row = more()
+				end
+				while key == nil do
+					at = at + 1
+					if at > DB.SLOTS then
+						return nil
+					end
+					more = f[at]:gmatch(ROW)
+					key, row = more()
+				end
+			end
+			if players[key] == nil and not gone[key] then
+				return key, row
+			end
+		end
+	end
+end
+
+-- The same a piece at a time, for a count spread over many frames: the book as
+-- it is now, whatever happens to it meanwhile. Returns a function that gives
+-- the next piece as two lists, keys and rows (nil after the last), and how
+-- many rows there are.
+function DB.Pieces(db)
+	local keys, rows, out = {}, {}, {}
+	local f = db.folded
+	for key, row in pairs(db.players or {}) do
+		keys[#keys + 1], rows[#rows + 1] = key, row
+		out[key] = f and true or nil
+	end
+	for key in pairs(f and f.gone or {}) do
+		out[key] = true
+	end
+	local at = -1
+	return function()
+		at = at + 1
+		if at == 0 then
+			return keys, rows
+		elseif not f or at > DB.SLOTS then
+			return nil
+		end
+		local k, r = {}, {}
+		for key, row in f[at]:gmatch(ROW) do
+			if not out[key] then
+				k[#k + 1], r[#r + 1] = key, row
+			end
+		end
+		return k, r
+	end, (DB.Count(db))
 end
 
 -- WHO A GUID IS, THIS SESSION (Josh 2026-09-24). The book used to save a
@@ -128,8 +486,14 @@ end
 
 function DB.Get(db, key)
 	db = db or BT.db
-	local players = DB.Players(db)
+	local players = db and db.players or {}
 	local p = key and players[key]
+	if p == nil and key and db and db.folded then
+		p = inFold(db, key)
+		if p then
+			db.folded.taken = db.folded.taken + 1
+		end
+	end
 	if type(p) == "string" then
 		p = P.Unpack(db, key, p)
 		players[key] = p
@@ -157,10 +521,10 @@ end
 
 function DB.Each(db, full)
 	db = db or BT.db
-	local players, key = DB.Players(db), nil
+	local step, over, key = DB.Rows(db)
 	return function()
 		local row
-		key, row = next(players, key)
+		key, row = step(over, key)
 		if key == nil then
 			return nil
 		end
@@ -189,8 +553,12 @@ end
 
 -- How many rows, and how many of them are packed.
 function DB.Count(db)
-	local n, packed = 0, 0
-	for _, p in pairs(DB.Players(db)) do
+	db = db or BT.db
+	-- (the ones still in the strings are known without looking)
+	local f = db and db.folded
+	local n = f and f.n - f.taken or 0
+	local packed = n
+	for _, p in pairs(DB.Loose(db)) do
 		n = n + 1
 		if type(p) == "string" then
 			packed = packed + 1
@@ -257,7 +625,7 @@ function DB.Merge(db, fromKey, toKey)
 		return to or from
 	end
 	absorb(to, from)
-	db.players[fromKey] = nil
+	drop(db, fromKey)
 	if from.guid then
 		DB.Guids(db)[from.guid] = toKey
 	end
@@ -282,6 +650,8 @@ function DB.Adopt(db, from)
 	if not (db and type(from) == "table" and type(from.players) == "table") or from == db then
 		return 0, 0
 	end
+	DB.Open(from)
+	DB.Open(db)
 	db.players = db.players or {}
 	local added, folded = 0, 0
 	-- keys first: unpacking a row of `from` below is an edit of it
@@ -337,6 +707,7 @@ function DB.BackfillFaction(db)
 	if not (db and db.players) then
 		return 0
 	end
+	DB.Open(db)
 	local n = 0
 	for key, row in pairs(db.players) do
 		if type(row) == "string" then
@@ -364,6 +735,7 @@ function DB.FillFaction(db, side)
 	if not (db and db.players and (side == "Alliance" or side == "Horde")) then
 		return 0
 	end
+	DB.Open(db)
 	local n = 0
 	for key, row in pairs(db.players) do
 		if type(row) == "string" then
@@ -397,6 +769,7 @@ function DB.FoldRealms(db, realm)
 	if not (db and realm and realm ~= "" and db.players) then
 		return 0
 	end
+	DB.Open(db)
 	db.realm = realm
 	-- collect first, then edit: re-keying the table you are walking is an
 	-- "invalid key to next" error, not a warning
@@ -776,7 +1149,14 @@ function DB.Search(db, query)
 		end
 	end
 	local packedCan = not (query.mineOnly or query.tag)
-	for key, p in pairs(DB.Players(db)) do
+	-- (a packed row is never yours: for those the strings are not looked at)
+	local step, over, from
+	if packedCan then
+		step, over, from = DB.Rows(db, true)
+	else
+		step, over, from = pairs(DB.Loose(db))
+	end
+	for key, p in step, over, from do
 		if type(p) == "string" then
 			if packedCan then
 				if not words then
@@ -861,6 +1241,7 @@ function DB.Cleanup(db)
 		return 0
 	end
 	local gone = 0
+	DB.Open(db)
 	for key, p in DB.Each(db, true) do
 		-- junk a parser produced is junk however it was vouched for
 		local junk = not U.LooksLikeName(p.name)
@@ -895,7 +1276,7 @@ end
 function DB.DropHeard(realms)
 	local gone = 0
 	for _, book in pairs(realms or {}) do
-		local players = type(book) == "table" and book.players
+		local players = type(book) == "table" and DB.Players(book)
 		for key, p in pairs(players or {}) do
 			local heard
 			if type(p) == "string" then

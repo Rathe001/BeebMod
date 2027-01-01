@@ -1,19 +1,19 @@
-"""scripts/make-badges.py (Josh 2026-09-29): the journals' rank badges.
+"""scripts/make-badges.py (Josh 2026-09-29): the Ledger's rank badges and
+the dock's shields.
 
 The badges are drawn in two pages, the same drawings as the mockups they were
-chosen from: scripts/rank-badges.html for the Expedition, and
+chosen from: scripts/rank-badges.html for the dock's shields, and
 scripts/ravenholdt-badges.html for the Ledger (Josh 2026-10-05). This opens
 each in headless Microsoft Edge at twice the size, so every edge is smoothed
 when it is brought down, and cuts the picture into textures:
 
     python scripts/make-badges.py [proof.png]
 
-writes Art/Ranks/rank1.tga (Greenhorn) to rank10.tga (Expedition Leader),
-the dock's other shields in pieces - Art/Dock/field.tga, rim.tga,
+writes the dock's shields in pieces - Art/Dock/field.tga, rim.tga,
 banner.tga, swords.tga and level1.tga to level7.tga - and
 Art/Ravenholdt/rank1.tga (Fledgling) to rank10.tga (Eye of Ravenholdt),
 256 x 256 each, 32-bit with the ground clear. Needs Edge and Pillow (pip
-install pillow). A proof, if named, is the two rows of ranks on the window's
+install pillow). A proof, if named, is the row of ranks on the window's
 own dark, to look at before starting the game.
 """
 import os
@@ -25,10 +25,12 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# each page, and the file each picture on it becomes, in order
+# each page, and the file each picture on it becomes, in order. The first ten
+# on rank-badges.html were the Expedition's ranks (gone 2026-12-31): still
+# drawn, and not written
 PAGES = [
     ("rank-badges.html",
-     [("Ranks", f"rank{i}") for i in range(1, 11)]
+     [(None, None)] * 10
      + [("Dock", "field"), ("Dock", "rim"), ("Dock", "banner"), ("Dock", "swords")]
      + [("Dock", f"level{i}") for i in range(1, 8)]),
     ("ravenholdt-badges.html", [("Ravenholdt", f"rank{i}") for i in range(1, 11)]),
@@ -73,7 +75,7 @@ def save_tga(img, path):
 
 def cut(page, names):
     count = len(names)
-    for folder in {f for f, _ in names}:
+    for folder in {f for f, _ in names if f}:
         os.makedirs(os.path.join(ROOT, "Art", folder), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         shot = os.path.join(tmp, "badges.png")
@@ -84,13 +86,15 @@ def cut(page, names):
         sys.exit(f"{page}: the picture is {row.size}, too small for {count} badges at {big}")
     cells = []
     for i in range(count):
+        if names[i][0] is None:
+            continue
         cell = row.crop((i * big, 0, (i + 1) * big, big))
         # brought down with the colour weighted by its alpha, so the clear
         # ground leaves no dark fringe round the edge
         cell = cell.convert("RGBa").resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA")
         folder, name = names[i]
         save_tga(cell, os.path.join(ROOT, "Art", folder, name + ".tga"))
-        cells.append(cell)
+        cells.append((name, cell))
         print(f"wrote Art/{folder}/{name}.tga")
     return cells
 
@@ -100,7 +104,9 @@ def main():
     for page, names in PAGES:
         cells = cut(page, names)
         # the ranks for the proof: the pictures whose file is a rank
-        rows.append([c for c, (_, name) in zip(cells, names) if name.startswith("rank")])
+        ranks = [c for name, c in cells if name.startswith("rank")]
+        if ranks:
+            rows.append(ranks)
     if len(sys.argv) > 1:
         across = max(len(r) for r in rows)
         proof = Image.new("RGBA", (across * SIZE, len(rows) * SIZE), (10, 15, 13, 255))

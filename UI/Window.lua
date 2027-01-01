@@ -11,7 +11,7 @@
 --
 --   General       the colours, one size for every panel, and positions
 --   INTERFACE     Dock, Unit frames, Game frames
---   JOURNALS      the Ravenholdt Ledger, Nesingwary's Expedition
+--   JOURNAL       the Ravenholdt Ledger
 --   Testing       under the features, in a copy to work on only: made-up
 --                 data, reports and records
 --
@@ -55,7 +55,7 @@ local panels = {}
 -- feature is in)
 W.GROUPS = {
 	{ key = "interface", title = "Interface" },
-	{ key = "journals", title = "Journals" },
+	{ key = "journals", title = "Journal" },
 }
 
 -- on, for a page: a feature that is on (and a one-module feature's module),
@@ -206,7 +206,7 @@ end
 -- ---------------------------------------------------------------------------
 
 -- THE WORDS ON A PART'S ROW, as the settings canvas has them. A module with
--- none here has no row of its own (the Ledger and the Expedition: their
+-- none here has no row of its own (the Ledger: its
 -- switch is the feature's, and their parts are their own `Parts`).
 W.LABELS = {
 	clock = { "Clock", "In the header. Click for local or server time." },
@@ -215,7 +215,7 @@ W.LABELS = {
 	xp = { "Experience", "XP bar with time to level" },
 	pet = { "Pet", "A hunter's pet: its level, experience and mood" },
 	pvp = { "PvP", "Your PvP rank and progress to the next" },
-	teams = { "Battleground teams", "Both teams' level and your team's item level. The battleground's score, bases, flags and capture timers." },
+	teams = { "Battleground teams", "Both teams' level and your team's item level" },
 	rep = { "Reputation", "Your standing with the faction you watch" },
 	metrics = { "Metrics", "Small stats in rows of three" },
 	currency = { "Gold" },
@@ -228,6 +228,7 @@ W.LABELS = {
 	speed = { "Movement speed" },
 	performance = { "Performance" },
 	tracker = { "Quest tracker", "Tracked quests grouped by zone. In a dungeon or battleground, its own quests." },
+	fojji = { "FojjiCore", "Its dungeon bar, speedrun timer, Group XP window and guild queue" },
 	micro = { "Micro menu", "The game's menu buttons" },
 	unitframes = { "Unit frames", "Player, target, focus and target of target frames" },
 	buffs = { "Buffs", "Buff and debuff tray next to the dock" },
@@ -242,7 +243,6 @@ W.LABELS = {
 	tooltips = { "Tooltips", "Tags on players and NPCs. DPS on items and spells." },
 	gamemenu = { "Game menu", "The menu Escape opens" },
 	dropdowns = { "Dropdown menus", "Dropdown and right-click menus" },
-	entrances = { "Dungeon entrances", "Pins on the world map with each dungeon's level range" },
 	census = { "Record everyone you see", "Saves each player's class, race, level, guild and zone for the charts" },
 }
 
@@ -250,10 +250,9 @@ W.LABELS = {
 -- worked out in dockModules)
 W.PAGE_MODULES = {
 	unitframes = { "unitframes", "buffs", "nameplates", "resourcedisplay", "damagemeter" },
-	interface = { "bars", "bagwindow", "charsheet", "chat", "tooltips", "gamemenu", "dropdowns", "entrances" },
+	interface = { "bars", "bagwindow", "charsheet", "chat", "tooltips", "gamemenu", "dropdowns" },
 	-- the Ledger's rank toasts are its line's (Modules/Ledger/Line.lua)
 	ledger = { "census", "ledger", "ledgerline" },
-	expedition = { "expedition" },
 }
 
 -- the options under a page's parts: few, and only where the canvas has them
@@ -282,24 +281,10 @@ W.OPEN = {
 				run = function() return BT.CensusWindow and BT.CensusWindow.Show("find") end },
 		}
 	end,
-	expedition = function()
-		return {
-			{ label = "Journal", blurb = "Or click its line in the dock", button = "Open",
-				run = function() return BT.ExpeditionWindow and BT.ExpeditionWindow.Show() end },
-		}
-	end,
 }
 
 -- quiet lines at the foot of a page
 W.FOOT = {
-	-- THE WIKI'S CREDIT, ONCE (Josh 2026-09-28): most descriptions are the
-	-- Warcraft Wiki's sentences, so CC BY-SA 3.0 asks for the source and the
-	-- licence to be named - here, not under every enemy
-	expedition = {
-		"Enemy lore comes from the Warcraft Wiki (warcraft.wiki.gg) under the CC BY-SA 3.0 licence. "
-			.. "Some of it is rewritten.",
-		"Enemy abilities come from the VMaNGOS database (github.com/vmangos) under the GPL 2.0 licence.",
-	},
 	-- QUESTIE'S CREDIT (Josh 2026-11-28: "Let's pull the questie data in
 	-- beebmod, and put a small credit in the options somewhere unobtrusive"):
 	-- at the foot of the page the bags are on
@@ -311,7 +296,7 @@ W.FOOT = {
 }
 
 -- whether a module's row is in the Dock's list now: a row of another feature
--- (the Expedition's line, the Ledger's) only while that feature
+-- (the Ledger's line) only while that feature
 -- and its module are on
 function W.DockPageLive(key)
 	local m = BT.GetModule(key)
@@ -447,8 +432,9 @@ local function moduleSpec(m)
 		set = function(on)
 			BT.SetEnabled(m.key, on)
 		end,
-		-- a part for one class (Pick Pocket) only shows for that class
-		live = m.class and function() return BT.ClassFits(m) end or nil,
+		-- a part for one class (Pick Pocket) only shows for that class, and one
+		-- for another addon (FojjiCore) only while that addon is here
+		live = m.class and function() return BT.ClassFits(m) end or m.Present,
 	}
 end
 
@@ -826,28 +812,23 @@ local function testingPage(body)
 		end
 	end)
 	-- A SAMPLE NOTICE (Josh 2026-09-28; small since 2026-10-05): a made-up
-	-- mastery on the Expedition's line in the dock and a commendation on the
-	-- Ledger's, said as real ones are (UI/Notice.lua)
-	local toast = Wd.Row(look, "Small notices", "A made-up mastery and commendation on the journals' lines in the dock")
+	-- commendation on the Ledger's line in the dock, said as a real one is
+	-- (UI/Notice.lua)
+	local toast = Wd.Row(look, "Small notices", "A made-up commendation on the Ledger's line in the dock")
 	body.toastButton = toast:SetControl(Wd.Button(toast, "Show", 62, 20))
 	body.toastButton:SetScript("OnClick", function()
-		for _, key in ipairs({ "expedition", "ledgerline" }) do
-			local m = BT.GetModule(key)
-			if m and m.SampleNotice and BT.Enabled(key) then
-				m.SampleNotice()
-			end
+		local m = BT.GetModule("ledgerline")
+		if m and m.SampleNotice and BT.Enabled("ledgerline") then
+			m.SampleNotice()
 		end
 	end)
-	-- and a new rank's, with its badge (Josh 2026-09-29): each journal's, one
-	-- after the other
-	local rankToast = Wd.Row(look, "Rank toasts", "Shows your ranks as if you had just reached them")
+	-- and the Ledger's new rank, with its badge (Josh 2026-09-29)
+	local rankToast = Wd.Row(look, "Rank toasts", "Shows your rank as if you had just reached it")
 	body.rankToastButton = rankToast:SetControl(Wd.Button(rankToast, "Show", 62, 20))
 	body.rankToastButton:SetScript("OnClick", function()
-		for _, key in ipairs({ "expedition", "ledgerline" }) do
-			local m = BT.GetModule(key)
-			if m and m.SampleRankToast and BT.Enabled(key) then
-				m.SampleRankToast()
-			end
+		local m = BT.GetModule("ledgerline")
+		if m and m.SampleRankToast and BT.Enabled("ledgerline") then
+			m.SampleRankToast()
 		end
 	end)
 	-- THE DOCK'S SHIELDS, ONE AT A TIME (Josh 2026-09-29: "I'd like to be
@@ -871,14 +852,12 @@ local function testingPage(body)
 		{ key = "pet", title = "Hunter's pet", blurb = "A made-up pet on the dock in each mood",
 			values = { 3, 2, 1, 4 },
 			say = function(v) return ({ "Unhappy", "Content", "Happy", "At your level" })[v] end },
-		{ key = "expedition", title = "Expedition", blurb = "Each Expedition rank's badge",
-			values = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, say = function(v) return "Rank " .. v end },
 		{ key = "ledger", title = "Ledger", blurb = "Each Ledger rank's badge",
 			values = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, say = function(v) return "Rank " .. v end },
 		-- (Josh 2026-11-26: "Can you add a testing option to enable a pvp mode
 		-- so I can look at it?"; Modules/PvP/Teams.lua, T.Preview)
-		{ key = "battleground", title = "Battleground", blurb = "The dock in each battleground with made-up numbers",
-			values = { "Arathi Basin", "Darkspear Islands", "Warsong Gulch", "Alterac Valley", "Arathi Basin at 60" },
+		{ key = "battleground", title = "Battleground", blurb = "The dock in a battleground with made-up numbers",
+			values = { "Arathi Basin", "Arathi Basin at 60" },
 			say = function(v) return v end },
 	}
 	body.previews = {}

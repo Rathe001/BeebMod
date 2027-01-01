@@ -69,15 +69,7 @@ $Crops = @(
 	@{ key = "ledger2"; file = "${S}140349.jpg"; x = 270; y = 70; w = 1264; h = 711 },
 	@{ key = "ledger3"; file = "${S}140432.jpg"; x = 1130; y = 876; w = 576; h = 324 },
 	@{ key = "ledger4"; file = "${S}140402.jpg"; x = 270; y = 70; w = 1264; h = 711 },
-	@{ key = "ledger5"; file = "${S}180525.jpg"; x = 694; y = 82; w = 530; h = 298 },
-	# the Expedition: an enemy's page, its abilities, the cards (in the
-	# metals of 2026-10-18), commendations, a new rank's toast (without
-	# Hemet's quote: the first, 140807, went with it on 2026-10-18)
-	@{ key = "expedition1"; file = "${S}142253.jpg"; x = 276; y = 245; w = 1358; h = 764 },
-	@{ key = "expedition2"; file = "${S}142347.jpg"; x = 276; y = 245; w = 1358; h = 764 },
-	@{ key = "expedition3"; file = "${S}180434.jpg"; x = 330; y = 176; w = 1290; h = 726 },
-	@{ key = "expedition4"; file = "${S}140708.jpg"; x = 310; y = 80; w = 1264; h = 711 },
-	@{ key = "expedition5"; file = "${S}180516.jpg"; x = 694; y = 82; w = 530; h = 298 }
+	@{ key = "ledger5"; file = "${S}180525.jpg"; x = 694; y = 82; w = 530; h = 298 }
 )
 
 # an uncompressed 24-bit TGA, bottom row first, blue-green-red

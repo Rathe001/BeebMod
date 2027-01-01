@@ -3,9 +3,8 @@
 --
 -- ONE SWITCH, NOTHING SAVED. While it is on, each feature shows a made-up
 -- world instead of yours: a realm's worth of characters in the census, notes
--- on a dozen of them (and on you) in the ledger, a journal of enemies at every
--- rank and mastery in the Expedition, a full buff tray (the made-up party is
--- the Made-up people row's alone, Modules/UnitFrames/Demo.lua). Each
+-- on a dozen of them (and on you) in the ledger, a full buff tray (the made-up
+-- party is the Made-up people row's alone, Modules/UnitFrames/Demo.lua). Each
 -- feature makes its own (it registers here), so a feature that is off - or
 -- not there - simply has nothing to show. Nothing is written into your saved
 -- books; the switch is off again after a reload, and switching it off puts
@@ -172,7 +171,7 @@ local function redraw()
 		C.drawnAt, C.drawnTime = nil, nil
 		pcall(C.Tick)
 	end
-	for _, f in ipairs({ BT.Window and BT.Window.Refresh, BT.ExpeditionWindow and BT.ExpeditionWindow.Refresh,
+	for _, f in ipairs({ BT.Window and BT.Window.Refresh,
 		BT.Find and BT.Find.Refresh, BT.Dock and BT.Dock.Relayout }) do
 		pcall(f)
 	end

@@ -145,9 +145,9 @@ end
 
 -- A QUEST'S OWN WORDS, its story and what it asks ("Take the Sealed Parcel
 -- to Gryan Stoutmantle"). The game gives them for the selected quest only,
--- so a quest not read yet is selected, read, and the selection put back, as
--- Expedition does for its journal (Expedition.lua, M.ReadQuests). Never while
--- the quest log is open, where it would jump about. A quest is read once.
+-- so a quest not read yet is selected, read, and the selection put back.
+-- Never while the quest log is open, where it would jump about. A quest is
+-- read once.
 Q.words = {}
 Q.WORD_TRIES = 3
 Q.wordTries = {}
@@ -194,17 +194,9 @@ function Q.ReadWords(entries)
 	return read
 end
 
--- a quest's words: ours, or the ones Expedition kept
+-- a quest's words, once read
 function Q.Story(id)
-	if id and Q.words[id] then
-		return Q.words[id]
-	end
-	local journal = BT.Expedition
-	if type(journal) == "table" and type(journal.QuestText) == "function" then
-		local ok, text = pcall(journal.QuestText, id)
-		return ok and text or nil
-	end
-	return nil
+	return id and Q.words[id] or nil
 end
 
 -- the quests an item is for, by BeebMod's own list, or nil for one not on it

@@ -93,6 +93,23 @@ M.CLASS_REAGENTS = {
 }
 local ALWAYS = { [6265] = true }
 
+-- WHEN A REAGENT IS LOW (Josh 2026-12-31). Its number is marked in amber at
+-- this many or fewer, and in red when the last is gone. Not said here, five. The buffs for a whole group go through ten in one round; the
+-- ones used once an hour, or bought one at a time, are low only at none.
+M.LOW = {
+	[17020] = 10, [17028] = 10, [17029] = 10, [21177] = 10, [17021] = 10, [17026] = 10,
+	[17033] = 0, [17030] = 0, [5565] = 0, [16583] = 0, [17031] = 0, [17032] = 0,
+	[17034] = 2, [17035] = 2, [17036] = 2, [17037] = 2, [17038] = 2,
+}
+M.LOW_REST, M.LOW_AMMO = 5, 200
+-- the higher rank's reagent takes over from the lower one's: a Maple Seed
+-- left in a bag at level 60 is not running out
+M.TAKES_OVER = { [17028] = 17029, [17021] = 17026,
+	[17034] = 17035, [17035] = 17036, [17036] = 17037, [17037] = 17038 }
+-- the reagents carried since you logged in or reloaded: at none, only these
+-- have run out
+M.had = {}
+
 -- ONLY FOR SPELLS YOU KNOW (Josh 2026-10-18: "Item 22147 looks like a bug.
 -- We should probably only show the seeds that are used by spells I have
 -- learned, not all of them"). A level 10 druid's hover listed all five
@@ -141,6 +158,19 @@ function M.Learned(id)
 	end
 	return false
 end
+
+-- a lower rank's reagent, once you know a spell for a higher one's
+function M.Outgrown(id)
+	local next = M.TAKES_OVER[id]
+	while next do
+		if M.Learned(next) then
+			return true
+		end
+		next = M.TAKES_OVER[next]
+	end
+	return false
+end
+
 -- the hunter's is the ammo slot rather than an item list
 local AMMO_SLOT = 0
 
@@ -239,9 +269,9 @@ end
 --
 -- READOUTS, NOT A LINE. The bags are one cell of the panel's readout grid - a
 -- backpack and "17/38", amber at four free and red when full, and a click
--- opens them. Each class reagent the line used to list on a second row is a
--- cell of its own: the item's icon and how many you carry. The space in
--- special bags is on the hover, with every reagent of the class.
+-- opens them. Each class reagent is a cell of its own: the item's icon and
+-- how many you carry. The space in special bags is on the hover, with every
+-- reagent of the class.
 local BACKPACK = "Interface\\Icons\\INV_Misc_Bag_08"
 
 local function state(free)
@@ -262,19 +292,33 @@ function M.BagCell(b)
 	}
 end
 
--- the reagents that get a cell: each one carried, and the two a class cannot
--- do without even at nothing
+-- A CELL FOR EACH REAGENT YOU HAVE A USE FOR, AT NONE AS WELL (Josh
+-- 2027-01-01: "I don't think we should hide them at all unless the user hid
+-- them in the options"). One you carried and used up is red. One you have
+-- not carried since you logged in is a grey nought and no alarm: a mage who
+-- never buys portal runes is not in trouble. Only a lower rank's reagent you
+-- have none of is left out, once a higher rank's has taken over.
 function M.ReagentCells(list)
 	list = list or M.Reagents()
 	local out = {}
 	for _, r in ipairs(list) do
-		if r.count > 0 or r.always then
-			out[#out + 1] = {
-				key = r.id or "ammo",
-				icon = r.icon,
-				text = tostring(r.count),
-				state = r.count <= 0 and "alert" or nil,
-			}
+		local key = r.id or "ammo"
+		if r.count > 0 then
+			M.had[key] = true
+		end
+		local none, state, tint = r.count <= 0, nil, nil
+		local old = r.id ~= nil and M.Outgrown(r.id)
+		if none and (r.always or M.had[key]) then
+			state = "alert"
+		elseif none then
+			tint = { 0.6, 0.6, 0.6, 1 }
+		elseif not r.id then
+			state = r.count <= M.LOW_AMMO and "warn" or nil
+		elseif not r.always and not old and M.Learned(r.id) and r.count <= (M.LOW[r.id] or M.LOW_REST) then
+			state = "warn"
+		end
+		if not (none and old) then
+			out[#out + 1] = { key = key, icon = r.icon, text = tostring(r.count), state = state, tint = tint }
 		end
 	end
 	return out

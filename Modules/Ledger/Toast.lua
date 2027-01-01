@@ -1,12 +1,12 @@
--- The journals' toast: a new rank (Josh 2026-09-25; the Ledger's too since
--- 2026-10-05).
+-- The Ledger's toast: a new rank (Josh 2026-09-25, for the Expedition; the
+-- Ledger's since 2026-10-05, and its alone since the Expedition went).
 --
 -- In the game's own commendation art, which this client still ships - the
 -- MobProbe drew it on 70009 from these very files and coordinates. One at a
 -- time, the rest in a queue, never two on top of each other.
 --
 -- RANKS ONLY (Josh 2026-10-05: "I worry about achievements being too
--- spammy"): a commendation, a mastery or a new page is said on the journal's
+-- spammy"): a commendation is said on the journal's
 -- row in the dock (UI/Notice.lua), and the toast is kept for a new rank.
 -- Whether a toast is wanted, and whether it chimes, is the journal's to say
 -- (`sound`).
@@ -15,10 +15,10 @@
 -- too cheesy"). Hemet's or Jorach's line for the rank was on a strip under
 -- the art from 2026-10-05.
 local _, BT = ...
-local CreateFrame, C_Timer = BT.Cpu.For("Modules/Expedition/Toast.lua")
+local CreateFrame, C_Timer = BT.Cpu.For("Modules/Ledger/Toast.lua")
 
 local T = {}
-BT.ExpeditionToast = T
+BT.RankToast = T
 
 local ART = "Interface\\AchievementFrame\\"
 local SKULL = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
@@ -112,7 +112,7 @@ function T.Build()
 	if frame then
 		return frame
 	end
-	frame = CreateFrame("Button", "BeebModExpeditionToast", UIParent)
+	frame = CreateFrame("Button", "BeebModRankToast", UIParent)
 	frame:SetSize(300, 88)
 	frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
 	frame:SetFrameStrata("DIALOG")
@@ -219,12 +219,11 @@ function T.Next()
 end
 
 -- spec = { head, text, points, icon, badge, onClick, sound, book }
--- (`book` starts the chat line a full queue says it in: "Expedition",
--- "Ledger")
+-- (`book` starts the chat line a full queue says it in: "Ledger")
 function T.Push(spec)
 	if #queue >= QUEUE_MAX then
 		if BT.Util and BT.Util.Print then
-			BT.Util.Print(("%s: %s · %s"):format(spec.book or "Expedition", spec.head or "", spec.text or ""))
+			BT.Util.Print(("%s: %s · %s"):format(spec.book or "Ledger", spec.head or "", spec.text or ""))
 		end
 		return false
 	end

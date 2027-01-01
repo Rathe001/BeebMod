@@ -112,7 +112,6 @@ end
 -- a unit's line goes with its tooltip, whatever comes next
 BT.OnUnitTooltipHide(function(tip)
 	M.HealthLine(nil, nil)
-	M.KillsRule(tip or _G.GameTooltip, nil)
 	M.QuestBand(tip or _G.GameTooltip, nil)
 end)
 
@@ -377,6 +376,58 @@ function M.WrapText(text, width, measure)
 	return table.concat(lines, "\n")
 end
 
+-- ONE ITEM LEVEL (Josh 2026-12-30: "FojiCore adds ilvl to tooltips, so we have
+-- more duplicate stuff to clean up"). FojjiCore writes "Gear score 679 · item
+-- level 56" under a player, below BeebMod's "55 ilvl". Its last part goes and
+-- its gear score stays. (The two differ by one when the average is over a
+-- half: FojjiCore rounds it, BeebMod shows the whole number as the character
+-- sheet does.) Only where BeebMod has written an item level on this tooltip
+-- (M.gearOn), only in lines under BeebMod's own, and only after a "·": any
+-- other line that ends so is left. (English only, as FojjiCore's words are.)
+M.gearOn = setmetatable({}, { __mode = "k" })
+BT.UnitTip.OnGone(function(tip)
+	M.gearOn[tip] = nil
+end)
+
+-- the line without its item level, or nil when it has none to lose
+function M.WithoutItemLevel(text)
+	if (issecretvalue and issecretvalue(text)) or type(text) ~= "string" then
+		return nil
+	end
+	local at = text:find("[Ii]tem [Ll]evel:?%s*%d+%s*$")
+	if not at then
+		return nil
+	end
+	local head, n = text:sub(1, at - 1), 0
+	-- the dot is in a colour of its own there
+	head, n = head:gsub("%s*|c%x%x%x%x%x%x%x%x%s*\194\183%s*|r%s*$", "")
+	if n == 0 then
+		head, n = head:gsub("%s*\194\183%s*$", "")
+	end
+	return n > 0 and head:find("%S") and head or nil
+end
+
+function M.OneItemLevel(tip)
+	local from = tip and M.gearOn[tip] and M.ownEnd[tip]
+	if not (from and tip.NumLines and BT.Enabled("tooltips")) then
+		return 0
+	end
+	local changed = 0
+	for i = from + 1, BT.Pill.Number(tip:NumLines(), 0) do
+		local fs = BT.UnitTip.LineOf(tip, i)
+		local ok, text = pcall(function() return fs and fs.GetText and fs:GetText() end)
+		local short = ok and M.WithoutItemLevel(text) or nil
+		if short then
+			fs:SetText(short)
+			changed = changed + 1
+		end
+	end
+	if changed > 0 and tip.Show then
+		pcall(tip.Show, tip)
+	end
+	return changed
+end
+
 local otherRuler
 function M.WrapOthers(tip)
 	local from = tip and M.ownEnd[tip]
@@ -390,9 +441,7 @@ function M.WrapOthers(tip)
 		local okR, rightText = pcall(function() return right and right.IsShown and right:IsShown() and right:GetText() or nil end)
 		local ok, text = pcall(function() return fs and fs.GetText and fs:GetText() end)
 		local alone = okR and (rightText == nil or (not (issecretvalue and issecretvalue(rightText)) and rightText == ""))
-		local kills = M.killsBits[tip]
-		local own = kills and i >= kills.from and i <= kills.at
-		if ok and alone and not own and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+		if ok and alone and type(text) == "string" and not (issecretvalue and issecretvalue(text))
 			and not text:match("^%s*$") then
 			-- the size of BeebMod's own quest rows
 			local want = text:find("^%s") and M.QUEST_SIZE or M.QUEST_TITLE_SIZE
@@ -430,81 +479,15 @@ function M.WrapOthers(tip)
 	return changed
 end
 
--- YOUR KILLS ARE THE LAST LINE (Josh 2026-11-21, a Bloodscalp Axe Thrower
--- with Questie's "[35] Bloodscalp Ears" under "No kills yet": "Make sure the
--- 'No kills yet' and the number of kills is always at the bottom of the
--- tooltip"). Another addon writes its lines after every module here has had
--- its turn, so they land under the kills. A tooltip's lines can't be put in
--- another order. So when the tooltip grows and words now follow the kills,
--- the old kills line is emptied and shrunk to nothing, and the kills are
--- written again at the end.
-M.killsBits = setmetatable({}, { __mode = "k" })
-BT.UnitTip.OnGone(function(tip)
-	M.killsBits[tip] = nil
-end)
-
-function M.KillsLast(tip)
-	local k = tip and M.killsBits[tip]
-	if not k or k.moving or not tip.NumLines then
-		return false
-	end
-	local n = BT.Pill.Number(tip:NumLines(), 0)
-	if n <= k.at then
-		return false
-	end
-	-- only for words: the client's blank line for its health bar is nothing
-	local words = false
-	for i = k.at + 1, n do
-		local fs = BT.UnitTip.LineOf(tip, i)
-		local ok, text = pcall(function() return fs and fs.GetText and fs:GetText() end)
-		if ok and text ~= nil and ((issecretvalue and issecretvalue(text)) or (type(text) == "string" and not text:match("^%s*$"))) then
-			words = true
-			break
-		end
-	end
-	if not words then
-		return false
-	end
-	-- still the same enemy to count: the row is asked of the unit again
-	if type(UnitExists) == "function" then
-		local ok, there = pcall(UnitExists, k.unit)
-		if not ok or (issecretvalue and issecretvalue(there)) or not there then
-			return false
-		end
-	end
-	k.moving = true
-	for i = k.from, k.at do
-		for _, side in ipairs({ false, "TextRight" }) do
-			local fs = BT.UnitTip.LineOf(tip, i, side or nil)
-			if fs and fs.SetText then
-				pcall(fs.SetText, fs, side and "" or " ")
-			end
-			BT.UnitTip.SizeLine(tip, i, 1, side or nil)
-		end
-	end
-	local before = n
-	local at = M.KillsRow(tip, k.unit, true)
-	if at then
-		k.from, k.at = before + 1, at
-		if tip.Show then
-			pcall(tip.Show, tip)
-		end
-	else
-		M.killsBits[tip] = nil
-	end
-	k.moving = nil
-	return at ~= nil
-end
-
 if GameTooltip and GameTooltip.HookScript then
 	pcall(GameTooltip.HookScript, GameTooltip, "OnSizeChanged", function(tip)
 		local ok, err = pcall(M.UnitLookAgain, tip)
 		if not ok then
 			BT.Err("tooltips.band: " .. tostring(err))
 		end
-		ok, err = pcall(M.KillsLast, tip)
+		ok, err = pcall(M.OneItemLevel, tip)
 		if not ok then
-			BT.Err("tooltips.kills: " .. tostring(err))
+			BT.Err("tooltips.gear: " .. tostring(err))
 		end
 		ok, err = pcall(M.WrapOthers, tip)
 		if not ok then
@@ -513,6 +496,18 @@ if GameTooltip and GameTooltip.HookScript then
 		ok, err = pcall(M.QuestMarks, tip)
 		if not ok then
 			BT.Err("tooltips.mark: " .. tostring(err))
+		end
+	end)
+end
+-- FojjiCore writes its line again when a fresh look at their gear comes back,
+-- which need not change the tooltip's size. It calls Show each time.
+if GameTooltip and type(rawget(_G, "hooksecurefunc")) == "function" then
+	pcall(hooksecurefunc, GameTooltip, "Show", function(tip)
+		if M.gearOn[tip] then
+			local ok, err = pcall(M.OneItemLevel, tip)
+			if not ok then
+				BT.Err("tooltips.gear: " .. tostring(err))
+			end
 		end
 	end)
 end
@@ -922,11 +917,10 @@ function M.Compose(tip, unit)
 	-- the last line of who it is: the band ends under it (M.UnitLook)
 	local identityEnd = BT.Pill.Number(tip:NumLines(), 1)
 	-- ROOM UNDER THE BAND (Josh 2026-11-17, a Giant Wetlands Crocolisk with
-	-- its kills row hard under the band and hard over the foot's strip: "This
+	-- its last row hard under the band and hard over the foot's strip: "This
 	-- tooltip looks a bit weird"). The rows began on the line after the tags,
 	-- so the band's lower edge ran along the top of the first row's words.
-	-- A short blank line parts them, and the kills row is no longer pulled
-	-- down toward the foot where the strip is (M.KILLS_TUCK, below).
+	-- A short blank line parts them.
 	-- (a no-break space: a plain blank at the tooltip's end is taken down
 	-- to a pixel, squeezeBlankTail, and the Ledger's rows are written under
 	-- this one after that has run)
@@ -965,15 +959,12 @@ function M.Compose(tip, unit)
 		end
 	end
 
-	-- the rows: the quests it counts for, then your kills of it
-	local beforeQuests = BT.Pill.Number(tip:NumLines(), 0)
+	-- the rows: the quests it counts for
 	M.QuestRows(tip, M.QuestieWrites(unit) and {} or quests)
-	local beforeKills = BT.Pill.Number(tip:NumLines(), 0)
-	local killsAt = M.KillsRow(tip, unit, beforeKills > beforeQuests)
-	-- where it is, should another addon write under it (M.KillsLast)
-	M.killsBits[tip] = killsAt and { unit = unit, from = beforeKills + 1, at = killsAt } or nil
 	-- and where BeebMod's own lines end (M.WrapOthers)
 	M.ownEnd[tip] = BT.Pill.Number(tip:NumLines(), 0)
+	-- whether an item level is among them (M.OneItemLevel)
+	M.gearOn[tip] = gearLine ~= nil or nil
 
 	-- Elite, Rare or Boss, as a tag just before the level
 	if rank then
@@ -1036,10 +1027,6 @@ function M.Compose(tip, unit)
 		if M.TILES_LOOK and fighting then
 			-- (the strip in place of the two pixel line)
 			room = room - (M.HEALTH_H + 1) + M.UNIT.STRIP_H + 2
-		end
-		-- and the kills row, when it is the last line, nearer the bottom
-		if killsAt and killsAt == BT.Pill.Number(tip:NumLines(), 0) and not (M.TILES_LOOK and fighting) then
-			room = room - M.KILLS_TUCK
 		end
 		skins[tip].extraBottom = room ~= 0 and room or nil
 	end

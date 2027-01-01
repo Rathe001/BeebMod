@@ -443,20 +443,41 @@ end
 -- asked for a layout of its own half a second on, so ten loading in a row
 -- laid out the line and the dock ten times. One waits at a time, for each of
 -- the two delays.
+--
+-- AND ANY MADE LATER, AS IT IS MADE (Josh 2026-12-30, Core Loot Manager's
+-- button on the map's edge: "Shouldnt it be on the addons row?"). It waits for
+-- the guild's roster, up to ten seconds, and makes its button a second after
+-- that, when nothing looked any more. LibDBIcon says when it has made one
+-- ("LibDBIcon_IconCreated"), so the line listens. The library may arrive with
+-- any addon, so it is asked for until it is there. A button made by hand says
+-- nothing: M.LATE seconds after a loading screen there is one more look.
+M.LATE = 15
+function M.Listen()
+	if M.listening then
+		return true
+	end
+	local stub = _G.LibStub
+	if type(stub) ~= "table" or not stub.GetLibrary then
+		return false
+	end
+	local ok, lib = pcall(stub.GetLibrary, stub, "LibDBIcon-1.0", true)
+	if not (ok and type(lib) == "table" and type(lib.RegisterCallback) == "function") then
+		return false
+	end
+	M.listening = pcall(lib.RegisterCallback, M, "LibDBIcon_IconCreated", function()
+		if BT.Enabled("buttons") and M.frame then
+			M.Queue()
+		end
+	end) or nil
+	return M.listening == true
+end
+
 M.events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ADDON_LOADED" }) do
 	pcall(M.events.RegisterEvent, M.events, event)
 end
 local waiting = {}
-M.events:SetScript("OnEvent", function(_, event)
-	if not (BT.Enabled("buttons") and M.frame) then
-		return
-	end
-	if not (C_Timer and C_Timer.After) then
-		M.Layout()
-		return
-	end
-	local delay = event == "PLAYER_ENTERING_WORLD" and 2 or 0.5
+local function lookIn(delay)
 	if waiting[delay] then
 		return
 	end
@@ -465,6 +486,22 @@ M.events:SetScript("OnEvent", function(_, event)
 		waiting[delay] = false
 		M.Layout()
 	end)
+end
+M.events:SetScript("OnEvent", function(_, event)
+	M.Listen()
+	if not (BT.Enabled("buttons") and M.frame) then
+		return
+	end
+	if not (C_Timer and C_Timer.After) then
+		M.Layout()
+		return
+	end
+	if event == "PLAYER_ENTERING_WORLD" then
+		lookIn(2)
+		lookIn(M.LATE)
+	else
+		lookIn(0.5)
+	end
 end)
 
 function M:OnEnable()

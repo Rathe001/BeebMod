@@ -19,6 +19,10 @@
 -- swimming or flying, where Fishing can't be cast anyway. The cast acts on
 -- the release (useOnKeyDown false), since the press has already gone to the
 -- world by the time the button is pointed at ours.
+--
+-- ONLY WITHOUT FOJJICORE (Josh 2027-01-01, asked whether to bring this back
+-- for players who don't have it: "Yes"). It was taken out on 2026-12-31 as
+-- FojjiCore's. With that addon on, FojjiCore does it and this stands aside.
 local _, BT = ...
 local CreateFrame, C_Timer = BT.Cpu.For("Modules/Fishing/Fishing.lua")
 
@@ -78,7 +82,7 @@ end
 
 -- whether a double-click here and now should cast
 function M.Wanted()
-	if not BT.Enabled("fishing") then
+	if not BT.Enabled("fishing") or BT.Fojji.Has("FojjiCore") then
 		return false
 	end
 	if call(_G.InCombatLockdown) then

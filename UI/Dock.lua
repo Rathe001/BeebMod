@@ -166,7 +166,7 @@ end
 
 -- A CLICK AT THE END OF A DRAG IS THE DRAG LETTING GO (2026-10-05): a line
 -- that opens something on a click asks this first, so Shift-dragging the dock
--- by the Expedition's line doesn't open the journal where it is dropped
+-- by the Ledger's line doesn't open the Ledger where it is dropped
 B.MOVED_WAIT = 0.3
 function B.JustMoved()
 	if not dock then
@@ -235,7 +235,7 @@ end
 -- EACH BAND IN ITS OWN ROW'S COLOUR (Josh 2026-09-26: "you added the same
 -- background color to all of these. Can we make them look different so they
 -- are easier to find at a glance?"). A meter says the colour of its bar -
--- Experience the accent, Reputation its standing, the Expedition its ink -
+-- Experience the accent, Reputation its standing, the Ledger its ink -
 -- and its band is a faint wash of the same, so each row is known by colour
 -- before it is read. No colour said, a faint lightening.
 local BAND_ALPHA, PLAIN_ALPHA = 0.11, 0.045
@@ -287,10 +287,10 @@ B.SHIELD_SWORDS = "Interface\\AddOns\\BeebMod\\Art\\Dock\\swords"
 -- PREVIEWS FROM THE TESTING PAGE (Josh 2026-09-29: "I'd like to be able to
 -- preview the different icons for all 4 of these rows"). Each is nil for
 -- your own, or what to show instead: a level, a standing (1 Hated to 8
--- Exalted), a PvP rank (0 for none) and side, an Expedition rank. Only the
+-- Exalted), a PvP rank (0 for none) and side, a Ledger rank. Only the
 -- shields follow them; nothing is saved, and a reload puts them back.
 B.preview = {}
-local PREVIEWED = { "xp", "pet", "rep", "pvp", "expedition", "ledgerline" }
+local PREVIEWED = { "xp", "pet", "rep", "pvp", "ledgerline" }
 function B.SetPreview(key, value)
 	B.preview[key] = value
 	for _, k in ipairs(PREVIEWED) do
@@ -300,9 +300,6 @@ function B.SetPreview(key, value)
 		end
 	end
 	-- and the Commendations pages, if they are open (Josh 2026-09-29)
-	if BT.ExpeditionWindow and BT.ExpeditionWindow.Refresh then
-		pcall(BT.ExpeditionWindow.Refresh)
-	end
 	if BT.CensusWindow and BT.CensusWindow.Refresh then
 		pcall(BT.CensusWindow.Refresh)
 	end
@@ -442,18 +439,18 @@ end
 -- switched off nothing of the Dock's sits in it - no section, no readout -
 -- and the header stays.
 --
--- BUT THE JOURNALS' LINES STAY (Josh 2026-10-18: "I disabled everything
+-- BUT THE LEDGER'S LINE STAYS (Josh 2026-10-18: "I disabled everything
 -- except the ledger and expedition. I see the beebmod header in the upper
--- right ... but ledger and expedition are not showing up"). The Expedition's
--- line and the Ledger's belong to their journals, not to the Dock: with the
--- Dock off and a journal on, its line stays under the header, as its own
+-- right ... but ledger and expedition are not showing up"). The
+-- Ledger's line belongs to the Ledger, not to the Dock: with the
+-- Dock off and the Ledger on, its line stays under the header, as its own
 -- switch says (B.OwnLine).
 function B.DockOn()
 	return not BT.FeatureOn or BT.FeatureOn("dock")
 end
 
--- a section that is another feature's line in the dock (the Expedition's,
--- the Ledger's), kept when the Dock is off
+-- a section that is another feature's line in the dock (the
+-- Ledger's), kept when the Dock is off
 function B.OwnLine(key)
 	local m = BT.GetModule and BT.GetModule(key)
 	local f = m and BT.FeatureOf and BT.FeatureOf(m)
@@ -484,12 +481,12 @@ function B.Section(key, order)
 end
 
 -- LESS IN A BATTLEGROUND (Josh 2026-11-26: "I think we can also hide the
--- ledger and expidition in pvp to save some room"). The journals' two lines
--- are put away while you are in a battleground and come back when you leave,
--- if their module and their own switch still want them. The dock does it,
--- not the two modules: each shows its line from several places, and a line
+-- ledger and expidition in pvp to save some room"). The Ledger's line
+-- is put away while you are in a battleground and comes back when you leave,
+-- if its module and its own switch still want it. The dock does it,
+-- not the module: it shows its line from several places, and a line
 -- shown again in a match is put away at the next layout.
-B.QUIET = { ledgerline = true, expedition = true }
+B.QUIET = { ledgerline = true }
 
 function B.Quiet()
 	local T = BT.Teams
@@ -566,7 +563,47 @@ end
 -- this far short of the lines above and below the grid
 local ROW_H, COLUMN_GAP = CHIP_H + 1, 2
 local CHIP_TEXT = BT.TEXT.body
-local CHIP_STATE = { warn = { 0.95, 0.78, 0.35 }, alert = { 0.95, 0.40, 0.35 } }
+-- A NUMBER THAT NEEDS YOU IS MARKED, NOT THE ONLY ONE SHOWN (Josh 2027-01-01,
+-- of a day with one row and the rest hidden while fine: "I like highlighting
+-- when they are a concern, but I don't think we should hide them at all
+-- unless the user hid them in the options"). Every readout that is switched
+-- on is in the grid. Amber or red behind the number, and the ink on it.
+B.CHIP_BACK = { warn = { 0.95, 0.78, 0.35 }, alert = { 0.77, 0.21, 0.17 } }
+B.CHIP_INK = { warn = { 0.16, 0.10, 0.06 }, alert = { 1, 1, 1 } }
+
+-- the words in one ink: a grey "/78" cannot be read on amber
+local function plainWords(text)
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
+		return text
+	end
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- `fs` says `text`: in `col`, or on its state's colour. `back` is the colour
+-- behind it, no wider than the words, and `room` what the words may take.
+local function say(fs, back, text, state, col, room)
+	local fill = B.CHIP_BACK[state or ""]
+	fs:SetText(fill and plainWords(text) or text)
+	local ink = fill and B.CHIP_INK[state] or col
+	fs:SetTextColor(ink[1], ink[2], ink[3])
+	if fs.SetShadowColor then
+		-- no shadow under words on a colour of their own
+		fs:SetShadowColor(0, 0, 0, fill and 0 or 1)
+	end
+	if not fill then
+		back:Hide()
+		return
+	end
+	local w = BT.Pill.Number(fs.GetStringWidth and fs:GetStringWidth(), 0)
+	if w <= 0 or (room and room > 0 and w > room) then
+		w = math.max(room or 0, 8)
+	end
+	back:ClearAllPoints()
+	back:SetPoint("LEFT", fs, "LEFT", -3, 0)
+	back:SetSize(math.ceil(w) + 5, 14)
+	back:SetColorTexture(fill[1], fill[2], fill[3], 1)
+	back:Show()
+end
 
 -- what a cell shows, as one comparable string; nil when it cannot be said
 -- (a secret in it), in which case the cell is simply painted
@@ -603,7 +640,8 @@ local function paintSegments(c, segs)
 	for i, seg in ipairs(segs) do
 		local p = c.segs[i]
 		if not p then
-			p = { icon = c:CreateTexture(nil, "ARTWORK"), text = BT.Widgets.Label(c, "", "small") }
+			p = { icon = c:CreateTexture(nil, "ARTWORK"), text = BT.Widgets.Label(c, "", "small"),
+				back = c:CreateTexture(nil, "BACKGROUND") }
 			p.icon:SetSize(12, 12)
 			p.text:SetJustifyH("LEFT")
 			p.text:SetWordWrap(false)
@@ -621,9 +659,7 @@ local function paintSegments(c, segs)
 		p.icon:Show()
 		p.text:ClearAllPoints()
 		p.text:SetPoint("LEFT", p.icon, "RIGHT", 4, drop)
-		p.text:SetText(seg.text or "")
-		local col = CHIP_STATE[seg.state or ""] or seg.color or CHIP_TEXT
-		p.text:SetTextColor(col[1], col[2], col[3])
+		say(p.text, p.back, seg.text or "", seg.state, seg.color or CHIP_TEXT)
 		p.text:Show()
 		local w = BT.Pill.Number(p.text.GetStringWidth and p.text:GetStringWidth(), 0)
 		x = x + 12 + 4 + math.ceil(w) + SEG_GAP
@@ -631,6 +667,7 @@ local function paintSegments(c, segs)
 	for i = #segs + 1, #c.segs do
 		c.segs[i].icon:Hide()
 		c.segs[i].text:Hide()
+		c.segs[i].back:Hide()
 	end
 end
 
@@ -638,6 +675,7 @@ local function paintChip(c)
 	local s = c.spec or {}
 	if s.segments then
 		c.icon:Hide()
+		c.back:Hide()
 		c.text:SetText("")
 		paintSegments(c, s.segments)
 		return
@@ -670,9 +708,7 @@ local function paintChip(c)
 		c.text:SetPoint("LEFT", c, "LEFT", 1, drop)
 	end
 	c.text:SetPoint("RIGHT", c, "RIGHT", -2, drop)
-	c.text:SetText(s.text or "")
-	local col = CHIP_STATE[s.state or ""] or CHIP_TEXT
-	c.text:SetTextColor(col[1], col[2], col[3])
+	say(c.text, c.back, s.text or "", s.state, CHIP_TEXT, BT.Pill.Number(c:GetWidth(), 0) - (s.icon and 19 or 3))
 end
 
 -- A readout cell, one per (module, id): made once, filled in with :Set.
@@ -689,6 +725,8 @@ function B.Chip(owner, id, order, wide)
 	local grid = B.Section("readouts", 50)
 	local c = CreateFrame("Button", nil, grid)
 	c:SetHeight(CHIP_H)
+	c.back = c:CreateTexture(nil, "BACKGROUND")
+	c.back:Hide()
 	c.icon = c:CreateTexture(nil, "ARTWORK")
 	c.icon:SetSize(12, 12)
 	c.icon:SetPoint("LEFT", c, "LEFT", 1, 0)
@@ -796,6 +834,12 @@ local function layoutChips(width, rank)
 		c:SetWidth(cw * span - 2)
 		c:SetHeight(edge(rowN + 1) - px - edge(rowN))
 		c:Show()
+		-- the colour behind a number is cut to the room it has
+		local w = cw * span - 2
+		if c.laid ~= w then
+			c.laid = w
+			paintChip(c)
+		end
 		placed[#placed + 1] = { col = col, row = rowN }
 	end
 	for i, c in ipairs(narrow) do
@@ -1091,42 +1135,11 @@ function B.Relayout()
 	-- ALWAYS THERE (Josh 2026-09-27): the logo and the cog are the way back
 	-- in, whatever is switched off, and nothing switches them off
 	dock:Show()
-	-- and what hangs off its side placed against it again
-	for _, fn in ipairs(B.after) do
-		local ok, err = pcall(fn)
-		if not ok then
-			BT.Err("dock.after: " .. tostring(err))
-		end
-	end
 end
 
--- WHAT HANGS OFF THE DOCK'S SIDE (Josh 2026-11-10: the encounter notes'
--- tab and panel, Modules/Encounter/Encounter.lua). Children of the dock, so
--- they move, scale and fade with it. `fn` runs after each layout, to place
--- them against the dock's new size and place.
-B.after = {}
-function B.AfterLayout(fn)
-	B.after[#B.after + 1] = fn
-end
-
--- a frame outside the dock's box that keeps the dock whole in a fight while
--- the pointer is on it, as the dock itself does (B.Fade)
-B.attached = {}
-function B.Attach(f)
-	B.attached[#B.attached + 1] = f
-end
-
--- the pointer on the dock or on something hanging off it
+-- the pointer on the dock
 function B.Hovered()
-	if dock and dock.IsMouseOver and dock:IsMouseOver() then
-		return true
-	end
-	for _, f in ipairs(B.attached) do
-		if f:IsShown() and f.IsMouseOver and f:IsMouseOver() then
-			return true
-		end
-	end
-	return false
+	return dock ~= nil and dock.IsMouseOver ~= nil and dock:IsMouseOver() and true or false
 end
 
 -- THE DOCK STOPS AT THE BOTTOM OF THE SCREEN (Josh 2026-09-23). It grows

@@ -28,7 +28,7 @@ local _, BT = ...
 local P = { on = false, stats = {}, owned = setmetatable({}, { __mode = "k" }),
 	-- this frame so far, for the stutter watch (Core/Stutter.lua), which
 	-- reads and clears them once a frame
-	frameMs = 0, frameTopMs = 0, frameTop = nil }
+	frameMs = 0, frameTopMs = 0, frameTop = nil, workMs = 0, pastMs = 0 }
 BT.Cpu = P
 
 -- a run this long is counted as slow on its own
@@ -59,6 +59,13 @@ local function record(key, ms)
 		s.slow = s.slow + 1
 	end
 	P.frameMs = P.frameMs + ms
+	-- (by frame: GetTime does not move within one. P.Frames)
+	local t = GetTime and GetTime() or 0
+	if t ~= P.workAt then
+		P.pastAt, P.pastMs = P.workAt, P.workMs
+		P.workAt, P.workMs = t, 0
+	end
+	P.workMs = P.workMs + ms
 	if ms > P.frameTopMs then
 		P.frameTopMs, P.frameTop = ms, key
 	end
@@ -226,6 +233,29 @@ function P.Watch(fn, label)
 	return whenOn(fn, label)
 end
 
+-- WHAT A THING ALREADY TIMED SPENDS ITS TIME ON (Josh 2027-01-01, an item's
+-- tooltip at 6 ms a write). `fn` runs inside something above, so it is kept
+-- apart and not added to the total. Measured while measuring only, and handed
+-- back as it came in a player's copy.
+P.parts = {}
+function P.Part(fn, label)
+	if not BT.DEV or type(fn) ~= "function" then
+		return fn
+	end
+	local function done(t0, ...)
+		local s = P.parts[label] or { ms = 0, calls = 0 }
+		P.parts[label] = s
+		s.ms, s.calls = s.ms + now() - t0, s.calls + 1
+		return ...
+	end
+	return function(...)
+		if not P.on then
+			return fn(...)
+		end
+		return done(now(), fn(...))
+	end
+end
+
 -- ---------------------------------------------------------------------------
 -- Measuring
 -- ---------------------------------------------------------------------------
@@ -253,8 +283,89 @@ function P.GameFigure()
 	return ok and type(v) == "number" and v or nil
 end
 
+-- HOW LONG THE FRAMES THEMSELVES TOOK (Josh 2027-01-01, lag with a comparison
+-- up). BeebMod's own time says what it adds, not whether that is what is
+-- felt. The frames in which BeebMod worked for P.BUSY ms or more are
+-- counted apart from the rest: what they took longer by, less BeebMod's
+-- part, is the game's and the other addons'.
+P.BUSY = 2
+local clock
+-- a frame that began at `from` has ended at `to`
+function P.Frame(from, to)
+	local f = P.frames
+	local took = (to - from) * 1000
+	local ours = (P.workAt == from and P.workMs) or (P.pastAt == from and P.pastMs) or 0
+	local into = ours >= P.BUSY and f.busy or f.rest
+	into.n, into.ms, into.ours = into.n + 1, into.ms + took, into.ours + ours
+	into.top = math.max(into.top, took)
+	return into == f.busy
+end
+-- WHICH ADDON WAS AT WORK IN THEM (Josh's reading, 2027-01-01: a frame that
+-- writes a tooltip took 13.6 ms longer, 5.2 of it BeebMod's). The game keeps
+-- each addon's time for its latest tick. That may be the frame that has
+-- ended or the one before, so it is read twice, a frame apart, and the
+-- reading with more of BeebMod in it is the busy frame's.
+function P.Shares(a, b)
+	local one = (b["BeebMod"] or 0) > (a["BeebMod"] or 0) and b or a
+	local f = P.frames
+	f.shares, f.read = f.shares or {}, (f.read or 0) + 1
+	for name, ms in pairs(one) do
+		f.shares[name] = (f.shares[name] or 0) + ms
+	end
+end
+function P.FrameLines()
+	local lines = {}
+	for _, e in ipairs({ { P.frames.rest, "Other frames" },
+		{ P.frames.busy, ("Frames with %d ms or more of BeebMod"):format(P.BUSY) } }) do
+		local s = e[1]
+		if s.n > 0 then
+			lines[#lines + 1] = ("%s · %d · %.1f ms each, %.1f of it BeebMod · longest %.1f"):format(
+				e[2], s.n, s.ms / s.n, s.ours / s.n, s.top)
+		end
+	end
+	local read = P.frames.read or 0
+	if read > 0 then
+		local list, all = {}, 0
+		for name, ms in pairs(P.frames.shares) do
+			list[#list + 1] = { name = name, ms = ms / read }
+			all = all + ms / read
+		end
+		table.sort(list, function(a, b) return a.ms > b.ms end)
+		lines[#lines + 1] = ("In those, by the game's count · %.2f ms all addons"):format(all)
+		for i = 1, math.min(10, #list) do
+			lines[#lines + 1] = ("  %.2f ms  %s"):format(list[i].ms, list[i].name)
+		end
+	end
+	return lines
+end
+local function watchFrames(on)
+	P.frames = on and { busy = { n = 0, ms = 0, ours = 0, top = 0 }, rest = { n = 0, ms = 0, ours = 0, top = 0 } } or P.frames
+	P.workAt, P.workMs, P.pastAt, P.pastMs = nil, 0, nil, 0
+	if on and not clock then
+		clock = _G.CreateFrame("Frame")
+	end
+	if not clock then
+		return
+	end
+	local last, first = nil, nil
+	local top = BT.Stutter and BT.Stutter.Top
+	clock:SetScript("OnUpdate", on and function()
+		local t = GetTime()
+		if last and t > last then
+			local busy = P.Frame(last, t)
+			local now = top and (busy or first) and top("LastTime") or nil
+			if first and now then
+				P.Shares(first, now)
+			end
+			first = busy and now or nil
+		end
+		last = t
+	end or nil)
+end
+
 function P.Start(seconds)
-	P.stats = {}
+	watchFrames(true)
+	P.stats, P.parts = {}, {}
 	P.frameMs, P.frameTopMs, P.frameTop = 0, 0, nil
 	P.startedAt = now()
 	P.on = true
@@ -266,6 +377,7 @@ end
 function P.Stop()
 	P.on = false
 	swap(false)
+	watchFrames(false)
 	local secs = math.max(0.001, (now() - (P.startedAt or now())) / 1000)
 	local list = {}
 	for key, s in pairs(P.stats) do
@@ -287,9 +399,32 @@ function P.Report(list, secs)
 	if game then
 		lines[#lines + 1] = ("The game's own number for BeebMod · %.3f ms a frame"):format(game)
 	end
+	for _, line in ipairs(P.frames and P.FrameLines() or {}) do
+		lines[#lines + 1] = line
+	end
 	for i = 1, math.min(12, #list) do
 		local e = list[i]
 		lines[#lines + 1] = ("%5.2f ms/s  %5d calls  peak %5.2f  %s"):format(e.ms / secs, e.calls, e.peak, e.key)
+	end
+	local parts = {}
+	for label, s in pairs(P.parts) do
+		parts[#parts + 1] = { label = label, ms = s.ms, calls = s.calls }
+	end
+	table.sort(parts, function(a, b) return a.ms > b.ms end)
+	for _, e in ipairs(parts) do
+		lines[#lines + 1] = ("of that %5.2f ms/s  %5d calls  %s"):format(e.ms / secs, e.calls, e.label)
+	end
+	-- EVERY ADDON'S SHARE, BY THE GAME'S OWN COUNT (Josh 2027-01-01: "The game
+	-- is very laggy when I have an item comparison tooltip open"). Nine addons
+	-- write on an item's tooltip, and this could only see BeebMod. It is the
+	-- last second or so, so what is slow has to be on the screen as it ends.
+	local others = {}
+	for name, ms in pairs(BT.Stutter and BT.Stutter.Top("RecentAverageTime") or {}) do
+		others[#others + 1] = { name = name, ms = ms }
+	end
+	table.sort(others, function(a, b) return a.ms > b.ms end)
+	for i = 1, math.min(8, #others) do
+		lines[#lines + 1] = ("%.2f ms a frame just now  %s"):format(others[i].ms, others[i].name)
 	end
 	for _, line in ipairs(lines) do
 		U.Print(line)

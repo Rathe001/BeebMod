@@ -99,11 +99,13 @@ local function quietFooter(tip)
 	-- tooltips we did not build, and one of them answering NumLines with
 	-- something that is not a number would take the whole pass down
 	local lines = BT.Pill.Number(tip.NumLines and tip:NumLines(), 0)
+	local quieted = 0
 	for i = 2, lines do
 		local fs = BT.UnitTip.LineOf(tip, i)
 		local text = fs and fs.GetText and fs:GetText()
 		local kind = isFootnote(text)
 		if kind and fs.SetTextColor then
+			quieted = quieted + 1
 			BT.UnitTip.SizeLine(tip, i, FOOT)
 			if kind == "beta" then
 				BT.Ink(fs, "ghost") -- nearly gone; it is not about the item
@@ -112,6 +114,8 @@ local function quietFooter(tip)
 			end
 		end
 	end
+	-- (how many lines changed size: M.ComposeItem)
+	return quieted
 end
 
 -- ONE PLACE THAT DRESSES A TOOLTIP (Josh 2026-09-19). The skin and the size
@@ -935,7 +939,7 @@ function M.OthersLines(tip, data)
 	if most == 0 then
 		return nil
 	end
-	local out = nil
+	local out, gap = nil, false
 	for i = most + 1, BT.Pill.Number(tip:NumLines(), 0) do
 		local left, right = lineOf(tip, i), lineOf(tip, i, "TextRight")
 		local text = left and left.GetText and plainLine(left:GetText())
@@ -945,8 +949,12 @@ function M.OthersLines(tip, data)
 			if type(said) == "string" and said:find("%S") then
 				row.right, row.rrgb = said, inkOf(right)
 			end
+			-- (`gap`: a blank line stood over it, as over an addon's heading)
+			row.gap, gap = gap or nil, false
 			out = out or {}
 			out[#out + 1] = row
+		else
+			gap = true
 		end
 	end
 	return out
@@ -987,6 +995,48 @@ function M.AddOther(rows, row)
 	end
 	rows[#rows + 1] = row
 	return true
+end
+
+-- ONE QUEST FROM TWO ADDONS (Josh 2026-12-31: "proceed with your
+-- recommendations"). FojjiCore writes "Needed for: Red Silk Bandanas" under
+-- its "Dungeon Journal" heading, and the card has its own Quest row, gold for
+-- a quest in your log. So FojjiCore's line goes where the card names the same
+-- quest, and stays where it names one the card doesn't. Its heading goes too
+-- if nothing else was under it.
+-- `rows`: M.OthersLines'; `quests`: M.ItemQuestRows'. Pure but for asking
+-- FojjiCore for its own words, which are in the game's language.
+function M.WithoutQuests(rows, quests)
+	if not (rows and quests and quests[1]) then
+		return rows
+	end
+	local ns = rawget(_G, "FojjiCoreNS")
+	local L = type(ns) == "table" and type(ns.DJ) == "table" and ns.DJ.L or nil
+	local said = type(L) == "table" and L.NEEDED_FOR or nil
+	local before = type(said) == "string" and said:match("^(.-)%%s$") or nil
+	if not before or before == "" then
+		return rows
+	end
+	local named = {}
+	for _, q in ipairs(quests) do
+		if type(q.right) == "string" then
+			named[M.Bare(q.right):lower()] = true
+		end
+	end
+	local out, heading = {}, nil
+	for i, row in ipairs(rows) do
+		local text = M.Bare(row.text)
+		if not row.right and text:sub(1, #before) == before and named[text:sub(#before + 1):lower()] then
+			-- the heading right above it, and nothing of FojjiCore's below
+			local nextRow = rows[i + 1]
+			if heading and heading == out[#out] and (nextRow == nil or nextRow.gap) then
+				out[#out] = nil
+			end
+		else
+			out[#out + 1] = row
+			heading = row.gap and row or nil
+		end
+	end
+	return out
 end
 
 -- WHAT A POTION, BANDAGE OR DRINK DOES, AS A FIGURE (Josh 2026-10-17, choosing

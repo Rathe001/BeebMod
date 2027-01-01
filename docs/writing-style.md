@@ -157,8 +157,7 @@ So every screen reads the same:
   words first: "Type /bt to open settings."
 - **Address the player as "you"**, and the addon as BeebMod (never "we",
   never "the toolkit").
-- **Chat lines** start with what they're about: "Expedition: ...",
-  "Ledger: ...". A report from a button on the Testing page can be terse,
+- **Chat lines** start with what they're about: "Ledger: ...". A report from a button on the Testing page can be terse,
   but still plain words, not variable names.
 - **Debug tools** are buttons and switches on the Testing page, not /bt
   commands. BeebMod has no commands after /bt, which opens the window.
@@ -180,8 +179,7 @@ up constantly in generated text. Don't use them:
 - Words like: seamless, effortless, powerful, robust, elevate, dive in,
   journey, unlock, simply, just, truly, whole new, at a glance, empower.
 - Rhetorical questions in UI text: "Want to know your rank?"
-- Exclamation marks, except where the game itself would use one (a mastery
-  toast can say "Gold mastery!").
+- Exclamation marks, except where the game itself would use one.
 - Scare quotes around words we invented.
 - Summing up at the end: "In short, ...", "That's it!"
 - Worn figures of speech: "under the hood", "the heavy lifting", "a deep

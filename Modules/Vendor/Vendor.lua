@@ -47,6 +47,26 @@ local function call(fn, ...)
 	return nil
 end
 
+-- ONE ADDON AT A TIME (Josh 2026-12-31, two "Repaired for" lines in chat:
+-- "Looks like Foji also has a repair message, so we have another duplicate").
+-- FojjiCore repairs and sells as the same window opens, so both did it and
+-- both said so. What FojjiCore is set to do is left to it: it can also pay
+-- from the guild's bank, which our own repair got in ahead of. The rules are
+-- its own (FojjiCore/Vendor.lua): repairing is on unless switched off, from
+-- level 10 or the level picked, and selling is off unless switched on. Its
+-- saved settings are there only while it is loaded.
+function M.FojjiRepairs()
+	local db = rawget(_G, "FojjiCoreDB")
+	if type(db) ~= "table" or db.autoRepair == false then
+		return false
+	end
+	return N(call(rawget(_G, "UnitLevel"), "player"), 1) >= (tonumber(db.autoRepairLevel) or 10)
+end
+function M.FojjiSells()
+	local db = rawget(_G, "FojjiCoreDB")
+	return type(db) == "table" and db.autoSell == true
+end
+
 local function container(fn)
 	local c = rawget(_G, "C_Container")
 	return (c and c[fn]) or rawget(_G, fn)
@@ -135,7 +155,7 @@ end
 
 -- your own gold; a guild's is never spent
 function R.Run(visit)
-	if not BT.Enabled("repair") or not call(rawget(_G, "CanMerchantRepair")) then
+	if not BT.Enabled("repair") or M.FojjiRepairs() or not call(rawget(_G, "CanMerchantRepair")) then
 		return
 	end
 	local cost, can = call(rawget(_G, "GetRepairAllCost"))
@@ -230,7 +250,7 @@ function M.Open()
 		return nil
 	end
 	local visit = { sold = 0, earned = 0, next = 1, tried = {}, waits = 0,
-		purse = N(call(rawget(_G, "GetMoney")), 0), junk = BT.Enabled("junk") and M.Junk() or {} }
+		purse = N(call(rawget(_G, "GetMoney")), 0), junk = BT.Enabled("junk") and not M.FojjiSells() and M.Junk() or {} }
 	M.visit = visit
 	sellSome(visit)
 	return visit

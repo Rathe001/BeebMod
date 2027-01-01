@@ -18,6 +18,9 @@
 -- The Testing page's Record button arms it. It writes from the moment you
 -- are in a battleground until you leave, only what changed, and stops by
 -- itself. Armed through a /reload. Read from BeebModDB.teamsDump.
+--
+-- The objectives themselves went on 2026-12-31, since FojjiCore shows them.
+-- This record stays, for what else a battleground may be asked.
 local _, BT = ...
 local CreateFrame, C_Timer = BT.Cpu.For("Modules/PvP/Record.lua")
 

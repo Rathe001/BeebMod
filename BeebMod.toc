@@ -11,7 +11,7 @@
 ## X-Curse-Project-ID: 1711982
 # ONE VARIABLE IN USE, TWO KEPT FOR READING (Josh 2026-09-20; 2026-10-17,
 # audit). BeebModDB holds everything BeebMod keeps: the book of every character
-# seen, the Ledger's notes, tags and ratings, the Expedition and the settings.
+# seen, the Ledger's notes, tags and ratings, and the settings.
 # BeebModKeep (per account) and BeebModChar (per character) were second copies
 # of what you wrote, made while this client lost saved files before build
 # 70009. They are still listed so an old copy can be read once, by the moves
@@ -70,6 +70,7 @@ Modules\Ledger\Ledger.lua
 Modules\Ledger\Groups.lua
 Modules\Ledger\Duels.lua
 Modules\Ledger\Ranks.lua
+Modules\Ledger\Toast.lua
 Modules\Ledger\Line.lua
 Modules\Ledger\Menu.lua
 Modules\Ledger\Demo.lua
@@ -86,12 +87,9 @@ Modules\Tooltips\Items.lua
 Modules\Tooltips\ItemCard.lua
 Modules\Tooltips\Spells.lua
 Modules\Tooltips\Others.lua
+Modules\Fojji\Fojji.lua
 Modules\Tracker\Quests.lua
 Modules\Tracker\Tracker.lua
-Modules\Encounter\Data.lua
-Modules\Encounter\Classes.lua
-Modules\Encounter\Role.lua
-Modules\Encounter\Encounter.lua
 Modules\Bars\Bars.lua
 Modules\Micro\Micro.lua
 Modules\BagWindow\BagWindow.lua
@@ -127,7 +125,6 @@ Modules\Upgrades\SpellData.lua
 Modules\Upgrades\Read.lua
 Modules\Upgrades\Tiles.lua
 Modules\Upgrades\Fights.lua
-Modules\Map\Entrances.lua
 Modules\Speed\Speed.lua
 Modules\XP\Dungeons.lua
 Modules\XP\Zones.lua
@@ -139,21 +136,6 @@ Modules\PvP\PvP.lua
 Modules\PvP\Teams.lua
 Modules\PvP\Objectives.lua
 Modules\PvP\Record.lua
-# every kind of mob you have killed: the book, what counts as a kill, the
-# toast and the journal window before the module that drives them
-Modules\Expedition\LoreData.lua
-Modules\Expedition\BodyData.lua
-Modules\Expedition\SexData.lua
-Modules\Expedition\AbilityData.lua
-Modules\Expedition\DungeonData.lua
-Modules\Expedition\Journal.lua
-Modules\Expedition\Kills.lua
-Modules\Expedition\Toast.lua
-Modules\Expedition\Card.lua
-Modules\Expedition\Window.lua
-Modules\Expedition\Stage.lua
-Modules\Expedition\Expedition.lua
-Modules\Expedition\Demo.lua
 Modules\Chat\Chat.lua
 Modules\Chat\Links.lua
 Modules\Chat\Reader.lua
@@ -166,6 +148,7 @@ Modules\GameMenu\GameMenu.lua
 Modules\UnitFrames\Unit.lua
 Modules\UnitFrames\Auras.lua
 Modules\UnitFrames\Timers.lua
+Modules\UnitFrames\Raise.lua
 Modules\UnitFrames\Buffs.lua
 Modules\UnitFrames\UnitFrames.lua
 Modules\UnitFrames\Demo.lua

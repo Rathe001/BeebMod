@@ -66,9 +66,9 @@ local function bootLines(say)
 	end
 	local gone = BT.betaDropped
 	if gone then
-		say(("beta records dropped: %s characters seen in %s book%s · %s people in the Ledger · %s Expedition characters · %s enemies · %s other character records"):format(
-			C(gone.characters), C(gone.books), gone.books == 1 and "" or "s", C(gone.people), C(gone.journals),
-			C(gone.enemies), C(gone.records)))
+		say(("beta records dropped: %s characters seen in %s book%s · %s people in the Ledger · %s other character records"):format(
+			C(gone.characters), C(gone.books), gone.books == 1 and "" or "s", C(gone.people),
+			C(gone.records)))
 	end
 	if BT.lateBook then
 		say(("saved data loaded late · %s found · %s seen since login kept"):format(C(BT.lateBook.found),

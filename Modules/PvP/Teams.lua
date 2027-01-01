@@ -110,7 +110,7 @@ end
 -- ---------------------------------------------------------------------------
 
 -- THE BATTLEGROUND YOU ARE IN, whether this module is switched on or not: the
--- tracker asks it too, as it asks the Encounter notes about a dungeon. Its
+-- tracker asks it too. Its
 -- zone key, every key its quests may be filed under, and its name. Nil
 -- outside a battleground.
 --
@@ -118,8 +118,8 @@ end
 -- a testing option to enable a pvp mode so I can look at it?"). The page's
 -- Battleground row steps through each battleground BeebMod knows, and while
 -- one is chosen the dock is as it would be there, with made-up numbers: the
--- quests filed under it, the journals' lines put away, its objectives and
--- the teams. Nothing is read from the game and nothing is saved. "Arathi
+-- quests filed under it, the Ledger's line put away, its objectives and the
+-- teams. Nothing is read from the game and nothing is saved. "Arathi
 -- Basin at 60" is the same with the level 60 card.
 function T.Preview()
 	local v = BT.Dock and BT.Dock.preview and BT.Dock.preview.battleground
@@ -642,8 +642,9 @@ function M.Update()
 	put(M.foe, v.foe or "-", v.foeColor)
 
 	-- THE OBJECTIVES ABOVE THE CARD (Modules/PvP/Objectives.lua): the score,
-	-- the bases and their timers, in a battleground it knows. The card sits
-	-- under however tall that is, and the section is as tall as both.
+	-- the bases and their timers, in a battleground it knows, and only without
+	-- FojjiCore's own. The card sits under however tall that is, and the
+	-- section is as tall as both.
 	local top = T.Objectives and T.Objectives.Update(f, clock()) or 0
 	if top ~= M.top or L.tall ~= M.tall then
 		M.top, M.tall = top, L.tall
@@ -770,7 +771,7 @@ function T.Check()
 		if tracker and tracker.Update and BT.Enabled("tracker") then
 			pcall(tracker.Update)
 		end
-		-- and the journals' lines put away, or brought back (UI/Dock.lua, B.Hold)
+		-- and the Ledger's line put away, or brought back (UI/Dock.lua, B.Hold)
 		BT.Dock.Relayout()
 	end
 	M.Update()

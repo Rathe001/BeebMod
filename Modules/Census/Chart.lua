@@ -5,7 +5,7 @@
 -- Bars are sorted by size, except levels, which stay in level order - a
 -- 1-10 .. 51-59, 60 chart shuffled by popularity cannot be read at all.
 --
--- IN THE JOURNALS' WINDOW (Josh 2026-10-05, the "Sister journals" canvas):
+-- IN THE JOURNAL'S WINDOW (Josh 2026-10-05, the "Sister journals" canvas):
 -- the six charts are the rail down the page's left, where the Field
 -- Journal's types are, and Seen is on the toolbar over the tiles.
 local _, BT = ...

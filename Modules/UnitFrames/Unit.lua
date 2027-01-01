@@ -84,7 +84,6 @@ end
 -- backs, from the sheet the group finder draws its own with
 -- (Blizzard_LFGVanilla_Listing.xml). The client says where each sits
 -- (GetTexCoordsForRole); these are its answers, for a client that does not.
--- The encounter notes' role buttons draw from here too.
 F.ROLE_SHEET = "Interface\\LFGFrame\\UI-LFG-ICON-ROLES"
 F.ROLE_AT = {
 	TANK = { 0, 19 / 64, 22 / 64, 41 / 64 },
@@ -844,6 +843,7 @@ function Fake:Leader() return self.d.leader and true or false end
 function Fake:Role() return self.d.role end
 function Fake:Ready() return self.d.ready end
 function Fake:Res() return self.d.rez and true or false end
+function Fake:Raising() return self.d.raising and true or nil end
 function Fake:Summon() return self.d.summon or 0 end
 function Fake:MasterLooter() return self.d.ml and true or false end
 function Fake:Happiness() return self.d.happy end
@@ -881,6 +881,13 @@ end
 -- how far past the end of the health bar a heal may show, as a share of
 -- the bar's width, on the frames that allow it (`overheal` below)
 F.OVERHEAL = 0.08
+-- YOUR HEAL IS GREEN (Josh 2026-12-31, after a raid: "I couldnt differentiate
+-- my predictive heals vs others"). Yours and everyone else's were both the
+-- health's own colour at 0.45, end to end, so with two healers on one tank
+-- the length read as yours alone. Green is what "yours" is on an aura's edge
+-- too (Auras.lua, A.MINE). The others' keep the faint class colour.
+F.HEAL_MINE = { 0.25, 0.90, 0.35, 0.85 }
+F.HEAL_OTHERS = 0.45
 -- A SHIELD IS A HONEYCOMB (Josh 2026-10-04: "C: honeycomb"). It was a white
 -- wash, then the game's white hatching at half strength ("Shields are very
 -- hard to see"), then Dander's Frames' cyan stripes, which read but were
@@ -1153,7 +1160,14 @@ F.KINDS = {
 	-- frames, I think we should show mana/energy bars"): three tall along the
 	-- bottom, taken from the health, so the cell and the raid's spacing stay
 	-- as they were. Whatever kind it is, where a party cell shows mana only.
-	raid = { w = 70, h = 40, power = 3, name = 10, text = "none", group = true, short = true },
+	-- ITS ROLE BEFORE THE NAME (Josh 2026-12-30: "Role icons arent showing on
+	-- raid frames"), as a party cell's and the game's own raid frames have it.
+	-- Smaller than a party's: the name has 64 to share with it. Not in a
+	-- corner at the bottom, where the debuffs and your buffs are. Close to
+	-- the cell's edge and the name (Josh, the same day: "reduce the left
+	-- margin on the role icons so the name isnt pushed so far right").
+	raid = { w = 70, h = 40, power = 3, name = 10, text = "none", group = true, short = true,
+		role = true, roleSize = 10, roleGap = 1, roleInset = 1 },
 	-- a main tank: a smaller cell than a party member's, with its target beside
 	-- it, in a column of their own in a raid (Josh 2026-09-23)
 	tank = { w = 140, h = 40, power = 0, name = 11, text = "none", group = true },
@@ -1505,8 +1519,9 @@ function F.Dress(b, kind)
 	-- the role, before the name (paintRole moves the name over for it)
 	if k.role then
 		b.role = b.over:CreateTexture(nil, "OVERLAY")
-		b.role:SetSize(F.ROLE_SIZE, F.ROLE_SIZE)
-		b.role:SetPoint("RIGHT", b.name, "LEFT", -F.ROLE_GAP, 0)
+		local size = k.roleSize or F.ROLE_SIZE
+		b.role:SetSize(size, size)
+		b.role:SetPoint("RIGHT", b.name, "LEFT", -(k.roleGap or F.ROLE_GAP), 0)
 		b.role:Hide()
 	end
 	-- RESTING (Josh 2026-09-28: "I am not seeing the resting icon. I'm in
@@ -1576,6 +1591,10 @@ function F.Dress(b, kind)
 		b.call:SetSize(side, side)
 		b.call:SetPoint("CENTER", b.health, "CENTER")
 		b.call:Hide()
+		-- and the same icon pulsing while one is being cast on them (Raise.lua)
+		if F.Raise then
+			F.Raise.Dress(b, side)
+		end
 	end
 
 	-- a hunter's pet: a small square at the end of its bar, green, amber, red
@@ -1836,6 +1855,8 @@ local function setIcon(tex, icon)
 	tex.icon = icon
 end
 
+F.SetIcon = setIcon
+
 local READY = {
 	ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
 	notready = "Interface\\RaidFrame\\ReadyCheck-NotReady",
@@ -1975,8 +1996,9 @@ local function paintHealth(b, src, gone, ease)
 		b.shieldLeast:SetValue(0)
 	else
 		setBar(b.health, src:Health() or 0, ease)
-		b.heals:SetStatusBarColor(r, g, bl, 0.45)
-		b.healMine:SetStatusBarColor(r, g, bl, 0.45)
+		b.heals:SetStatusBarColor(r, g, bl, F.HEAL_OTHERS)
+		local green = F.HEAL_MINE
+		b.healMine:SetStatusBarColor(green[1], green[2], green[3], green[4])
 		-- yours from the tooltip while you cast, or as the client has it;
 		-- with no calculator, the plain total on the others' bar
 		local mine, others = src:HealParts()
@@ -2099,15 +2121,21 @@ end
 
 -- the role before the name, and the name moved over for it; with no role the
 -- name goes back to the cell's edge
-local NAME_INSET = 5
+-- (the insets are the ones F.Dress places the name at)
+local NAME_INSET, NAME_INSET_RAID = 5, 3
 function F.PaintRole(b, src)
 	local role = src.Role and src:Role() or nil
 	local shown = role ~= nil and F.DrawRole(b.role, role) or false
 	b.role:SetShown(shown)
 	if b.bmRoleShown ~= shown then
 		b.bmRoleShown = shown
-		local x = NAME_INSET + (shown and F.ROLE_SIZE + F.ROLE_GAP or 0)
-		b.name:SetPoint("TOPLEFT", b.health, "TOPLEFT", x, -NAME_INSET)
+		local k = b.bmSpec
+		local inset = k.stack and NAME_INSET or NAME_INSET_RAID
+		local x = inset
+		if shown then
+			x = (k.roleInset or inset) + (k.roleSize or F.ROLE_SIZE) + (k.roleGap or F.ROLE_GAP)
+		end
+		b.name:SetPoint("TOPLEFT", b.health, "TOPLEFT", x, -inset)
 	end
 	return shown and role or nil
 end
@@ -2406,6 +2434,10 @@ function F.Paint(b, src)
 	if b.call then
 		local summon = src:Summon()
 		local icon = (summon and summon > 0 and CALL[summon]) or (src:Res() and CALL.rez) or nil
+		-- one being cast on them now pulses in its place
+		if b.raise and F.Raise.Paint(b, src) then
+			icon = nil
+		end
 		if icon and not src:Offline() then
 			setIcon(b.call, icon)
 			b.call:Show()
@@ -2589,7 +2621,7 @@ function F.EventsFor(b)
 		if POWER_EVENTS[event] then
 			want = b.power ~= nil
 		elseif event:find("^UNIT_SPELLCAST") then
-			want = b.cast ~= nil
+			want = b.cast ~= nil or (b.raise ~= nil and F.Raise.EVENTS[event] == true)
 		elseif event == "UNIT_HAPPINESS" then
 			want = b.happy ~= nil
 		end
@@ -2664,8 +2696,13 @@ F.PIECE = PIECE
 -- not while it cannot be seen: a party cell hidden in a raid, a boss frame
 -- switched off, your own target mini - they are painted as they appear (the
 -- OnShow hook in F.Dress)
-function F.OnUnitEvent(self, event)
+function F.OnUnitEvent(self, event, _, guid, spellID)
 	if self.bmUnit and self.bmDressed and self:IsVisible() then
+		-- a member's cast: only a resurrection says anything on a cell
+		if self.raise and F.Raise.EVENTS[event] then
+			F.Raise.Hear(event, self.bmUnit, guid, spellID)
+			return
+		end
 		F[PIECE[event] or "Paint"](self, F.Source(self.bmUnit))
 	end
 end

@@ -95,6 +95,20 @@ local function loads(obj, face, size, flags)
 	return ok and loaded ~= false
 end
 
+-- A FACE IT ALREADY HAS IS NOT SET AGAIN (Josh 2027-01-01, lag with an item
+-- comparison up). Setting a font lays the words out again, and a tooltip's
+-- card set the same faces on the same words several times a second. True
+-- where `fs` wears it now.
+function Fo.Put(fs, face, size, flags)
+	if fs.GetFont and type(size) == "number" then
+		local ok, was, at, how = pcall(fs.GetFont, fs)
+		if ok and was == face and type(at) == "number" and math.abs(at - size) < 0.01 and (how or "") == (flags or "") then
+			return true
+		end
+	end
+	return loads(fs, face, size, flags)
+end
+
 -- FontStrings the toolkit sets a face on directly (the unit frames), so a new
 -- choice reaches them without a reload. Weak: a string thrown away goes.
 local direct = setmetatable({}, { __mode = "k" })
@@ -102,9 +116,14 @@ local direct = setmetatable({}, { __mode = "k" })
 -- Put the face in use on a FontString: `weight` "name" or "text", `size` in
 -- the game's face. Remembered, and put on again when the choice changes.
 function Fo.Set(fs, weight, size, flags)
-	direct[fs] = { weight = weight, size = size, flags = flags or "" }
+	local d = direct[fs]
+	if d then
+		d.weight, d.size, d.flags = weight, size, flags or ""
+	else
+		direct[fs] = { weight = weight, size = size, flags = flags or "" }
+	end
 	local face = Fo.Face(weight) or GAME_FACE
-	if not loads(fs, face, Fo.Size(size), flags) then
+	if not Fo.Put(fs, face, Fo.Size(size), flags) then
 		loads(fs, GAME_FACE, Fo.Size(size), flags)
 	end
 	return fs
