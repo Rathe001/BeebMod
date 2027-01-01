@@ -105,6 +105,7 @@ function M.HideItemBits(tip)
 	if not b then
 		return
 	end
+	b.wrote = nil
 	b.icon:Hide()
 	b.edge:Hide()
 	b.barBg:Hide()
@@ -1459,6 +1460,21 @@ local function levelOf(tip)
 	return text and text:match("(%d+)%s*$") or nil
 end
 
+-- Puts `rows` (M.OthersLines) on `item`: a footnote among them stays a
+-- footnote, the rest go in the other addons' box
+local function takeIn(item, rows, quests)
+	for _, row in ipairs(M.WithoutQuests(rows, quests) or {}) do
+		local note = isFootnote(row.text)
+		if note == "price" then
+			-- (the footer's coins say it)
+		elseif note then
+			item.notes[#item.notes + 1] = row.text
+		else
+			M.AddOther(item.rest, row)
+		end
+	end
+end
+
 -- Rebuilds `tip` from `data` where it can: true when it did, false where the
 -- shape is one it leaves to the restyle, "failed" when it broke part way
 function M.RebuildItem(tip, data)
@@ -1486,16 +1502,7 @@ function M.RebuildItem(tip, data)
 	local id = type(data) == "table" and data.id or nil
 	local okQ, quests = pcall(M.ItemQuestRows, plainLine(id))
 	quests = okQ and quests or {}
-	for _, row in ipairs(M.WithoutQuests(M.OthersLines(tip, data), quests) or {}) do
-		local note = isFootnote(row.text)
-		if note == "price" then
-			-- (the footer's coins say it)
-		elseif note then
-			item.notes[#item.notes + 1] = row.text
-		else
-			M.AddOther(item.rest, row)
-		end
-	end
+	takeIn(item, M.OthersLines(tip, data), quests)
 	item.class = M.ItemClass(id)
 	-- WHICH QUEST IT IS FOR (Josh 2026-11-28: "Are we able to add to the
 	-- quest item tooltip which quest the item is for?"), over whatever else
@@ -1547,6 +1554,10 @@ function M.RebuildItem(tip, data)
 	if M.TILES_LOOK and M.WriteItemB then
 		ok, err = pcall(M.WriteItemB, tip, item, M.ItemIcon(id), level)
 		new = ok
+		if ok and bitsOf[tip] then
+			bitsOf[tip].wrote = { item = item, icon = M.ItemIcon(id), level = level, quests = quests,
+				lines = BT.Pill.Number(tip:NumLines(), 0), times = 0 }
+		end
 		if not ok then
 			BT.Err("tooltips.WriteItemB: " .. tostring(err))
 		end
@@ -1565,6 +1576,73 @@ function M.RebuildItem(tip, data)
 	end
 	-- (and whether it is the new card, which has sized the tooltip already)
 	return true, new
+end
+
+-- LINES WRITTEN UNDER A FINISHED CARD (Josh 2027-01-01, FojjiCore's BiS
+-- Manager: "The tooltips look to have some formatting issues", then "The
+-- enchant line looks a bit odd too... location, font size, etc."). An addon
+-- can set an item on the tooltip, which writes the card, and then add lines
+-- of its own and show it again. FojjiCore does so for where an item comes
+-- from and for the enchant it suggests. They were left under the card's foot
+-- in the game's font. Now, as the tooltip is shown again, the card is
+-- written again with those lines in the other addons' box.
+--
+-- Not on a comparison tooltip, where they are the game's "If you replace"
+-- list (M.FoldDelta). Not where the lines hold a price's coins or another
+-- frame, which a clear would take away. Whether it wrote the card again.
+M.LATE_MOST = 5 -- times one card is written again for late lines
+function M.TakeLate(tip)
+	local b = bitsOf[tip]
+	local w = b and b.wrote
+	if not w or M.composing or w.times >= M.LATE_MOST or BT.Pill.Number(tip:NumLines(), 0) <= w.lines then
+		return false
+	end
+	if not (M.TILES_LOOK and BT.Enabled("tooltips") and M.CardShown(tip, b)) then
+		return false
+	end
+	if BT.Pill.Number(tip.shownMoneyFrames, 0) > 0 or (type(tip.insertedFrames) == "table" and #tip.insertedFrames > 0) then
+		return false
+	end
+	local rows = M.OthersLines(tip, { lines = { { lineIndex = w.lines } } })
+	if not rows then
+		return false
+	end
+	-- one too long for the card breaks over two lines
+	local room = M.B.CAP - M.ITEM.INSET
+	for _, row in ipairs(rows) do
+		row.wrap = not row.right and BT.UnitTip.Measure(M.Bare(row.text), M.ITEM.FOOT, "text") > room or nil
+	end
+	takeIn(w.item, rows, w.quests)
+	local ok, err = pcall(M.WriteItemB, tip, w.item, w.icon, w.level)
+	if not ok then
+		BT.Err("tooltips.late: " .. tostring(err))
+		return false
+	end
+	w.lines, w.times = BT.Pill.Number(tip:NumLines(), 0), w.times + 1
+	b.wrote = w
+	M.FinishItem(tip, w.rgb, true, true)
+	return true
+end
+for _, name in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+	local tip = rawget(_G, name)
+	if tip and type(tip.Show) == "function" and hooksecurefunc then
+		pcall(hooksecurefunc, tip, "Show", function(self)
+			local ok, err = pcall(M.TakeLate, self)
+			if not ok then
+				BT.Err("tooltips.late: " .. tostring(err))
+			end
+		end)
+	end
+end
+
+-- the item's tooltip in our skin, with its quality's colour down the left
+local function spine(tip, rgb)
+	local s = M.Dress(tip, true)
+	if s then
+		s.accent:SetColorTexture(rgb[1], rgb[2], rgb[3], 0.9)
+		s.accent:Show()
+		M.LeftBar(s)
+	end
 end
 
 function M.ComposeItem(tip, data)
@@ -1594,18 +1672,11 @@ function M.ComposeItem(tip, data)
 			r, g, b = c[1], c[2], c[3]
 		end
 	end
-	local function spine()
-		local s = M.Dress(tip, true)
-		if s then
-			s.accent:SetColorTexture(r or WHITE[1], g or WHITE[2], b or WHITE[3], 0.9)
-			s.accent:Show()
-			M.LeftBar(s)
-		end
-	end
+	local rgb = { r or WHITE[1], g or WHITE[2], b or WHITE[3] }
 	-- ONCE, NOT BEFORE AND AFTER (2027-01-01, lag): a tooltip that has its skin
 	-- is dressed after the rebuild, below. This is for one that has none yet.
 	if not skins[tip] then
-		spine()
+		spine(tip, rgb)
 	end
 	-- THE ITEM'S NAME IS LEFT ALONE (Josh 2026-09-20). It used to be blown up
 	-- to header size, on the grounds that the first line of a tooltip is its
@@ -1623,17 +1694,28 @@ function M.ComposeItem(tip, data)
 	M.Seen("item", data)
 	local rebuilt, sized = M.RebuildItem(tip, data)
 	if rebuilt == false then
-		spine()
+		spine(tip, rgb)
 		-- the client's lines restyled where they are: no card, so none of a
 		-- card's parts (M.CardShown)
 		M.HideItemBits(tip)
 		M.ItemLines(tip, data)
-	else
+	end
+	local late = bitsOf[tip] and bitsOf[tip].wrote
+	if late then
+		late.rgb = rgb
+	end
+	M.FinishItem(tip, rgb, rebuilt, sized)
+end
+
+-- What is done to an item's tooltip once its lines are written. `rebuilt`,
+-- `sized`: what M.RebuildItem said.
+function M.FinishItem(tip, rgb, rebuilt, sized)
+	if rebuilt ~= false then
 		-- DRESSED AGAIN AFTER THE REBUILD (Josh 2026-10-17: "Looks like we
 		-- lost the left border that indicates item rarity"). The rebuild
 		-- clears the tooltip, and a clear gives a comparison tooltip the
 		-- client's own background back (GameTooltip_ClearStyle).
-		spine()
+		spine(tip, rgb)
 	end
 	-- (a card that broke part way was never shown by M.ShowTip)
 	BT.UnitTip.PutSizes(tip)

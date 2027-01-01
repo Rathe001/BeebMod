@@ -15006,6 +15006,117 @@ if ok then
 			end
 			_G.Enum.TooltipDataLineType = keep
 		end },
+		{ "lines an addon adds under a finished item card join its box", function()
+			-- (Josh 2027-01-01, FojjiCore's BiS Manager: "formatting issues",
+			-- "The enchant line looks a bit odd too"; and the blank lines the
+			-- game parts a set with, which were rows at the top of the box)
+			local mod = BT.GetModule("tooltips")
+			local keep, hadMeasure = _G.Enum.TooltipDataLineType, BT.UnitTip.Measure
+			_G.Enum.TooltipDataLineType = { None = 0, SellPrice = 11, ItemBinding = 20, EquipSlot = 21, ItemName = 22 }
+			local LT = _G.Enum.TooltipDataLineType
+			local gold, white, grey = { r = 1, g = 0.82, b = 0 }, { r = 1, g = 1, b = 1 }, { r = 0.5, g = 0.5, b = 0.5 }
+			local data = { id = 10399, lines = {
+				{ type = LT.ItemName, leftText = "Premier Luminous Shoulders", leftColor = { r = 0, g = 0.44, b = 0.87 }, lineIndex = 1 },
+				{ type = LT.EquipSlot, leftText = "Shoulder", rightText = "Plate", leftColor = white, lineIndex = 2 },
+				{ type = LT.None, leftText = "470 Armor", leftColor = white, lineIndex = 3 },
+				{ type = LT.None, leftText = " ", leftColor = white, lineIndex = 4 },
+				{ type = LT.None, leftText = "Aegis (1/2)", leftColor = gold, lineIndex = 5 },
+				{ type = LT.None, leftText = "  Premier Luminous Shoulders", leftColor = white, lineIndex = 6 },
+				{ type = LT.None, leftText = "\n", leftColor = white, lineIndex = 7 },
+				{ type = LT.None, leftText = "(2) Set: +20 Stamina.", leftColor = grey, lineIndex = 8 },
+				{ type = LT.None, leftText = "|cffffffff\194\160|r", leftColor = white, lineIndex = 9 },
+				{ type = LT.None, leftText = "Classes: Paladin", leftColor = white, lineIndex = 10 },
+				{ type = LT.SellPrice, leftText = "Sell Price:", price = 7190, lineIndex = 11 },
+			} }
+			local read = mod.ReadItem(data)
+			assert(read.set and #read.set.pieces == 1 and #read.set.bonuses == 1, "the blank lines do not end the set")
+			assert(#read.rest == 1 and read.rest[1].text == "Classes: Paladin", "a blank line is not a row of the box: " .. #read.rest)
+			BT.UnitTip.Measure = function(text) return #text * 5 end
+			local tip = _G.CreateFrame("Frame")
+			local lines, wraps, clears = {}, {}, 0
+			for i = 1, 60 do
+				local function line()
+					local fs = _G.CreateFrame("FontString")
+					fs.GetText = function(self) return self.said end
+					return fs
+				end
+				_G["LateTipTextLeft" .. i], _G["LateTipTextRight" .. i] = line(), line()
+			end
+			local function add(l, r, wrap)
+				lines[#lines + 1] = tostring(l)
+				wraps[#lines] = wrap
+				_G["LateTipTextLeft" .. #lines].said, _G["LateTipTextRight" .. #lines].said = l, r
+			end
+			tip.GetName = function() return "LateTip" end
+			tip.ClearLines = function() lines, wraps, clears = {}, {}, clears + 1 end
+			tip.AddLine = function(_, text, _, _, _, wrap) add(text, nil, wrap) end
+			tip.AddDoubleLine = function(_, l, r) add(l, r) end
+			tip.NumLines = function() return #lines end
+			local function at(text)
+				for i, line in ipairs(lines) do
+					if line == text then
+						return i
+					end
+				end
+			end
+			mod.ComposeItem(tip, data)
+			local done = #lines
+			local function foot()
+				for i = #lines, 1, -1 do
+					local r = _G["LateTipTextRight" .. i].said
+					if type(r) == "string" and r:find("VendorGossipIcon", 1, true) then
+						return i
+					end
+				end
+			end
+			assert(foot() == done, "the price is the card's last line")
+			clears = 0
+			assert(mod.TakeLate(tip) == false and clears == 0, "nothing written since: left alone")
+			-- where it comes from, then a show; the enchant, then a show
+			tip:AddLine("PvP · Honour rewards", 1, 1, 1, true)
+			assert(mod.TakeLate(tip) == true, "a line written since: the card is written again")
+			assert(at("PvP · Honour rewards") == at("Classes: Paladin") + 1, "in the box with the others: " .. table.concat(lines, " | "))
+			assert(foot() == #lines, "and the price is last again")
+			assert(mod.TakeLate(tip) == false, "once")
+			local long = "Get the formula · Buy from Alynsia · Redridge Mountains, or from another vendor far from there"
+			tip:AddLine(" ")
+			tip:AddLine("Enchant: Mighty Healing Power")
+			tip:AddLine(long)
+			assert(mod.TakeLate(tip) == true, "and again for lines after those")
+			assert(at("Enchant: Mighty Healing Power") == at("PvP · Honour rewards") + 1 and foot() == #lines, table.concat(lines, " | "))
+			assert(not wraps[at("Enchant: Mighty Healing Power")] and wraps[at(long)] == true, "only the one too long for the card breaks")
+			-- a price's coins, or a frame, would be lost
+			tip:AddLine("Repair Cost:")
+			tip.shownMoneyFrames = 1
+			assert(mod.TakeLate(tip) == false, "coins under the card are left where they are")
+			tip.shownMoneyFrames = nil
+			tip.insertedFrames = { {} }
+			assert(mod.TakeLate(tip) == false, "and so is a frame")
+			tip.insertedFrames = nil
+			mod.composing = true
+			assert(mod.TakeLate(tip) == false, "nor while the card itself is being shown")
+			mod.composing = false
+			assert(mod.TakeLate(tip) == true, "and taken in once they are gone")
+			-- an addon that writes its line on every show does not go on for ever
+			local n = 0
+			for _ = 1, 20 do
+				tip:AddLine("Again")
+				n = n + (mod.TakeLate(tip) and 1 or 0)
+			end
+			assert(n == mod.LATE_MOST - 3, "one card is written again so many times at most: " .. n)
+			-- another thing on the tooltip: the card is forgotten
+			mod.ComposeItem(tip, data)
+			mod.HideItemBits(tip)
+			tip:AddLine("A stranger's line")
+			assert(mod.TakeLate(tip) == false, "a card that is gone takes nothing in")
+			for i = 1, 60 do
+				_G["LateTipTextLeft" .. i], _G["LateTipTextRight" .. i] = nil, nil
+			end
+			for _, msg in ipairs(BT.moduleErrors or {}) do
+				assert(not tostring(msg):find("tooltips.late", 1, true) and not tostring(msg):find("WriteItemB", 1, true), tostring(msg))
+			end
+			_G.Enum.TooltipDataLineType, BT.UnitTip.Measure = keep, hadMeasure
+		end },
 		{ "a comparison tooltip that grows is placed again", function()
 			-- (Josh 2026-12-11: "Seeing overlap here", the "Equipped" tooltip
 			-- over the right of a recipe's)

@@ -249,6 +249,14 @@ function M.Bare(text)
 	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
+-- A LINE WITH NOTHING TO READ ON IT (Josh 2027-01-01, Premier Luminous
+-- Shoulders: an empty stretch at the top of the other addons' box). The game
+-- parts a set from what is around it with lines that are a space, not
+-- empty. Three of them were carried into the box as rows.
+function M.Blank(text)
+	return type(text) ~= "string" or not M.Bare(text):gsub("\194\160", " "):find("%S")
+end
+
 -- the client's own sentence as a pattern: its numbers ("%d", "%.3g", "%s")
 -- captured, a plural ("|4sec:secs;") any word
 -- AND NOT ITS COLOURS (2026-10-17, audit): ITEM_CREATED_BY is written in
@@ -559,7 +567,7 @@ function M.ReadItem(data, shopping)
 			elseif kind ~= nil and kind == LT.ItemLevel and left and left:match("(%d+)%s*$") then
 				-- the client's own "Item Level 10": said beside the kind
 				item.level = left:match("(%d+)%s*$")
-			elseif not left then
+			elseif not left or (M.Blank(left) and M.Blank(right)) then
 				-- a blank the client spaced with: our own spacing stands in
 			elseif kind ~= nil and kind == LT.ItemEnchantmentPermanent then
 				item.effects[#item.effects + 1] = { head = "Enchant", text = left, rgb = lc }
@@ -943,7 +951,7 @@ function M.OthersLines(tip, data)
 	for i = most + 1, BT.Pill.Number(tip:NumLines(), 0) do
 		local left, right = lineOf(tip, i), lineOf(tip, i, "TextRight")
 		local text = left and left.GetText and plainLine(left:GetText())
-		if type(text) == "string" and text:find("%S") and text ~= BT.UnitTip.TAG_BLANK then
+		if not M.Blank(text) then
 			local row = { text = text, rgb = inkOf(left) }
 			local said = right and right.IsShown and right:IsShown() and right.GetText and plainLine(right:GetText())
 			if type(said) == "string" and said:find("%S") then

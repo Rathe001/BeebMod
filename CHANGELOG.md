@@ -3,6 +3,13 @@
 BeebMod is built for WoW: Forever. Versions are `MAJOR.MINOR.PATCH`. The
 0.1.0-beta versions were made during the game's beta.
 
+## Unreleased
+
+- **Lines another addon adds late join the item tooltip's box.** FojjiCore's
+  BiS Manager writes where an item comes from and which enchant to use. Those
+  lines were in a larger font under the vendor price.
+- **No empty space over the other addons' lines on a set piece.**
+
 ## 1.36.0
 
 - **The dock marks a number that needs you.** It turns amber or red behind the
